@@ -76,3 +76,27 @@ test("all cards have finite historical and translated rates", () => {
         for (const v of [...rates(c, league, true), ...rates(c, league)])
           assert.ok(Number.isFinite(v) && v >= 0);
 });
+
+test("historical slash lines and pitching stats use recorded denominators", async () => {
+  const { cardStats } = await import("@eras/game");
+  const cards = windows.find((w) => w.d === 2010)!.pool;
+  const jd = cards.find((c) => c.name === "J.D. Martinez" && c.team === "ARI")!;
+  const line = cardStats(jd, now, true);
+  assert.equal(line.AVG, 70 / 232);
+  assert.equal(line.OBP, 94 / 257);
+  assert.equal(line.SLG, 172 / 232);
+  assert.equal(line.OPS, line.OBP + line.SLG);
+  const k = cards.find(
+    (c) => c.name === "Clayton Kershaw" && c.team === "LAD" && c.role === "sp",
+  )!;
+  const pitching = cardStats(k, now, true);
+  assert.equal(pitching.IP, 1995);
+  assert.equal(pitching.ERA.toFixed(2), "2.31");
+  assert.equal(pitching.WHIP.toFixed(2), "0.96");
+  for (const w of windows)
+    for (const c of w.pool)
+      for (const historical of [false, true]) {
+        const stats = cardStats(c, now, historical);
+        assert.ok(Object.values(stats).every(Number.isFinite), c.name);
+      }
+});

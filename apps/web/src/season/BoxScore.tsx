@@ -1,3 +1,4 @@
+import { inningsPitched } from "../playerStats";
 import { boxScorePitchers } from "./pitchers.ts";
 import { Fragment } from "react";
 import type { SeasonSnapshot } from "@eras/game";
@@ -39,11 +40,12 @@ export function Lines({ b }: { b: SeasonSnapshot["boxes"][number] }) {
   return (
     <>
       <Stats
-        head={["Club", ...innings.map((i) => String(i + 1)), "R"]}
+        head={["Club", ...innings.map((i) => String(i + 1)), "R", "H"]}
         rows={b.map((t) => [
           t.name,
           ...innings.map((i) => t.innings[i] ?? "×"),
           t.runs,
+          t.hitters.reduce((sum, h) => sum + h.H, 0),
         ])}
       />
       {b.map((t) => (
@@ -63,17 +65,16 @@ export function Lines({ b }: { b: SeasonSnapshot["boxes"][number] }) {
             ])}
           />
           <Stats
-            head={["Pitcher", "Outs", "BF", "H", "R", "ER", "HR", "BB", "K"]}
-            rows={boxScorePitchers(t.pitchers).map((p) => [
+            head={["Pitcher", "IP", "H", "R", "ER", "BB", "K", "HR"]}
+            rows={boxScorePitchers(t.pitchers, t.pitcherOrder).map((p) => [
               p.name,
-              p.outs,
-              p.BF,
+              inningsPitched(p.outs),
               p.H,
               p.R,
               p.ER,
-              p.HR,
               p.BB,
               p.K,
+              p.HR,
             ])}
           />
         </Fragment>

@@ -1,7 +1,15 @@
 import type { RunningProfile, Staff, Player, Rates } from "@eras/engine";
 export { teams, cardTeam } from "./teams.ts";
 export { playerSearchText, normalizeSearch } from "./search.ts";
+export type Scorebook = {
+  ab: number;
+  sf: number;
+  hbp: number;
+  outs: number;
+  er: number;
+};
 export type Card = Staff & {
+  scorebook: Scorebook & { fipConstant: number };
   // The card's source decade can differ from the season being played.
   source: number;
   years: number[];
@@ -24,6 +32,12 @@ export type Club = { lineup: Player[]; rotation: Staff[]; bullpen: Staff[] };
 export type Fixture = { away: string; home: string; day: number };
 
 export type Era = {
+  scorebook: {
+    fipConstant: number;
+    outScale: number;
+    abShare: number;
+    sfShare: number;
+  };
   running?: RunningProfile;
   d: number;
   era: Rates;

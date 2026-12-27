@@ -1,4 +1,6 @@
+import { formatStat } from "../playerStats";
 import {
+  cardStats,
   slotLabel,
   lineupSize,
   bullpenStart,
@@ -54,7 +56,7 @@ export function Lineup({
           onClick={() => {
             update(
               autofill(rows, game.era, game.team),
-              "Open slots filled from the simulation era.",
+              "Open spots filled from your league era.",
             );
           }}
         >
@@ -94,6 +96,7 @@ export function Lineup({
           </h3>
           {rows.slice(start, end).map(({ pos, c }, j) => {
             const i = j + start;
+            const metric = c?.role === "bat" ? "OPS" : "FIP";
             return (
               <div
                 key={i}
@@ -110,7 +113,9 @@ export function Lineup({
                     <>
                       {c.name}
                       <small>
-                        {c.team} / {period(c.source)}
+                        {c.team} / {period(c.source)} ·{" "}
+                        {formatStat(metric, cardStats(c, game.era)[metric])}{" "}
+                        {metric}
                       </small>
                     </>
                   ) : (

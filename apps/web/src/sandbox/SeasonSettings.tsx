@@ -50,7 +50,7 @@ export function SeasonSettings({
         </select>
       </label>
       <label>
-        Simulation era
+        League era
         <select
           id="era"
           value={game.era.d}
@@ -74,22 +74,11 @@ export function SeasonSettings({
           value={+game.hard}
           onChange={(e) => setGame({ ...game, hard: !!+e.target.value })}
         >
-          <option value={0}>Representative</option>
+          <option value={0}>Single season</option>
           <option value={1}>All-decade</option>
         </select>
       </label>
-      <label>
-        Seed
-        <Input
-          type="number"
-          min={0}
-          max={4294967295}
-          value={game.seed}
-          onChange={(e) =>
-            setGame({ ...game, seed: Number(e.target.value) >>> 0 })
-          }
-        />
-      </label>
+
       {button}
     </div>
   );

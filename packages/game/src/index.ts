@@ -12,3 +12,4 @@ export {
 } from "@eras/engine";
 export * from "./controller.ts";
 export { pitchingRates, fipOffset } from "./reports.ts";
+export { cardStats, slashLine } from "./player-stats.ts";

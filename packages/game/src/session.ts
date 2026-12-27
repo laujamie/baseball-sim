@@ -1,10 +1,12 @@
 import { gamesPerSeason, playoffRounds } from "@eras/engine";
+import { originalInputs, type PreviousRatings } from "./previous.ts";
 import { season } from "./season.ts";
 import { cardKey, complete, empty, validate, type Slot } from "./selection.ts";
 import { fill, roster, type Era, type Fixture, type Pick } from "./roster.ts";
 
 export type Data = {
   datasetVersion: string;
+  previous?: PreviousRatings[];
   windows: Era[];
   games: Fixture[];
   codes: string[];
@@ -23,7 +25,7 @@ export type Game = {
   nickname?: string;
 };
 // Bump when simulation changes can alter replay for the same inputs and seed.
-export const modelVersion = 1;
+export const modelVersion = 2;
 const originalDataset =
   "2144fcc013e63dc284a4136024c7e575f027178804b1be461405760e63cb2ebe";
 export class IncompatibleSave extends Error {}
@@ -34,20 +36,40 @@ export function blank(data: Data): Game {
   return { ...restore(data, null), picks: [], draft: empty(), nickname: "" };
 }
 
-export function begin(data: Data, g: Game, seed = g.seed, useEraRules = true) {
+export function begin(
+  data: Data,
+  g: Game,
+  seed = g.seed,
+  useEraRules = true,
+  classic = false,
+  previous?: PreviousRatings,
+) {
   const picks = g.draft ? complete(g.draft) : g.picks;
+  const inputs = previous
+    ? originalInputs(g.era, picks, previous, g.hard)
+    : { era: g.era, picks };
   return {
     ...g,
     picks,
     seed,
-    run: season(g.era, data.games, g.team, picks, seed, g.hard, useEraRules),
+    run: season(
+      inputs.era,
+      data.games,
+      g.team,
+      inputs.picks,
+      seed,
+      g.hard,
+      useEraRules,
+      classic,
+      previous?.datasetVersion,
+    ),
   };
 }
 
 export function serialize(data: Data, g: Game) {
   return JSON.stringify({
-    datasetVersion: data.datasetVersion,
-    modelVersion,
+    datasetVersion: g.run?.previousDataset ?? data.datasetVersion,
+    modelVersion: g.run?.classic ? 1 : modelVersion,
     era: data.windows.indexOf(g.era),
     decade: g.era.d,
     team: g.team,
@@ -89,9 +111,16 @@ export function restore(data: Data, raw: string | null): Game {
     !("modelVersion" in saved) && !("datasetVersion" in saved);
   const model = unversioned ? 1 : saved.modelVersion;
   const dataset = unversioned ? originalDataset : saved.datasetVersion;
-  if (model !== modelVersion || dataset !== data.datasetVersion) {
+  const previous = data.previous?.find(
+    (p) =>
+      p.datasetVersion === dataset && p.compatibleWith === data.datasetVersion,
+  );
+  if (
+    (model !== 1 && model !== modelVersion) ||
+    (!previous && dataset !== data.datasetVersion)
+  ) {
     throw new IncompatibleSave(
-      "This save needs a different simulation model or dataset. Open it with the original game build.",
+      "This save belongs to a different version of Baseball Eras. Open it in the version you played before.",
     );
   }
   const { team, seed, hard, games, rounds } = saved;
@@ -142,12 +171,14 @@ export function restore(data: Data, raw: string | null): Game {
     g.picks = picks;
   }
   const day = saved.playoffDay;
+  const classic = model === 1 && (rounds > 0 || day !== undefined);
+  const maxRounds = classic ? 2 : playoffRounds;
   if (
     day !== undefined &&
     (!Number.isInteger(day) ||
       day < 1 ||
       games !== gamesPerSeason ||
-      rounds >= playoffRounds)
+      rounds >= maxRounds)
   )
     throw Error("Invalid playoff day");
   if (games === undefined && rounds === undefined) return g;
@@ -157,12 +188,19 @@ export function restore(data: Data, raw: string | null): Game {
     games > gamesPerSeason ||
     !Number.isInteger(rounds) ||
     rounds < 0 ||
-    rounds > playoffRounds ||
+    rounds > maxRounds ||
     (rounds > 0 && games !== gamesPerSeason)
   )
     throw Error("Invalid progress");
   // Replay keeps box scores out of browser storage. Missing rule flags must reproduce the original 2025 model.
-  const next = begin(data, g, seed, saved.useEraRules === true);
+  const next = begin(
+    data,
+    g,
+    seed,
+    saved.useEraRules === true,
+    classic,
+    previous,
+  );
   next.run.advance(games);
   for (let i = 0; i < rounds; i++) next.run.playoffs();
   for (let i = 0; i < day; i++) {

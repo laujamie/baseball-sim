@@ -1,8 +1,8 @@
+import { columns, direction } from "../playerStats";
 import {
   fits,
   type Card,
-  rates,
-  fields,
+  cardStats,
   type Slot,
   type Setup,
   type Data,
@@ -29,9 +29,9 @@ export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
     [query, setQuery] = useState(""),
     [club, setClub] = useState(""),
     [source, setSource] = useState(""),
-    [pos, setPosition] = useState("");
+    [pos, setPosition] = useState("hitters");
   const [historical, setHistorical] = useState(true),
-    [sort, setSort] = useState({ field: "PA/BF", dir: -1 }),
+    [selectedSort, setSort] = useState({ field: "OPS", dir: -1 }),
     [page, setPage] = useState(0);
   const pool = useMemo(
     () =>
@@ -39,12 +39,19 @@ export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
         .flatMap((e) => e.pool)
         .map((c) => ({
           c,
-          values: rates(c, era, historical),
+          values: cardStats(c, era, historical),
           text: playerSearchText(c),
         })),
     [data, era, historical],
   );
   const filter = selectedSlot < 0 ? pos : rows[selectedSlot].pos;
+  const bat = !["SP", "RP", "pitchers"].includes(filter);
+  const fields = columns(bat, historical);
+  const fallback = bat ? "OPS" : "FIP";
+  const { field, dir } =
+    fields.includes(selectedSort.field) || selectedSort.field === "Player"
+      ? selectedSort
+      : { field: fallback, dir: direction(fallback) };
   const list = useMemo(() => {
     const term = normalizeSearch(query.trim());
     const match = pool.filter(
@@ -54,17 +61,15 @@ export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
         matchesPosition(c, filter) &&
         text.includes(term),
     );
-    const index = fields.findIndex((f) => f === sort.field);
     return match.sort((a, b) => {
-      if (sort.field === "Player")
-        return sort.dir * a.c.name.localeCompare(b.c.name);
-      if (index < 0) return sort.dir * (a.c.pa - b.c.pa);
-      return sort.dir * (a.values[index] - b.values[index]);
+      if (field === "Player") return dir * a.c.name.localeCompare(b.c.name);
+      return dir * (a.values[field] - b.values[field]) || b.c.pa - a.c.pa;
     });
-  }, [pool, club, query, filter, source, sort]);
+  }, [pool, club, query, filter, source, field, dir]);
 
+  const sort = { field, dir };
   function sortBy(field: string) {
-    const defaultDirection = field === "Player" ? 1 : -1;
+    const defaultDirection = direction(field);
     setSort({
       field,
       dir: field === sort.field ? -sort.dir : defaultDirection,
@@ -76,7 +81,7 @@ export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
     setQuery("");
     setClub("");
     setSource("");
-    setPosition("");
+    setPosition(bat ? "hitters" : "pitchers");
     selectSlot(-1);
     setPage(0);
   }
@@ -96,6 +101,8 @@ export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
     setPosition,
     historical,
     setHistorical,
+    bat,
+    fields,
     sort,
     sortBy,
     page,

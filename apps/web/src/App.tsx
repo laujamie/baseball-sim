@@ -67,7 +67,7 @@ export function App({ data }: { data: Data }) {
     );
   }
   function start() {
-    controller.start();
+    controller.start(crypto.getRandomValues(new Uint32Array(1))[0]);
     window.scrollTo(0, 0);
   }
   function screen() {

@@ -2,9 +2,6 @@ import {
   lineupSize,
   rotationSize,
   automaticRunnerFrom,
-  playoffTeams,
-  playoffRounds,
-  seriesWins,
   simulate,
   seeded,
   drawSeed,
@@ -15,18 +12,36 @@ import {
 import { fipOffset, playLog } from "./reports.ts";
 import { legacyRules } from "@eras/data/legacy";
 import { roster, type Era, type Fixture, type Pick } from "./roster.ts";
+import { modernRounds, classicRounds, matchups, races } from "./postseason.ts";
 
-const seriesSchedule = [
-  { dayOffset: 0, highHosts: true },
-  { dayOffset: 1, highHosts: true },
-  { dayOffset: 3, highHosts: false },
-  { dayOffset: 4, highHosts: false },
-  { dayOffset: 5, highHosts: false },
-  { dayOffset: 7, highHosts: true },
-  { dayOffset: 8, highHosts: true },
-];
-const postseasonDelay = 4;
-const roundSpacing = seriesSchedule.at(-1)!.dayOffset + postseasonDelay;
+const starterRestDays = 4;
+
+function playerTotals() {
+  const pitching = new Map<number, Record<string, number>>();
+  const batting = Array.from(
+    { length: lineupSize },
+    () => ({}) as Record<string, number>,
+  );
+
+  function accumulate(totals: Record<string, number>, line: object) {
+    for (const [k, v] of Object.entries(line))
+      if (typeof v === "number") totals[k] = (totals[k] ?? 0) + v;
+  }
+
+  function add(
+    line: ReturnType<typeof simulate>["boxes"][number],
+    pitcherIds: number[],
+  ) {
+    line.hitters.forEach((h, j) => accumulate(batting[j], h));
+    line.pitchers.forEach((p, j) => {
+      const id = pitcherIds[j];
+      if (!pitching.has(id)) pitching.set(id, {});
+      accumulate(pitching.get(id)!, p);
+    });
+  }
+
+  return { batting, pitching, add };
+}
 
 export function season(
   eraWindow: Era,
@@ -36,7 +51,10 @@ export function season(
   seed: number,
   hard = false,
   useEraRules = true,
+  classic = false,
+  previousDataset?: string,
 ) {
+  const stages = classic ? classicRounds : modernRounds;
   const rules =
     useEraRules && eraWindow.running
       ? eraRules(eraWindow.running)
@@ -59,22 +77,15 @@ export function season(
         ra: 0,
         tie: random(),
         next: name === team ? 0 : Math.floor(random() * rotationSize),
+        opponents: {} as Record<string, number>,
+        lastStart: Array<number>(rotationSize).fill(-Infinity),
         history: new Map() as History,
       },
     ]),
   );
   const boxes: ReturnType<typeof simulate>["boxes"][] = [];
   const league = { outs: 0, ER: 0, HR: 0, BB: 0, HBP: 0, K: 0 };
-  const pitching = new Map<number, Record<string, number>>();
-  const batting = Array.from(
-    { length: lineupSize },
-    () => ({}) as Record<string, number>,
-  );
-
-  function accumulate(totals: Record<string, number>, line: object) {
-    for (const [k, v] of Object.entries(line))
-      if (typeof v === "number") totals[k] = (totals[k] ?? 0) + v;
-  }
+  const regular = playerTotals();
   let scheduleIndex = 0;
 
   function playGame(
@@ -86,11 +97,19 @@ export function season(
     const sides = [away, home].map((name) => {
       const club = clubs[name],
         rosterForTeam = field[name];
+      let starter = club.next++ % rotationSize;
+      if (postseason && !classic) {
+        const rested = club.lastStart.findIndex(
+          (last) => day - last > starterRestDays,
+        );
+        if (rested >= 0) starter = rested;
+      }
+      club.lastStart[starter] = day;
       return manage(
         {
           ...rosterForTeam,
           name,
-          starter: rosterForTeam.rotation[club.next++ % rotationSize],
+          starter: rosterForTeam.rotation[starter],
         },
         club.history,
         day,
@@ -124,19 +143,23 @@ export function season(
       }
       club.rs += line.runs;
       club.ra += boxesForGame[1 - i].runs;
-      if (club.name === win) club.w++;
-      else club.l++;
+      if (club.name === win) {
+        club.w++;
+        const opponent = boxesForGame[1 - i].name;
+        club.opponents[opponent] = (club.opponents[opponent] ?? 0) + 1;
+      } else club.l++;
       if (club.name === team) {
         boxes.push(boxesForGame);
-        line.hitters.forEach((h, j) => accumulate(batting[j], h));
-        line.pitchers.forEach((p, j) => {
-          const id = manager.staff[j].id;
-          if (!pitching.has(id)) pitching.set(id, {});
-          accumulate(pitching.get(id)!, p);
-        });
+        regular.add(
+          line,
+          manager.staff.map((p) => p.id),
+        );
       }
     }
     return {
+      pitcherIds: postseason
+        ? sides.map((manager) => manager.staff.map((p) => p.id))
+        : [],
       boxes: boxesForGame,
       log: postseason ? playLog(game) : [],
       away,
@@ -170,23 +193,25 @@ export function season(
     results: ReturnType<typeof playGame>[];
   }[][] = [];
 
+  function nextSeries() {
+    if (scheduleIndex !== games.length || rounds.length >= stages.length)
+      return [];
+    return matchups(standings(), rounds, classic);
+  }
   function simulateRound() {
-    if (scheduleIndex !== games.length || rounds.length >= playoffRounds)
-      throw Error("Round unavailable");
-    const rank = standings().map((c) => c.name);
-    const seeds = rounds.length
-      ? rank.filter((c) => rounds[0].some((s) => s.winner === c))
-      : rank.slice(0, playoffTeams);
-    const start =
-      games.at(-1)!.day + postseasonDelay + rounds.length * roundSpacing;
-    const series = seeds.slice(0, seeds.length / 2).map((high, i) => {
-      const low = seeds[seeds.length - 1 - i],
-        results = [];
+    const pairs = nextSeries();
+    if (!pairs.length) throw Error("Round unavailable");
+    const stage = stages[rounds.length];
+    const start = games.at(-1)!.day + stage.start;
+    const seriesWins = Math.ceil(stage.hosts.length / 2);
+    const series = pairs.map(([high, low]) => {
+      const results = [];
       let wins = 0,
         losses = 0;
       while (wins < seriesWins && losses < seriesWins) {
-        const { highHosts: host, dayOffset } = seriesSchedule[wins + losses];
-        const day = start + dayOffset;
+        const index = wins + losses;
+        const host = stage.hosts[index] === "H";
+        const day = start + stage.days[index];
         const result = playGame(
           host ? low : high,
           host ? high : low,
@@ -221,7 +246,9 @@ export function season(
     day = 0;
   }
   function activeRound() {
-    return pending?.map(({ high, low, results }) => {
+    if (!pending) return;
+    const seriesWins = Math.ceil(stages[rounds.length].hosts.length / 2);
+    return pending.map(({ high, low, results }) => {
       const played = results.slice(0, day);
       const wins = played.filter((g) => g.win === high).length;
       const losses = played.length - wins;
@@ -231,10 +258,32 @@ export function season(
       return { high, low, results: played, wins, losses, winner };
     });
   }
+  function postseasonStats() {
+    const totals = playerTotals();
+    let gamesPlayed = 0;
+    for (const series of [...rounds.flat(), ...(activeRound() ?? [])]) {
+      for (const game of series.results) {
+        const side = game.boxes.findIndex((box) => box.name === team);
+        if (side < 0) continue;
+        totals.add(game.boxes[side], game.pitcherIds[side]);
+        gamesPlayed++;
+      }
+    }
+    return {
+      gamesPlayed,
+      batting: totals.batting,
+      pitching: Object.fromEntries(totals.pitching),
+    };
+  }
   function playoffDay() {
     return day;
   }
   return {
+    stages,
+    previousDataset,
+    classic,
+    nextSeries,
+    races: () => races(standings()),
     activeRound,
     playoffDay,
     fipConstant: () => fipOffset(league),
@@ -244,8 +293,9 @@ export function season(
     playoffs,
     rounds,
     boxes,
-    pitching,
-    batting,
+    pitching: regular.pitching,
+    batting: regular.batting,
+    postseasonStats,
     year,
     seed,
     team,

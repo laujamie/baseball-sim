@@ -1,3 +1,4 @@
+import { formatStat } from "../playerStats";
 import {
   slotLabel,
   lineupSize,
@@ -8,11 +9,11 @@ import {
   type Pick,
   type Data,
   type Setup,
-  eventRate as rate,
+  cardStats,
 } from "@eras/game";
 import { ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
+
 import { teams } from "@eras/data";
 import { Picker } from "./Picker";
 
@@ -53,9 +54,9 @@ function Group({
           "Pos",
           "Player",
           "Club",
-          bat ? "PA" : "BF",
-          bat ? "K%" : "BB%",
-          bat ? "HR/600" : "K%",
+          bat ? "PA" : "IP",
+          bat ? "AVG" : "WHIP",
+          bat ? "OPS" : "FIP",
           "Move",
         ].map((t) => (
           <span key={t}>{t}</span>
@@ -63,6 +64,7 @@ function Group({
       </div>
       {picks.slice(start, end).map(({ c, pos }, j) => {
         const i = j + start;
+        const stats = cardStats(c, era);
         return (
           <div className="player" key={i}>
             <span className="order">{j + 1}</span>
@@ -75,12 +77,18 @@ function Group({
               }
             />
             <span className="club">{c.team}</span>
-            <span className="pa">{c.pa.toLocaleString("en-US")}</span>
-            <span className="pct">
-              {(100 * rate(era, c, bat ? "K" : "BB")).toFixed(1)}
+            <span>
+              {bat ? formatStat("PA", stats.PA) : formatStat("IP", stats.IP)}
+            </span>
+            <span>
+              {bat
+                ? formatStat("AVG", stats.AVG)
+                : formatStat("WHIP", stats.WHIP)}
             </span>
             <b>
-              {((bat ? 600 : 100) * rate(era, c, bat ? "HR" : "K")).toFixed(1)}
+              {bat
+                ? formatStat("OPS", stats.OPS)
+                : formatStat("FIP", stats.FIP)}
             </b>
             <div className="move">
               {[ChevronUp, ChevronDown].map((Icon, k) => {
@@ -156,23 +164,11 @@ export function Clubhouse({ game, data, setGame, start }: Props) {
             value={Number(game.hard)}
             onChange={(e) => setGame({ ...game, hard: e.target.value === "1" })}
           >
-            <option value={0}>Representative</option>
+            <option value={0}>Single season</option>
             <option value={1}>All-decade</option>
           </select>
         </label>
-        <label>
-          Seed
-          <Input
-            id="seed"
-            type="number"
-            min={0}
-            max={4294967295}
-            value={game.seed}
-            onChange={(e) =>
-              setGame({ ...game, seed: Number(e.target.value) >>> 0 })
-            }
-          />
-        </label>
+
         <Button className="primary" id="start" onClick={start}>
           Start season
         </Button>
@@ -195,9 +191,9 @@ export function Clubhouse({ game, data, setGame, start }: Props) {
           <details>
             <summary>How do I read these stats?</summary>
             <p>
-              PA counts historical plate appearances. BF counts batters faced.
-              K% and BB% are strikeout and walk rates. HR/600 projects home runs
-              in 600 plate appearances. Rates assume average opposition.
+              PA and IP show actual plate appearances and innings pitched. The
+              other stats are projections against average opponents. Higher OPS
+              is better for hitters. Lower FIP and WHIP are better for pitchers.
             </p>
             <p>
               All outfielders can play OF. Any hitter can fill DH. CL is your
@@ -223,7 +219,9 @@ export function Clubhouse({ game, data, setGame, start }: Props) {
         </div>
       </div>
       <div className="row between wide">
-        <p>The top four teams reach the best-of-seven playoffs.</p>
+        <p>
+          Win your division or claim one of three Wild Cards in your league.
+        </p>
         <Button id="go" className="primary" onClick={start}>
           Start season
         </Button>

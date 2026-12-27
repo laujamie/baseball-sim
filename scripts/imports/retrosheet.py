@@ -146,9 +146,11 @@ def read_year(year):
                 if bat:
                     s["plateAppearances"] += int(r["b_pa"])
                     s["atBats"] += int(r["b_ab"])
+                    s["sf"] += int(r["b_sf"])
                 else:
                     s["battersFaced"] += int(r["p_bfp"])
                     s["outs"] += int(r["p_ipouts"])
+                    s["er"] += int(r["p_er"])
                     s["atBats"] -= interference[r["gid"], r["id"]]
                     s["saves"] += r["save"] == "1"
                     lead = lead_at_pitcher_entry.get((r["gid"], r["id"]), 0)
@@ -210,6 +212,10 @@ def read_year(year):
         return dict(
             games=len(games),
             pa=n,
+            outs=pitching["outs"],
+            er=pitching["er"],
+            ab=batting["atBats"],
+            sf=batting["sf"],
             runs=batting["runs"],
             era={k: v / n for k, v in freq.items()},
         ), clubs
@@ -244,10 +250,44 @@ def build_decade(decade):
     cards = list(
         compile_cards(lines, {y: season["era"] for y, season in annual.items()})
     )
+    scorebook = {}
     for c in cards:
         c["retro"] = ids[c["id"]]
         c["stats"] = totals[c["team"], c["id"], c["role"]]
+        stat = c["stats"]
+        scorebook[f"{c['team']}/{c['id']}/{c['role']}"] = dict(
+            ab=stat["atBats"],
+            sf=stat.pop("sf", 0),
+            hbp=stat["hitByPitch"],
+            outs=stat["outs"],
+            er=stat.pop("er", 0),
+        )
+    history = []
+    for year, team, rows in lines:
+        for row in rows:
+            stat = row["stat"]
+            role = row["split"]["code"]
+            n = stat["plateAppearances" if role == "bat" else "battersFaced"]
+            if n:
+                history.append(
+                    dict(
+                        year=year,
+                        team=team,
+                        id=row["player"]["id"],
+                        role=role,
+                        pa=n,
+                        K=stat["strikeOuts"],
+                        BB=stat["baseOnBalls"],
+                        HBP=stat["hitByPitch"],
+                        HR=stat["homeRuns"],
+                        hits=stat["hits"],
+                        doubles=stat["doubles"],
+                        triples=stat["triples"],
+                    )
+                )
     result = dict(
+        scorebook=scorebook,
+        history=history,
         annual=annual,
         opponents=opponents,
         cards=cards,

@@ -119,7 +119,7 @@ export function adjustBallsInPlay(
   return f;
 }
 export function adjustedFactors(
-  c: Card,
+  c: Pick<Card, "name" | "pa" | "team" | "id" | "role" | "decade" | "ratios">,
   era: Rates,
   obs: Record<string, number[]>,
 ) {

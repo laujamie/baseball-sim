@@ -53,8 +53,8 @@ export function Header({
               <DialogTitle>How to play</DialogTitle>
               <h3>Build a roster</h3>
               <p>
-                In Sandbox, mix players from different decades. The simulation
-                era sets league conditions and your opponents. Select a roster
+                In Sandbox, mix players from different decades. Your league era
+                sets the style of play and the teams you face. Select a roster
                 slot to fill it. Select a name in the explorer to compare
                 historical rates with your chosen league. In Franchise, choose a
                 club and era to fill your roster. Select any name to bring in an
@@ -69,18 +69,17 @@ export function Header({
               </p>
               <h3>Choose your opposition</h3>
               <p>
-                Representative teams include regulars and reserves from one
-                season. The simulation era also determines how often runners
-                steal, take extra bases and score on hits. All-decade opponents
-                use each club’s busiest players across the era. A different seed
-                gives you a new simulation.
+                Single season draws opponents from one year in your era,
+                including regulars and reserves. All-decade teams feature the
+                players who saw the most action for each club across the decade.
               </p>
               <h3>Win the pennant</h3>
               <p>
                 Starting the season locks your roster. Play {gamesPerSeason}{" "}
-                games and finish in the top four to qualify for two
-                best-of-seven rounds. This browser saves one season per mode
-                when local storage is available.
+                games. Each league sends three division winners and three Wild
+                Cards to the playoffs. The top two seeds earn byes. Select a
+                series to review each game. Your browser saves one season per
+                mode.
               </p>
             </DialogContent>
           </Dialog>

@@ -6,11 +6,13 @@ import { Stats } from "./Stats";
 type Series = SeasonSnapshot["rounds"][number][number];
 type Game = Series["results"][number];
 
-function stakes(s: Series) {
+function stakes(s: Series, length: number) {
+  const brink = Math.floor(length / 2);
   if (s.winner) return s.winner + " advances";
-  if (s.wins === 3 && s.losses === 3) return "Game 7 · Winner takes all";
-  if (s.wins === 3 || s.losses === 3)
-    return (s.wins === 3 ? s.low : s.high) + " faces elimination";
+  if (s.wins === brink && s.losses === brink)
+    return "Game " + length + " · Winner takes all";
+  if (s.wins === brink || s.losses === brink)
+    return (s.wins === brink ? s.low : s.high) + " faces elimination";
   if (s.wins === s.losses) return "Series tied";
   return (s.wins > s.losses ? s.high : s.low) + " leads";
 }
@@ -81,75 +83,158 @@ function GameReport({ game }: { game: Game }) {
   );
 }
 
-export function Playoffs({ run }: { run: SeasonSnapshot }) {
-  const r = run.standings;
+function bracket(run: SeasonSnapshot) {
   const rounds = run.activeRound
     ? [...run.rounds, run.activeRound]
     : run.rounds;
-  const latest = rounds.at(-1) ?? [];
-  const lastDay = Math.max(...latest.map((s) => s.results.length));
+  return run.stages.map((stage, i) => {
+    const count = run.classic ? 2 - i : [4, 4, 2, 1][i];
+    const series = Array.from({ length: count }, (_, j) => {
+      const played = rounds[i]?.[j];
+      const pair = i === run.rounds.length ? run.nextSeries[j] : undefined;
+      const league = run.races[Math.floor(j / 2)];
+      let high = played?.high ?? pair?.[0] ?? "TBD";
+      let low = played?.low ?? pair?.[1] ?? "TBD";
+      if (!run.classic && !pair && !played) {
+        if (i === 1) {
+          high = league.seeds[j % 2];
+          low =
+            rounds[0]?.[j]?.winner || (j % 2 ? "3 / 6 winner" : "4 / 5 winner");
+        }
+        if (i === 2) {
+          high = rounds[1]?.[j * 2]?.winner || "DS winner";
+          low = rounds[1]?.[j * 2 + 1]?.winner || "DS winner";
+        }
+        if (i === 3) {
+          high = rounds[2]?.[0]?.winner || "AL champion";
+          low = rounds[2]?.[1]?.winner || "NL champion";
+        }
+      }
+      let label = "";
+      if (!run.classic && count > 1) label = j < count / 2 ? "AL" : "NL";
+      return {
+        high,
+        low,
+        label,
+        played,
+        key: i + "-" + j,
+        length: stage.hosts.length,
+      };
+    });
+    return { ...stage, series };
+  });
+}
+
+export function Playoffs({ run }: { run: SeasonSnapshot }) {
+  const columns = bracket(run);
+  const latestRound = run.activeRound
+    ? run.rounds.length
+    : run.rounds.length - 1;
+  const latest = columns[latestRound]?.series ?? [];
+  const lastDay = Math.max(...latest.map((s) => s.played?.results.length ?? 0));
+  const current = latest.filter((s) => s.played?.results.length === lastDay);
   const featured =
-    latest.find(
-      (s) => s.results.length === lastDay && [s.high, s.low].includes(run.team),
-    ) ?? latest.find((s) => s.results.length === lastDay);
-  const [selected, select] = useState(featured?.results.at(-1));
+    current.find((s) => [s.high, s.low].includes(run.team)) ?? current[0];
+  const [choice, choose] = useState(featured?.key);
+  const [index, select] = useState(-1);
   if (run.regularSeason) return <p>Finish the season to set the bracket.</p>;
+  const focus = columns.flatMap((c) => c.series).find((s) => s.key === choice);
+  const series = focus?.played;
+  const selected = series?.results.at(index);
+  const stage = run.stages[run.rounds.length];
+  function title(name: string) {
+    if (run.classic) return name;
+    const seed = run.races
+      .find((r) => r.seeds.includes(name))
+      ?.seeds.indexOf(name);
+    return seed === undefined ? name : seed + 1 + " · " + name;
+  }
   return (
     <>
-      {run.complete && (
+      {run.complete ? (
         <h2 className="champ">
-          {run.rounds[1][0].winner} wins the championship
+          {run.rounds.at(-1)![0].winner} wins the {run.stages.at(-1)!.name}
         </h2>
-      )}
-      {!run.complete && (
+      ) : (
         <h2>
-          {run.rounds.length ? "Championship" : "Semifinals"} · Best of seven
+          {stage.name} · Best of {stage.hosts.length}
         </h2>
       )}
-      <p>First to four wins. The higher seed hosts games 1, 2, 6 and 7.</p>
-      {!rounds.length && (
-        <h3>
-          1 {r[0].name} vs 4 {r[3].name} · 2 {r[1].name} vs 3 {r[2].name}
-        </h3>
-      )}
-      {run.rounds.length === 1 && !run.activeRound && (
-        <h3>
-          {run.rounds[0].map((s) => s.winner).join(" vs ")} · Championship up
-          next
-        </h3>
-      )}
-      {rounds.map((series, i) => (
-        <section key={i}>
-          <h3 className="wide">{i ? "Championship" : "Semifinals"}</h3>
-          {series.map((s) => (
-            <div key={s.high} className="series">
-              <div className="row">
-                <strong>
-                  {s.high} {s.wins} – {s.losses} {s.low}
-                </strong>
-                <b>
-                  {i && s.winner ? s.winner + " wins the title" : stakes(s)}
-                </b>
-              </div>
-              <div className="series-games">
-                {s.results.map((g, j) => (
-                  <button
-                    className="score"
-                    key={j}
-                    aria-pressed={g === selected}
-                    onClick={() => select(g)}
-                  >
-                    <small>Game {j + 1}</small>
-                    <span>
-                      {g.away} {g.a}–{g.h} {g.home}
-                    </span>
-                  </button>
-                ))}
-              </div>
+      <p>
+        {run.classic
+          ? "Classic four-team bracket."
+          : "Seeds 1 and 2 have a first-round bye. The higher seed hosts every Wild Card game."}{" "}
+        Select a played series to review its games.
+      </p>
+      <div className="bracket">
+        {columns.map((col, i) => (
+          <section
+            key={col.name}
+            className={
+              col.series.length === columns[i + 1]?.series.length
+                ? "direct"
+                : "merge"
+            }
+          >
+            <h3>
+              {col.name} · BO{col.hosts.length}
+            </h3>
+            <div className="paths">
+              {col.series.map(({ key, high, low, label, played }) => (
+                <button
+                  key={key}
+                  disabled={!played}
+                  aria-pressed={choice === key}
+                  className={[high, low].includes(run.team) ? "own" : ""}
+                  onClick={() => {
+                    choose(key);
+                    select(-1);
+                  }}
+                >
+                  <small>
+                    {label} {played?.winner ? "Final" : ""}
+                  </small>
+                  <span>
+                    {title(high)} <b>{played?.wins}</b>
+                  </span>
+                  <span>
+                    {title(low)} <b>{played?.losses}</b>
+                  </span>
+                </button>
+              ))}
             </div>
-          ))}
-        </section>
-      ))}
+          </section>
+        ))}
+      </div>
+      {focus && series && (
+        <div className="series">
+          <div className="row">
+            <strong>
+              {series.high} {series.wins} – {series.losses} {series.low}
+            </strong>
+            <b>
+              {run.complete && series === run.rounds.at(-1)![0]
+                ? series.winner + " wins the title"
+                : stakes(series, focus.length)}
+            </b>
+          </div>
+          <div className="series-games">
+            {series.results.map((g, j) => (
+              <button
+                className="score"
+                key={j}
+                aria-pressed={g === selected}
+                onClick={() => select(j)}
+              >
+                <small>Game {j + 1}</small>
+                <span>
+                  {g.away} {g.a}–{g.h} {g.home}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {selected && <GameReport game={selected} />}
     </>
   );

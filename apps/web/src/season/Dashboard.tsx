@@ -8,7 +8,7 @@ import {
 } from "../components/ui/tabs";
 import { Progress } from "../components/ui/progress";
 import { Button } from "../components/ui/button";
-import { Stats } from "./Stats";
+import { Standings } from "./Standings";
 import { Players } from "./Players";
 import { BoxScore } from "./BoxScore";
 import { Playoffs } from "./Playoffs";
@@ -34,27 +34,54 @@ export function Dashboard({
   replay: () => void;
   edit: () => void;
 }) {
-  const rank = run.standings,
-    place = run.place,
+  const place = run.place,
     us = run.record,
     n = run.boxes.length,
     rounds = run.rounds.length;
   const [game, select] = useState(Math.max(0, n - 1)),
     [tab, setTab] = useState(run.regularSeason ? "Standings" : "Playoffs");
 
+  const [showPlayoffs, setShowPlayoffs] = useState(true);
   function playoffStatus() {
-    if (run.regularSeason) return "Top four reach the playoffs";
-    if (run.complete) return run.rounds[1][0].winner + " are champions";
-    if (
-      rounds &&
-      run.qualified &&
-      !run.rounds[0].some((s) => s.winner === run.team)
-    )
-      return "Eliminated in the semifinals";
-    if (run.activeRound)
-      return "First to four wins · One game per active series";
-    if (run.qualified) return "Qualified as seed " + (place + 1);
-    return "Missed the cut. See Playoffs for the bracket.";
+    const division = run.races
+      .flatMap((r) => r.divisions)
+      .find((d) => d.rows.some((c) => c.name === run.team))!;
+    const club = division.rows.find((c) => c.name === run.team)!;
+    if (run.regularSeason) {
+      if (club.status === "Division") return division.label + " clinched!";
+      if (club.status === "Clinched") return "Playoff spot clinched!";
+      if (club.status === "Eliminated")
+        return "Eliminated from playoff contention";
+      return (
+        division.label +
+        " · " +
+        (club.gb ? club.gb + " games back" : "Tied or leading") +
+        " · E# " +
+        club.elimination
+      );
+    }
+    if (run.complete) return run.rounds.at(-1)![0].winner + " are champions";
+    if (!run.qualified) return "Missed the playoffs · Follow the bracket";
+    const played = [...run.rounds, run.activeRound ?? []];
+    const lost = played.findIndex((round) =>
+      round.some(
+        (s) =>
+          s.winner &&
+          s.winner !== run.team &&
+          [s.high, s.low].includes(run.team),
+      ),
+    );
+    if (lost >= 0) return "Eliminated in the " + run.stages[lost].name;
+    if (!run.classic && !rounds && run.seed <= 2)
+      return (
+        division.label +
+        " champions · No. " +
+        run.seed +
+        " seed · First-round bye"
+      );
+    if (!run.classic && run.seed <= 3)
+      return division.label + " champions · No. " + run.seed + " seed";
+    return "Qualified as seed " + run.seed;
   }
   function advanceControls() {
     if (run.regularSeason)
@@ -75,7 +102,7 @@ export function Dashboard({
     if (run.complete)
       return (
         <Button id="again" className="primary" onClick={replay}>
-          Replay with new seed
+          Play another season
         </Button>
       );
     function play(single: boolean) {
@@ -85,7 +112,7 @@ export function Dashboard({
     return (
       <>
         <Button className="primary" id="next-game" onClick={() => play(true)}>
-          Play {rounds ? "championship" : "semifinal"} game {run.playoffDay + 1}
+          Play {run.stages[rounds].name} game {run.playoffDay + 1}
         </Button>
         <Button id="round" onClick={() => play(false)}>
           Finish round
@@ -94,31 +121,10 @@ export function Dashboard({
     );
   }
   function report(t: string) {
-    if (t === "Standings")
-      return (
-        <>
-          <p>
-            Ranked by wins, then run differential and a seeded draw. The dashed
-            line marks the playoff cutoff.
-          </p>
-          <Stats
-            team={run.team}
-            head={["Club", "Rank", "W", "L", "RS", "RA", "Diff"]}
-            rows={rank.map((c, i) => [
-              c.name,
-              i + 1,
-              c.w,
-              c.l,
-              c.rs,
-              c.ra,
-              c.rs - c.ra,
-            ])}
-          />
-        </>
-      );
+    if (t === "Standings") return <Standings run={run} />;
     if (t === "Playoffs")
       return <Playoffs key={rounds + "-" + run.playoffDay} run={run} />;
-    if (!n) return "Simulate the first game to see results.";
+    if (!n) return "Play your first game to see results.";
     if (t === "Game log")
       return (
         <>
@@ -126,7 +132,42 @@ export function Dashboard({
           <BoxScore run={run} index={game} select={select} />
         </>
       );
-    return <Players run={run} picks={picks} bat={t === "Batting"} />;
+    const games = run.postseason.gamesPlayed;
+    const postseason = games > 0 && showPlayoffs;
+    return (
+      <>
+        {games > 0 && (
+          <div
+            className="row stat-period"
+            role="group"
+            aria-label="Player stats period"
+          >
+            <button
+              aria-pressed={!postseason}
+              onClick={() => setShowPlayoffs(false)}
+            >
+              Regular season
+            </button>
+            <button
+              aria-pressed={postseason}
+              onClick={() => setShowPlayoffs(true)}
+            >
+              Playoffs
+            </button>
+            <span>
+              {postseason ? games : n}{" "}
+              {postseason && games === 1 ? "game" : "games"}
+            </span>
+          </div>
+        )}
+        <Players
+          run={run}
+          picks={picks}
+          bat={t === "Batting"}
+          postseason={postseason}
+        />
+      </>
+    );
   }
   return (
     <>
@@ -141,7 +182,7 @@ export function Dashboard({
         </div>
         <Progress aria-label="Regular season" value={n} max={gamesPerSeason} />
         <div className="row between">
-          <p>{playoffStatus()}</p>
+          <p role="status">{playoffStatus()}</p>
           <div className="row">
             {advanceControls()}
             <Button

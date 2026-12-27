@@ -204,7 +204,7 @@ h1 {
 }
 .controls {
   display: grid;
-  grid-template-columns: 1.4fr 0.85fr 1.2fr 0.65fr 1fr;
+  grid-template-columns: 1.4fr 0.85fr 1.2fr 1fr;
   gap: 18px;
   align-items: end;
 }
@@ -275,7 +275,7 @@ details,
 }
 .player {
   display: grid;
-  grid-template-columns: 22px 36px minmax(0, 1fr) 38px 46px 41px 54px 60px;
+  grid-template-columns: 22px 36px minmax(0, 1fr) 38px 51px 43px 47px 60px;
   align-items: center;
   text-align: right;
   gap: 6px;
@@ -506,6 +506,7 @@ tr.mine {
   .controls {
     grid-template-columns: 1fr 1fr;
   }
+  main:not(.building) .controls label:first-child,
   .controls .primary {
     grid-column: span 2;
   }
@@ -713,6 +714,7 @@ tr.mine {
   letter-spacing: 0.1em;
 }
 .series-games button[aria-pressed="true"],
+.stat-period button[aria-pressed="true"],
 .game-report button[aria-pressed="true"] {
   background: var(--ink);
   color: white;
@@ -739,4 +741,88 @@ tr.mine {
 .turning-point strong {
   font: var(--display);
   color: var(--gold);
+}
+.bracket {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 6px 3px 16px;
+}
+.bracket section {
+  display: flex;
+  flex: 1 0 190px;
+  flex-direction: column;
+}
+.bracket h3 {
+  font-size: 17px;
+  min-height: 2.6em;
+}
+.paths {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  flex: 1;
+  gap: 10px;
+}
+.paths button {
+  background: var(--ice);
+  text-align: left;
+  height: 88px;
+  padding: 8px 14px;
+  position: relative;
+}
+.paths button:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+.paths button.own {
+  box-shadow: inset 4px 0 var(--gold);
+}
+.paths button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.paths span {
+  display: flex;
+  justify-content: space-between;
+}
+.paths small {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.bracket section:not(:last-child) button::after {
+  content: "";
+  position: absolute;
+  right: -17px;
+  top: 50%;
+  width: 16px;
+  border-top: 2px solid #a4b9d8;
+}
+
+.bracket .merge:not(:last-child) button::after {
+  width: 8px;
+  right: -9px;
+  height: 49px;
+  border-right: 2px solid #a4b9d8;
+}
+.bracket .merge:not(:last-child) button:nth-child(even)::after {
+  top: auto;
+  bottom: 50%;
+  border-top: 0;
+  border-bottom: 2px solid #a4b9d8;
+}
+.bracket .merge:nth-last-child(2) button::after {
+  height: 98px;
+}
+.bracket .merge:has(button:nth-child(2)):first-child button::after {
+  height: 49px;
+}
+.bracket .merge + section button::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 8px;
+  border-top: 2px solid #a4b9d8;
 }

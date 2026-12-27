@@ -14,7 +14,9 @@ export function Banner({ game, run }: { game: Setup; run?: SeasonSnapshot }) {
   const period = formatPeriod(game.era.d);
   function subtitle() {
     if (run) {
-      const opponents = game.hard ? "All-decade" : run.year + " opponents";
+      const opponents = game.hard
+        ? "All-decade opponents"
+        : run.year + " opponents";
       return period + " / " + opponents;
     }
     if (game.draft) return game.team + " / Sandbox / " + period;

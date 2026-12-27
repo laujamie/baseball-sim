@@ -1,5 +1,5 @@
 import { pitchingProfile, opponentDraws } from "./ratings/profiles.ts";
-import type { Era, Card } from "./index.ts";
+import type { Era, Card, Scorebook } from "./index.ts";
 import type { Card as Profile, createOpponents } from "./ratings/profiles.ts";
 import type { Rates } from "@eras/engine";
 
@@ -12,6 +12,8 @@ export function createWindow(
   observed: Record<string, number[]>,
   positions: Record<string, string[]>,
   legends: Era["legends"],
+  scorebook: Era["scorebook"],
+  lines: Record<string, Scorebook>,
 ): Era {
   const years: Era["years"] = {};
   const draws = Array.from({ length: opponentDraws }, (_, i) => {
@@ -31,6 +33,10 @@ export function createWindow(
           : observed[[d, c.team, c.id, c.role].join("/")];
       return {
         source: d,
+        scorebook: {
+          ...lines[[c.team, c.id, c.role].join("/")],
+          fipConstant: scorebook.fipConstant,
+        },
         years: c.years,
         totals: [
           singlesPlus + a.HR!,
@@ -50,5 +56,5 @@ export function createWindow(
         ...pitchingProfile(factors, work, c.role === "bat" ? undefined : c),
       };
     });
-  return { d, era, years, draws, pool, legends };
+  return { scorebook, d, era, years, draws, pool, legends };
 }

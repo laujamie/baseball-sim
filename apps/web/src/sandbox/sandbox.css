@@ -28,7 +28,7 @@
   overflow-wrap: anywhere;
 }
 .building .controls {
-  grid-template-columns: 1.4fr 0.85fr 1fr 1.3fr 0.65fr 1.25fr;
+  grid-template-columns: 1.4fr 0.85fr 1fr 1.3fr 1.25fr;
   gap: 12px;
   padding: 14px 18px 18px;
 }
@@ -308,7 +308,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .building .controls button.primary {
-    grid-column: auto;
+    grid-column: span 2;
   }
   .desk {
     display: block;
@@ -440,4 +440,16 @@
 }
 .park h1 {
   overflow-wrap: anywhere;
+}
+.switchrow {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.explorer .ranked {
+  font-weight: 700;
+  color: var(--blue);
+  background: #f6f9fe;
+}
+.explorer th button {
+  white-space: nowrap;
 }

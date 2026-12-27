@@ -34,6 +34,7 @@ function box(team: Team) {
       K: 0,
       SF: 0,
     })),
+    pitcherOrder: [] as number[],
     pitchers: team.staff.map(({ name }) => ({
       name,
       BF: 0,
@@ -169,6 +170,8 @@ export function simulate(
         arm[field]++;
       const owner = arm[field],
         slot = next[side];
+      if (defense.pitcherOrder.at(-1) !== owner)
+        defense.pitcherOrder.push(owner);
       const bat = offense.hitters[slot],
         pitch = defense.pitchers[owner];
       const needed =

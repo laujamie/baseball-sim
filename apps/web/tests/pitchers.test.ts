@@ -8,5 +8,9 @@ test("box scores keep runner-only pitching lines and hide unused arms", () => {
     { ...unused, outs: 1 },
     { ...unused, R: 1 },
   ];
-  assert.deepEqual(boxScorePitchers([...used, unused]), used);
+  assert.deepEqual(boxScorePitchers([...used, unused], [0, 2, 1, 3]), [
+    used[0],
+    used[2],
+    used[1],
+  ]);
 });

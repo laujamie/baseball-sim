@@ -2,10 +2,12 @@ export function Stats({
   head,
   rows,
   team,
+  cutoff,
 }: {
   head: string[];
   rows: (string | number)[][];
   team?: string;
+  cutoff?: number;
 }) {
   return (
     <div className="scroll">
@@ -22,7 +24,7 @@ export function Stats({
             <tr
               key={i}
               className={
-                (team === r[0] ? "mine " : "") + (team && i === 3 ? "cut" : "")
+                (team === r[0] ? "mine " : "") + (i + 1 === cutoff ? "cut" : "")
               }
             >
               {r.map((x, j) => (

@@ -15,6 +15,7 @@ export function ExplorerFilters({
   explorer: Explorer;
 }) {
   const {
+    bat,
     query,
     setQuery,
     club,
@@ -31,7 +32,6 @@ export function ExplorerFilters({
   } = explorer;
   return (
     <>
-      {" "}
       <div className="filters">
         <div className="searchBox">
           <Search size={17} />
@@ -83,17 +83,34 @@ export function ExplorerFilters({
             setPage(0);
           }}
         >
-          <option value="">All positions</option>
-          <option value="hitters">All hitters</option>
-          <option value="pitchers">All pitchers</option>
-          {positions.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
+          <option value={bat ? "hitters" : "pitchers"}>
+            {bat ? "All positions" : "All pitchers"}
+          </option>
+          {positions
+            .filter((pos) => ["SP", "RP"].includes(pos) !== bat)
+            .map((t) => (
+              <option key={t}>{t}</option>
+            ))}
         </select>
       </div>
       <div className="switchrow">
-        <div className="split">
-          {["Historical", "In " + period(era.d)].map((v, i) => (
+        <div className="split" role="group" aria-label="Player type">
+          {["Hitters", "Pitchers"].map((label, i) => (
+            <button
+              key={label}
+              aria-pressed={bat === (i === 0)}
+              onClick={() => {
+                selectSlot(-1);
+                setPosition(label.toLowerCase());
+                setPage(0);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="split" role="group" aria-label="Stats view">
+          {["Historical", "Projected " + period(era.d)].map((v, i) => (
             <button
               key={i}
               aria-pressed={historical === !i}

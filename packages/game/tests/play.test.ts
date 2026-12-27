@@ -21,7 +21,7 @@ test("all 90 franchise presets are legal and invalid edits are rejected", () => 
       assert.throws(() => roster(other));
     }
 });
-test("default league replaces one representative team, 162 games and best-of-seven bracket", () => {
+test("default league replaces one representative team, 162 games and 12-team postseason", () => {
   const w = windows[0],
     p = fill(w.pool, "LAD");
   const sim = () => season(w, schedule(), "LAD", p, 42);
@@ -60,19 +60,83 @@ test("default league replaces one representative team, 162 games and best-of-sev
     [...s.pitching.values()].reduce((t, x) => t + x.R, 0),
     us.ra,
   );
-  s.playoffs();
-  s.playoffs();
-  assert.throws(() => s.playoffs());
-  assert.equal(s.rounds[0][0].low, rank[3].name);
-  assert.deepEqual(
-    new Set(s.rounds[0].map((x) => x.winner)),
-    new Set([s.rounds[1][0].high, s.rounds[1][0].low]),
-  );
-  for (const series of s.rounds.flat()) {
-    assert.equal(Math.max(series.wins, series.losses), 4);
-    assert.equal(series.results.length, series.wins + series.losses);
-    assert.equal(series.results.at(-1)!.win, series.winner);
+  const races = s.races();
+  assert.equal(new Set(races.flatMap((r) => r.seeds)).size, 12);
+  for (const race of races) {
+    assert.deepEqual(
+      new Set(race.seeds.slice(0, 3)),
+      new Set(race.divisions.map((d) => d.rows[0].name)),
+    );
+    assert.deepEqual(
+      race.seeds.slice(3),
+      race.wild.slice(0, 3).map((c) => c.name),
+    );
   }
+  for (const stage of s.stages) {
+    const pairs = s.nextSeries();
+    s.playoffs();
+    const round = s.rounds.at(-1)!;
+    assert.deepEqual(
+      round.map((r) => [r.high, r.low]),
+      pairs,
+    );
+    for (const series of round) {
+      assert.equal(
+        Math.max(series.wins, series.losses),
+        Math.ceil(stage.hosts.length / 2),
+      );
+      assert.equal(series.results.length, series.wins + series.losses);
+      assert.equal(series.results.at(-1)!.win, series.winner);
+      assert.equal(
+        series.results
+          .map((g) => (g.home === series.high ? "H" : "A"))
+          .join(""),
+        stage.hosts.slice(0, series.results.length),
+      );
+    }
+  }
+  assert.deepEqual(
+    s.rounds.map((round) => round.length),
+    [4, 4, 2, 1],
+  );
+  assert.deepEqual(
+    s.stages.map((stage) => stage.hosts),
+    ["HHH", "HHAAH", "HHAAAHH", "HHAAAHH"],
+  );
+  assert.throws(() => s.playoffs());
+  for (const [i, { seeds }] of races.entries()) {
+    const start = i * 2;
+    const wc = s.rounds[0].slice(start, start + 2);
+    const ds = s.rounds[1].slice(start, start + 2);
+    assert.deepEqual(
+      wc.map((t) => [t.high, t.low]),
+      [
+        [seeds[3], seeds[4]],
+        [seeds[2], seeds[5]],
+      ],
+    );
+    assert.deepEqual(
+      ds.map((t) => [t.high, t.low]),
+      [
+        [seeds[0], wc[0].winner],
+        [seeds[1], wc[1].winner],
+      ],
+    );
+    const cs = s.rounds[2][i];
+    assert.deepEqual(
+      [cs.high, cs.low],
+      seeds.filter((c) => ds.some((t) => t.winner === c)),
+    );
+  }
+  const world = s.rounds[3][0];
+  assert.deepEqual(
+    new Set([world.high, world.low]),
+    new Set(s.rounds[2].map((t) => t.winner)),
+  );
+  assert.ok(
+    rank.find((c) => c.name === world.high)!.w >=
+      rank.find((c) => c.name === world.low)!.w,
+  );
   assert.equal(s.boxes.length, 162);
 });
 

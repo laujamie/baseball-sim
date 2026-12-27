@@ -67,7 +67,6 @@ export function autofill(rows: Slot[], era: Era, team: string) {
   return next;
 }
 const homeRunScale = 600 / 100;
-export const fields = ["H/100", "HR/600", "K%", "BB%", "TB/100"] as const;
 
 export function rates(c: Card, e: Era, historical = false) {
   const [h, hr, k, bb, tb] = c.totals;
@@ -94,19 +93,4 @@ export function order(rows: Slot[], era: Era) {
     ...rows.slice(0, lineupSize).sort((a, b) => value(b) - value(a)),
     ...rows.slice(lineupSize),
   ];
-}
-
-export function eventRate(
-  era: Era,
-  card: Card,
-  event: "K" | "BB" | "HR" | "1B" | "2B" | "3B",
-) {
-  return era.era[event] * card.factors[event];
-}
-
-export function hitRate(era: Era, card: Card) {
-  return (["1B", "2B", "3B", "HR"] as const).reduce(
-    (sum, event) => sum + eventRate(era, card, event),
-    0,
-  );
 }

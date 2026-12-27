@@ -1,6 +1,6 @@
 import type { Card } from "@eras/data";
 import { cardKey } from "./selection.ts";
-import { gamesPerSeason, playoffRounds, playoffTeams } from "@eras/engine";
+import { gamesPerSeason } from "@eras/engine";
 import {
   blank,
   begin,
@@ -32,7 +32,11 @@ function seasonSnapshot(run: Run) {
     .map(({ name, w, l, rs, ra }) => ({ name, w, l, rs, ra }));
   const place = standings.findIndex((club) => club.name === run.team);
   const regularSeason = run.boxes.length < gamesPerSeason;
-  const complete = run.rounds.length === playoffRounds;
+  const complete = run.rounds.length === run.stages.length;
+  const races = run.races();
+  const seed = run.classic
+    ? place + 1
+    : Math.max(...races.map((r) => r.seeds.indexOf(run.team) + 1));
   // Completed games and rounds never change. Running totals do.
   return {
     year: run.year,
@@ -40,13 +44,19 @@ function seasonSnapshot(run: Run) {
     standings,
     place,
     record: standings[place],
-    qualified: !regularSeason && place < playoffTeams,
+    qualified: !regularSeason && (run.classic ? seed <= 4 : seed > 0),
+    seed,
+    races,
+    classic: run.classic,
+    stages: run.stages,
+    nextSeries: run.nextSeries(),
     regularSeason,
     complete,
     boxes: run.boxes.slice(),
     rounds: run.rounds.slice(),
     activeRound: run.activeRound(),
     playoffDay: run.playoffDay(),
+    postseason: run.postseasonStats(),
     fipConstant: run.fipConstant(),
     batting: run.batting.map((line) => ({ ...line })),
     pitching: Object.fromEntries(
@@ -117,9 +127,9 @@ export function createController(
       }));
       publish({ ...setup, era, picks, draft, run: undefined });
     },
-    start() {
+    start(seed = session.seed) {
       if (session.run) throw Error("Season already started");
-      publish(begin(data, session));
+      publish(begin(data, session, seed));
     },
     advance(games: number) {
       const run = activeSeason();

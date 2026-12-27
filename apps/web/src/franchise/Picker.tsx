@@ -1,11 +1,11 @@
+import { formatStat, direction, columns } from "../playerStats";
 import {
   lineupSize,
   period as formatPeriod,
   fits,
   type Card,
   type Setup,
-  eventRate as rate,
-  hitRate,
+  cardStats,
   duplicate,
 } from "@eras/game";
 import { useState } from "react";
@@ -29,33 +29,28 @@ export function Picker({
 }) {
   const [open, toggle] = useState(false);
   const [q, search] = useState("");
-  const [sort, rank] = useState(0);
   const { era, picks } = game,
     { pos, c } = picks[i],
     bat = i < lineupSize;
-
-  function score(p: Card) {
-    if (sort === 0) return p.pa;
-    if (sort === 1) return rate(era, p, bat ? "HR" : "K");
-    return (bat ? 1 : -1) * hitRate(era, p);
-  }
-  const defaultLabel = bat ? "HR / 600" : "K rate";
-  const statLabel = sort === 2 ? "H / 100" : defaultLabel;
-  function statValue(p: Card) {
-    if (sort === 2) return Math.abs(100 * score(p)).toFixed(1);
-    if (bat) return (600 * rate(era, p, "HR")).toFixed(1);
-    return (100 * rate(era, p, "K")).toFixed(1) + "%";
-  }
+  const main = bat ? "OPS" : "FIP";
+  const [sort, rank] = useState(main);
+  const [historical, setHistorical] = useState(false);
+  const fields = columns(bat, historical);
+  const term = normalizeSearch(q.trim());
   const list = open
     ? era.pool
         .filter(
           (p) =>
             fits(p, pos) &&
-            playerSearchText(p).includes(normalizeSearch(q.trim())) &&
+            playerSearchText(p).includes(term) &&
             !duplicate(picks, p),
         )
+        .map((p) => ({ p, stats: cardStats(p, era, historical) }))
         .sort((a, b) =>
-          sort === 3 ? a.name.localeCompare(b.name) : score(b) - score(a),
+          sort === "Name"
+            ? a.p.name.localeCompare(b.p.name)
+            : direction(sort) * (a.stats[sort] - b.stats[sort]) ||
+              b.p.pa - a.p.pa,
         )
     : [];
   return (
@@ -65,7 +60,8 @@ export function Picker({
         toggle(v);
         if (v) {
           search("");
-          rank(0);
+          rank(main);
+          setHistorical(false);
         }
       }}
     >
@@ -84,6 +80,20 @@ export function Picker({
         <DialogDescription>
           Replacing {c.name} / {formatPeriod(era.d)}
         </DialogDescription>
+        <div className="row stat-period">
+          {["Projected", "Historical"].map((label, j) => (
+            <button
+              key={label}
+              aria-pressed={historical === (j === 1)}
+              onClick={() => {
+                setHistorical(j === 1);
+                rank(main);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="row">
           <Input
             id="search"
@@ -96,23 +106,18 @@ export function Picker({
             id="sort"
             aria-label="Rank players"
             value={sort}
-            onChange={(e) => rank(Number(e.target.value))}
+            onChange={(e) => rank(e.target.value)}
           >
-            {[
-              "Workload",
-              bat ? "Home runs" : "Strikeouts",
-              bat ? "Hits" : "Fewest hits",
-              "Name",
-            ].map((t, j) => (
-              <option key={t} value={j}>
-                {t}
+            {[main, ...fields.filter((f) => f !== main), "Name"].map((f) => (
+              <option key={f} value={f}>
+                Sort by {f}
               </option>
             ))}
           </select>
         </div>
         <div id="list" key={q + sort}>
           {list.length
-            ? list.map((p) => (
+            ? list.map(({ p, stats }) => (
                 <button
                   className="pick"
                   key={p.team + p.id}
@@ -122,16 +127,28 @@ export function Picker({
                   }}
                 >
                   <div>
-                    {p.name}
+                    {p.name} · {p.team}
                     <span>
-                      {p.team} / {p.pa.toLocaleString("en-US")}{" "}
-                      {bat ? "PA" : "BF"} / {bat ? "K" : "BB"}{" "}
-                      {(100 * rate(era, p, bat ? "K" : "BB")).toFixed(1)}%
+                      {formatStat(fields[0], stats[fields[0]])} {fields[0]} ·{" "}
+                      {bat
+                        ? ["AVG", "OBP", "SLG"]
+                            .map((k) => formatStat(k, stats[k]))
+                            .join(" / ")
+                        : fields
+                            .slice(1)
+                            .filter((f) => f !== main)
+                            .map((k) => formatStat(k, stats[k]) + " " + k)
+                            .join(" · ")}
+                      {bat &&
+                        " · " +
+                          formatStat(fields.at(-1)!, stats[fields.at(-1)!]) +
+                          " " +
+                          fields.at(-1)}
                     </span>
                   </div>
                   <div className="stat">
-                    {statValue(p)}
-                    <small>{statLabel}</small>
+                    {formatStat(main, stats[main])}
+                    <small>{main}</small>
                   </div>
                 </button>
               ))

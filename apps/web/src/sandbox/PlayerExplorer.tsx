@@ -1,8 +1,8 @@
+import { formatStat } from "../playerStats";
 import {
   type Card,
   target,
   period,
-  fields,
   cardKey,
   type Slot,
   type Setup,
@@ -10,7 +10,7 @@ import {
 } from "@eras/game";
 import { Plus, X, Check } from "lucide-react";
 import { ExplorerFilters } from "./ExplorerFilters";
-import { role, numbers, fmt } from "./format";
+import { role, numbers } from "./format";
 import type { Explorer } from "./useExplorer";
 
 export function PlayerExplorer({
@@ -38,8 +38,17 @@ export function PlayerExplorer({
   setActiveCard: (c: Card) => void;
   add: (c: Card) => void;
 }) {
-  const { selectedSlot, sort, sortBy, page, setPage, list, size, pages } =
-    explorer;
+  const {
+    fields,
+    selectedSlot,
+    sort,
+    sortBy,
+    page,
+    setPage,
+    list,
+    size,
+    pages,
+  } = explorer;
   const slot = rows[selectedSlot];
   const direction = sort.dir === 1 ? "ascending" : "descending";
   const arrow = sort.dir === 1 ? " ↑" : " ↓";
@@ -73,7 +82,7 @@ export function PlayerExplorer({
         <table>
           <thead>
             <tr>
-              {["Player", "PA/BF", ...fields].map((f) => (
+              {["Player", ...fields].map((f) => (
                 <th key={f} aria-sort={f === sort.field ? direction : "none"}>
                   <button onClick={() => sortBy(f)}>
                     {f}
@@ -99,9 +108,10 @@ export function PlayerExplorer({
                       </small>
                     </button>
                   </td>
-                  <td>{numbers(c.pa)}</td>
-                  {values.map((v, i) => (
-                    <td key={i}>{fmt(v)}</td>
+                  {fields.map((f) => (
+                    <td key={f} className={f === sort.field ? "ranked" : ""}>
+                      {formatStat(f, values[f])}
+                    </td>
                   ))}
                   <td>
                     <button
@@ -141,10 +151,16 @@ export function PlayerExplorer({
       <details>
         <summary>How to read the numbers</summary>
         <p>
-          PA/BF is the historical workload. Hits and total bases use 100
-          opportunities, home runs use 600. Pitcher rates show outcomes allowed.
-          The era view uses the selected league against average opposition.
-          Choose a roster slot to target a specific position like DH.
+          AVG, OBP and SLG are batting average, on-base percentage and slugging.
+          OPS adds OBP and SLG. Lower ERA, FIP and WHIP are better. FIP measures
+          pitching based on home runs, walks, hit batters and strikeouts. WHIP
+          counts walks and hits per inning. K/9, BB/9 and HR/9 are per nine
+          innings.
+        </p>
+        <p>
+          PA and IP always show the actual stint. Projections estimate rates
+          against an average opponent in your league. HR/600 is home runs per
+          600 plate appearances.
         </p>
       </details>
     </section>

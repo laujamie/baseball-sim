@@ -1,5 +1,7 @@
+import { inningsPitched, formatStat } from "../playerStats";
 import {
   pitchingRates,
+  slashLine,
   lineupSize,
   type SeasonSnapshot,
   type Pick,
@@ -7,44 +9,62 @@ import {
 import { Stats } from "./Stats";
 
 export function Players({
+  postseason,
   bat,
   run,
   picks,
 }: {
+  postseason: boolean;
   bat: boolean;
   run: SeasonSnapshot;
   picks: Pick[];
 }) {
+  const stats = postseason ? run.postseason : run;
   const rate = (v: number, n: number, d = 3) => (n ? (v / n).toFixed(d) : "—");
   return (
     <>
       <p>
         {bat
           ? "Batting order"
-          : "Regular season · ERA estimates earned runs from recorded errors, passed balls and automatic runners. FIP uses this league’s ERA and a constant of " +
-            run.fipConstant.toFixed(2) +
-            ". RA9 includes all runs."}
+          : "ERA estimates earned runs. RA9 includes all runs. FIP focuses on strikeouts, walks, hit batters and home runs."}
       </p>
       <Stats
         head={
           bat
-            ? ["Player", "PA", "AVG", "SLG", "HR", "RBI", "R", "BB", "K"]
+            ? [
+                "Player",
+                "PA",
+                "AVG",
+                "OBP",
+                "SLG",
+                "OPS",
+                "HR",
+                "RBI",
+                "R",
+                "BB",
+                "K",
+              ]
             : ["Player", "IP", "ERA", "FIP", "RA9", "WHIP", "HR", "BB", "K"]
         }
         rows={(bat ? picks.slice(0, lineupSize) : picks.slice(lineupSize)).map(
           ({ c }, i) => {
-            const a = bat ? run.batting[i] : (run.pitching[c.id] ?? {});
+            const a = bat ? stats.batting[i] : (stats.pitching[c.id] ?? {});
+            const slash = bat
+              ? Object.entries(slashLine(a)).map(([name, value]) =>
+                  formatStat(name, value),
+                )
+              : [];
             const rates = pitchingRates(a, run.fipConstant);
             return [
               c.name,
               ...(bat
-                ? [a.PA, rate(a.H, a.AB), rate(a.TB, a.AB), a.HR, a.RBI, a.R]
+                ? [a.PA, ...slash, a.HR, a.RBI, a.R]
                 : [
-                    Math.floor((a.outs || 0) / 3) + "." + ((a.outs || 0) % 3),
+                    inningsPitched(a.outs || 0),
                     rates.era,
                     rates.fip,
                     rate(27 * a.R, a.outs, 2),
-                    rate(3 * (a.BB + a.H), a.outs),
+                    rate(3 * (a.BB + a.H), a.outs, 2),
                     a.HR || 0,
                   ]),
               a.BB || 0,

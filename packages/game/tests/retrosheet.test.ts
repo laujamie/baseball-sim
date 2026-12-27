@@ -159,7 +159,11 @@ test("the pre-versioning offline save reproduces its original season and bracket
   );
   const upgraded = JSON.parse(serialize(data, restored));
   assert.equal(upgraded.modelVersion, 1);
-  assert.equal(upgraded.datasetVersion, data.datasetVersion);
+  assert.equal(upgraded.datasetVersion, data.previous[0].datasetVersion);
+  assert.deepEqual(
+    restore(data, serialize(data, restored)).run!.boxes,
+    run.boxes,
+  );
   assert.throws(
     () => restore({ ...data, datasetVersion: "new" }, raw),
     IncompatibleSave,
@@ -178,4 +182,34 @@ test("incompatible model or dataset versions cannot silently change a replay", (
       IncompatibleSave,
     );
   }
+});
+
+for (const previous of data.previous)
+  test(
+    "all-decade save resumes and upgrades on replay " +
+      previous.datasetVersion.slice(0, 8),
+    () => {
+      const game = { ...restore(data, null), hard: true };
+      const original = begin(data, game, 42, true, false, previous);
+      original.run.advance(20);
+      const resumed = restore(data, serialize(data, original));
+      assert.deepEqual(resumed.run!.boxes, original.run.boxes);
+      const fresh = begin(data, resumed);
+      fresh.run.advance(20);
+      assert.notDeepEqual(fresh.run.boxes, original.run.boxes);
+      assert.equal(
+        JSON.parse(serialize(data, fresh)).datasetVersion,
+        data.datasetVersion,
+      );
+    },
+  );
+
+test("both historical rating sets retain the exact saved fingerprints", () => {
+  assert.deepEqual(
+    data.previous.map((p) => p.datasetVersion),
+    [
+      "2144fcc013e63dc284a4136024c7e575f027178804b1be461405760e63cb2ebe",
+      "e65d2e3ef4394c22e12f1ee695122c32ca16f3116c14f60a61684eae991ef3e1",
+    ],
+  );
 });

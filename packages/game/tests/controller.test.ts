@@ -31,6 +31,8 @@ test("the controller publishes once per action and keeps old snapshots stable", 
   const restored = createController(data, "franchise", game.save());
   assert.deepEqual(restored.getSnapshot().run, game.getSnapshot().run);
   restored.playoffs();
+  restored.playoffs();
+  restored.playoffs();
   assert.equal(restored.getSnapshot().phase, "Season complete");
   restored.replay();
   assert.equal(restored.getSnapshot().game.seed, setup.game.seed + 1);
@@ -106,16 +108,15 @@ test("single-game playoffs resume mid-series and match full rounds without spoil
   const first = game.getSnapshot().run!;
   assert.equal(first.rounds.length, 0);
   assert.equal(first.playoffDay, 1);
-  assert.equal(first.activeRound?.length, 2);
+  assert.equal(first.activeRound?.length, 4);
   for (const series of first.activeRound!) {
     assert.equal(series.results.length, 1);
     assert.equal(series.winner, "");
   }
   const resumed = createController(data, "franchise", game.save());
   assert.deepEqual(resumed.getSnapshot().run, first);
-  game.playoffs();
-  game.playoffs();
-  for (let i = 0; i < 13 && !resumed.getSnapshot().run?.complete; i++)
+  for (const _stage of regular.stages) game.playoffs();
+  for (let i = 0; i < 22 && !resumed.getSnapshot().run?.complete; i++)
     resumed.playoffs(true);
   const final = resumed.getSnapshot().run!;
   assert.ok(final.complete);
@@ -133,4 +134,75 @@ test("single-game playoffs resume mid-series and match full rounds without spoil
       for (const b of g.boxes) assert.ok(b.pitchers.every((p) => p.ER <= p.R));
     }
   }
+});
+
+test("playoff player totals count only revealed games for the user's club", () => {
+  const controller = createController(data, "franchise");
+  controller.start();
+  controller.advance(162);
+  const regular = controller.getSnapshot().run!;
+  assert.equal(regular.postseason.gamesPlayed, 0);
+  assert.equal(regular.seed, 1);
+  controller.playoffs();
+  assert.equal(controller.getSnapshot().run!.postseason.gamesPlayed, 0);
+  controller.playoffs(true);
+  const opening = controller.getSnapshot().run!;
+  assert.equal(opening.postseason.gamesPlayed, 1);
+  const game = opening
+    .activeRound!.flatMap((s) => s.results)
+    .find((g) => g.away === opening.team || g.home === opening.team)!;
+  const side = game.boxes.findIndex((b) => b.name === opening.team);
+  const box = game.boxes[side];
+  for (const [i, h] of box.hitters.entries()) {
+    assert.equal(opening.postseason.batting[i].PA, h.PA);
+    assert.equal(opening.postseason.batting[i].H, h.H);
+  }
+  for (const [i, p] of box.pitchers.entries()) {
+    const line = opening.postseason.pitching[game.pitcherIds[side][i]];
+    assert.equal(line.outs, p.outs);
+    assert.equal(line.ER, p.ER);
+  }
+  controller.playoffs();
+  const division = controller.getSnapshot().run!;
+  assert.ok(division.postseason.gamesPlayed >= 3);
+  controller.playoffs();
+  controller.playoffs();
+  const final = controller.getSnapshot().run!;
+  const boxes = final.rounds
+    .flat()
+    .flatMap((s) => s.results)
+    .flatMap((g) => g.boxes)
+    .filter((b) => b.name === final.team);
+  assert.equal(final.postseason.gamesPlayed, boxes.length);
+  assert.deepEqual(final.batting, regular.batting);
+  for (const [i, line] of final.postseason.batting.entries())
+    assert.equal(
+      line.PA,
+      boxes.reduce((sum, b) => sum + b.hitters[i].PA, 0),
+    );
+  for (const { c } of controller
+    .getSnapshot()
+    .game.picks.filter((p) => p.c.role !== "bat")) {
+    const lines = boxes
+      .flatMap((b) => b.pitchers)
+      .filter((p) => p.name === c.name);
+    assert.equal(
+      final.postseason.pitching[c.id]?.BF ?? 0,
+      lines.reduce((sum, p) => sum + p.BF, 0),
+    );
+  }
+});
+
+test("a fresh season can draw new matchups and still resume exactly", () => {
+  const game = createController(data, "franchise");
+  game.start(123456);
+  game.advance(3);
+  const first = game.getSnapshot();
+  assert.equal(first.game.seed, 123456);
+  const loaded = createController(data, "franchise", game.save());
+  assert.deepEqual(loaded.getSnapshot().run, first.run);
+  loaded.edit();
+  loaded.start(654321);
+  loaded.advance(3);
+  assert.notDeepEqual(loaded.getSnapshot().run?.boxes, first.run?.boxes);
 });

@@ -11,6 +11,7 @@
     "game": "pnpm --filter @eras/engine run game",
     "lab": "pnpm --filter @eras/engine run lab",
     "audit:eras": "pnpm --filter @eras/research run audit:eras",
+    "audit:players": "pnpm --filter @eras/research run audit:players",
     "test": "pnpm -r run test",
     "typecheck": "pnpm -r run typecheck",
     "lint": "oxlint --deny-warnings . && ruff check scripts",

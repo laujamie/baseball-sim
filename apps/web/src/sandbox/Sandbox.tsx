@@ -48,6 +48,10 @@ export function Sandbox({
 
   function focus(i: number) {
     clear();
+    if (i >= 0)
+      explorer.setPosition(
+        ["SP", "RP"].includes(rows[i].pos) ? "pitchers" : "hitters",
+      );
     selectSlot(i);
     showTeam(false);
     setMessage("");

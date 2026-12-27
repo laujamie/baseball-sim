@@ -2,7 +2,7 @@ import { outsPerInning, regulationInnings, type simulate } from "@eras/engine";
 
 type Line = Record<string, number>;
 
-function fieldingIndependentRuns(line: Line) {
+export function fieldingIndependentRuns(line: Line) {
   return 13 * line.HR + 3 * (line.BB + line.HBP) - 2 * line.K;
 }
 
