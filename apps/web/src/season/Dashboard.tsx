@@ -72,14 +72,14 @@ export function Dashboard({
       ),
     );
     if (lost >= 0) return "Eliminated in the " + run.stages[lost].name;
-    if (!run.classic && !rounds && run.seed <= 2)
+    if (!rounds && run.seed <= 2)
       return (
         division.label +
         " champions · No. " +
         run.seed +
         " seed · First-round bye"
       );
-    if (!run.classic && run.seed <= 3)
+    if (run.seed <= 3)
       return division.label + " champions · No. " + run.seed + " seed";
     return "Qualified as seed " + run.seed;
   }
@@ -122,13 +122,21 @@ export function Dashboard({
   }
   function report(t: string) {
     if (t === "Standings") return <Standings run={run} />;
+    const opponentNote = run.singleSeason && (
+      <p>Opponents use {run.year} lineups and individual player ratings.</p>
+    );
     if (t === "Playoffs")
-      return <Playoffs key={rounds + "-" + run.playoffDay} run={run} />;
+      return (
+        <>
+          {opponentNote}
+          <Playoffs key={rounds + "-" + run.playoffDay} run={run} />
+        </>
+      );
     if (!n) return "Play your first game to see results.";
     if (t === "Game log")
       return (
         <>
-          <p>Regular season · Postseason logs are in Playoffs.</p>
+          {opponentNote}
           <BoxScore run={run} index={game} select={select} />
         </>
       );

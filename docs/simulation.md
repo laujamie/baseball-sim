@@ -2,7 +2,7 @@
 
 ## Sandbox and player explorer
 
-A fresh browser starts with an empty Sandbox. Existing franchise saves open in Franchise. Switch modes in the header. Each has one local save, including unfinished roster edits. Sandbox uses retrosheet.eras.sandbox.v1 and keeps franchise data separate.
+A fresh browser starts in Sandbox. Switch modes in the header. Each mode has one local save, including unfinished roster edits. The browser remembers the last mode you used.
 
 - Choose a team name, which franchise to replace in the standings, and a simulation era. The team name appears on the banner and the replaced club’s abbreviation identifies the team in standings. The opponent year comes from the simulation window.
 - Browse all three player windows at once or filter by source era, franchise, role or position. Select column headings to sort. Hitters show AVG, OBP, SLG and OPS. Pitchers show FIP, WHIP, strikeouts, walks and home runs per nine innings. Historical mode includes actual home runs or ERA. Projected mode estimates rates against an average opponent in the selected era, including home runs per 600 PA for hitters. The projections use league shares of official at-bats and sacrifice flies and the league ratio of recorded outs to plate appearances without a hit, walk or hit batter. FIP uses the source decade’s constant for historical cards and the target decade’s constant for projections. PA and IP always reflect historical playing time. Select a name to inspect the card and pin one card to compare with the next.
@@ -15,8 +15,14 @@ A fresh browser starts with an empty Sandbox. Existing franchise saves open in F
 2. Start with the filled roster or select any name to browse replacements across all franchises in the window. The preset prefers high-workload players from the selected club, with other clubs filling holes. Eligibility uses regular-season fielding appearances within the franchise and decade, with LF, CF and RF grouped as OF. Any hitter can DH. One Retrosheet ID may appear once per side of a two-way roster. Players are not removed from opposing teams.
 3. Reorder the nine hitters and five starters. The first two bullpen slots designate closer and setup preferences. The manager considers game state and rest. The roster locks at first pitch. Player rates in the editor assume league-average opponents. Position tags constrain selection, with neutral defense and baserunning. There are no bench substitutions, injuries, draft or budget.
 4. Play one game, 14 games or the remainder. All decades use the modern six divisions and the same balanced 2,430-game schedule. Check the Standings tab for division, Wild Card and overall standings. Ties within a race use record among the tied clubs, division record, other same-league record, then run differential and a seeded draw. Clinching and elimination estimates assume ties remain undecided until game 162 and ignore dependencies between remaining games.
-5. Play one game per active series or finish the round. Select a series and score to review scoring plays, play-by-play and box scores. Each league seeds its division winners 1–3 and its Wild Cards 4–6. Seeds 4 and 5 play for a meeting with seed 1, and seeds 3 and 6 play for a meeting with seed 2. The higher seed hosts the entire best-of-three Wild Card Series. The Division Series uses 2–2–1, followed by 2–3–2 for the League Championship Series and World Series. The better regular-season record hosts World Series Game 1. The manager prioritizes the first rested starter in rotation order. There is no automatic runner. Only revealed games count toward playoff totals. Saves with a four-team postseason already underway finish under the original rules. Play another season keeps your roster and uses the 12-team format.
+5. Play one game per active series or finish the round. Select a series and score to review scoring plays, play-by-play and box scores. Each league seeds its division winners 1–3 and its Wild Cards 4–6. Seeds 4 and 5 play for a meeting with seed 1, and seeds 3 and 6 play for a meeting with seed 2. The higher seed hosts the entire best-of-three Wild Card Series. The Division Series uses 2–2–1, followed by 2–3–2 for the League Championship Series and World Series. The better regular-season record hosts World Series Game 1. The manager prioritizes the first rested starter in rotation order. There is no automatic runner. Only revealed games count toward playoff totals. Play another season keeps your roster and uses the 12-team format.
 6. Each browser-local mode save stores your roster and progress when storage is available. Reopening the same file in the same browser reconstructs the season. Resetting the roster or changing the window or franchise replaces those selections.
+
+## Single-season opponents
+
+All 29 opponents draw from the same year. Each team starts at a random point in its historical schedule and cycles through its batting orders and starting pitchers. That repeats shorter seasons, including 2020, over 162 games. Bench players appear on days they started. Before 2022, when a starter batted, the most-used available hitter takes that spot as DH. There are no midgame hitter substitutions or calendar-based trade restrictions.
+
+A tired starter can be replaced by a rested teammate. Playoff starts favor rested pitchers with the most historical starts. Relievers earn a share of each simulated relief appearance proportional to their historical games in relief. Each appearance costs one share of a game. The manager picks up to eight available relievers who are furthest behind their targets, reserving upcoming starters. Rest, leverage, saves and estimated holds guide pitching changes.
 
 ## How a game works
 
@@ -26,11 +32,11 @@ The inning tracks outs and occupied bases. Three out counts and eight possible a
 
 Use `pnpm run game 42` for a fictional exhibition with a replay in `game.html`. Use `pnpm run lab 10000` for a batch of equal-strength games.
 
-## Save recovery
+## Local saves
 
-If a save is unreadable or requires a different dataset or model, automatic saving stops for that mode. You can download the original JSON, switch modes, or explicitly reset that save. Canceling reset leaves it untouched. A backup preserves the save contents. The game does not yet have a file import screen.
+The browser stores the roster, seed and progress for each mode. Reloading replays the season with the current data and rules. During development, changes can alter results or make existing saves unreadable. There are no migrations.
 
-Saves made before version tracking are assumed to use the original Retrosheet build. Keep the matching offline build available to replay older seasons. A missing running-rules flag selects the 2025 fallback.
+If a save cannot be read, autosave pauses for that mode. You can download the JSON, reset the save or switch modes. If another tab has changed the save, reload its progress before continuing.
 
 ## Pitching reports
 

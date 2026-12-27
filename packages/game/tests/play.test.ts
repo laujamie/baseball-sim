@@ -21,7 +21,7 @@ test("all 90 franchise presets are legal and invalid edits are rejected", () => 
       assert.throws(() => roster(other));
     }
 });
-test("default league replaces one representative team, 162 games and 12-team postseason", () => {
+test("default league replaces one historical team, 162 games and 12-team postseason", () => {
   const w = windows[0],
     p = fill(w.pool, "LAD");
   const sim = () => season(w, schedule(), "LAD", p, 42);
@@ -46,11 +46,17 @@ test("default league replaces one representative team, 162 games and 12-team pos
     0,
   );
   assert.ok(rank.every((c) => c.l + c.w === 162));
-  assert.ok(
-    s.boxes.every((b) =>
-      b.find((t) => t.name !== "LAD")!.hitters[0].name.includes(String(s.year)),
-    ),
-  );
+  for (const box of s.boxes) {
+    const opponent = box.find((t) => t.name !== "LAD")!;
+    const club = w.seasons[s.year][opponent.name];
+    assert.ok(
+      club.starts.some((order) =>
+        opponent.hitters.every(
+          (h, i) => club.hitters[order[i + 1]].name === h.name,
+        ),
+      ),
+    );
+  }
   const us = rank.find((t) => t.name === "LAD")!;
   assert.equal(
     s.batting.reduce((t, x) => t + x.R, 0),
@@ -140,14 +146,14 @@ test("default league replaces one representative team, 162 games and 12-team pos
   assert.equal(s.boxes.length, 162);
 });
 
-test("v2 save restores the custom roster, progress and playoff results", async () => {
+test("save restores the custom roster, progress and playoff results", async () => {
   const { restore, serialize, begin } = await import("@eras/game");
 
   const game = restore(data, null);
   [game.picks[0], game.picks[1]] = [game.picks[1], game.picks[0]];
   const before = begin(data, game);
   before.run.advance(14);
-  const saved = serialize(data, before);
+  const saved = serialize(before);
   assert.equal(JSON.parse(saved).games, 14);
   const resumed = restore(data, saved);
   assert.deepEqual(resumed.picks, before.picks);
@@ -155,7 +161,7 @@ test("v2 save restores the custom roster, progress and playoff results", async (
   resumed.run!.advance(162);
   assert.deepEqual(resumed.run!.standings(), before.run.standings());
   before.run.playoffs();
-  const bracket = restore(data, serialize(data, before));
+  const bracket = restore(data, serialize(before));
   bracket.run!.playoffs();
   before.run.playoffs();
   assert.deepEqual(bracket.run!.rounds, before.run.rounds);

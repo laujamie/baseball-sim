@@ -35,7 +35,7 @@ test("a sandbox card keeps its source and can play in either league", () => {
   assert.equal(target(rows, judge, 0), -1);
   assert.equal(target(empty(), judge, 8), 8);
   g.draft = rows;
-  const saved = restore(data, serialize(data, g));
+  const saved = restore(data, serialize(g));
   assert.equal(saved.draft![i].c, judge);
   assert.equal(saved.era, now);
   assert.notDeepEqual(rates(judge, now), rates(judge, then));
@@ -45,7 +45,7 @@ test("a sandbox card keeps its source and can play in either league", () => {
   assert.ok(complete(saved.draft).some((p) => p.c === judge));
   const started = begin(data, saved);
   started.run.advance(162);
-  const resumed = restore(data, serialize(data, started));
+  const resumed = restore(data, serialize(started));
   assert.deepEqual(resumed.run!.standings(), started.run.standings());
   assert.equal(resumed.picks.find((p) => p.c.id === judge.id)!.c, judge);
 });

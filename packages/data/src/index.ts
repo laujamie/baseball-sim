@@ -38,12 +38,20 @@ export type Era = {
     abShare: number;
     sfShare: number;
   };
-  running?: RunningProfile;
+  running: RunningProfile;
   d: number;
   era: Rates;
   pool: Card[];
-  years: Record<number, Record<string, Club>>;
+  seasons: Record<number, Record<string, SeasonClub>>;
   // Repeating years weights the draw by the number of games played.
   draws: number[];
   legends: Record<string, Club>;
+};
+
+export type SeasonClub = {
+  hitters: (Player & { id: number; pa: number })[];
+  starters: (Staff & { games: number })[];
+  relievers: (Staff & { games: number })[];
+  // Each game indexes the starting pitcher followed by the nine hitters in order.
+  starts: number[][];
 };

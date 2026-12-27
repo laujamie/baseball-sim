@@ -34,20 +34,18 @@ function seasonSnapshot(run: Run) {
   const regularSeason = run.boxes.length < gamesPerSeason;
   const complete = run.rounds.length === run.stages.length;
   const races = run.races();
-  const seed = run.classic
-    ? place + 1
-    : Math.max(...races.map((r) => r.seeds.indexOf(run.team) + 1));
+  const seed = Math.max(...races.map((r) => r.seeds.indexOf(run.team) + 1));
   // Completed games and rounds never change. Running totals do.
   return {
     year: run.year,
+    singleSeason: !run.hard,
     team: run.team,
     standings,
     place,
     record: standings[place],
-    qualified: !regularSeason && (run.classic ? seed <= 4 : seed > 0),
+    qualified: !regularSeason && seed > 0,
     seed,
     races,
-    classic: run.classic,
     stages: run.stages,
     nextSeries: run.nextSeries(),
     regularSeason,
@@ -111,7 +109,7 @@ export function createController(
         listeners.delete(listener);
       };
     },
-    save: () => serialize(data, session),
+    save: () => serialize(session),
     updateSetup(setup: Setup) {
       if (session.run) throw Error("Roster locked during season");
       const era = data.windows.find((window) => window.d === setup.era.d);

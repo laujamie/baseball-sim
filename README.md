@@ -13,7 +13,7 @@ pnpm run check
 pnpm run build
 ```
 
-Open the generated `index.html` offline or run `pnpm run dev` for development. The first import downloads 27 Retrosheet archives. Rerun the import only to regenerate data. Restart Vite after changing the ratings or data pipeline. Use `pnpm run build:retro` to update the older `dist-retrosheet/index.html` path for saves tied to that file.
+Open the generated `index.html` offline or run `pnpm run dev` for development. The first import downloads 27 Retrosheet archives. Rerun the import only to regenerate data. Restart Vite after changing the ratings or data pipeline.
 
 ## Development checks
 
@@ -38,9 +38,11 @@ Lint and formatting work before importing data. The full check needs the generat
 | `@eras/web`      | React interface, browser saves and offline build              | `pnpm --filter @eras/web dev`               |
 | `@eras/research` | Calibration against historical outcomes                       | `pnpm --filter @eras/research audit:eras 1` |
 
+Run `pnpm audit:opponents 500 2024` to compare single-season players with the previous blended opponents over 500 paired seasons. See the [comparison method](docs/calibration.md#single-season-opponents).
+
 The engine tests and demos run without historical data. After installing dependencies, use `pnpm --filter @eras/engine lab 10000` for a synthetic benchmark. The data and game tests and the calibration audit need the Retrosheet import. Run each workspace’s tests with `pnpm --filter <name> test`.
 
-Import workspace packages by name. Node 24 and Vite consume their TypeScript entry points directly. The browser uses `@eras/data` for franchise metadata and `@eras/data/legacy` for older saves. Node-only loaders are exposed through `@eras/data/node` and `@eras/data/windows`. Research uses the same engine and ratings as the offline build and can run without React.
+Import workspace packages by name. Node 24 and Vite consume their TypeScript entry points directly. The browser uses `@eras/data` for franchise metadata. Node-only loaders are exposed through `@eras/data/node` and `@eras/data/windows`. Research uses the same engine and ratings as the offline build and can run without React.
 
 ## Follow one season through the code
 

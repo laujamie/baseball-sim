@@ -45,7 +45,6 @@ export function App({ data }: { data: Data }) {
             ) : (
               <>
                 <h2>Couldn’t open your {mode} save</h2>
-                <p>{slot.message}</p>
                 <p>
                   Your original save is untouched. Download a copy before
                   resetting, or switch modes to keep playing.

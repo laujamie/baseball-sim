@@ -9,10 +9,10 @@ import {
   type History,
   eraRules,
 } from "@eras/engine";
+import { opponentManager } from "./opponents.ts";
 import { fipOffset, playLog } from "./reports.ts";
-import { legacyRules } from "@eras/data/legacy";
 import { roster, type Era, type Fixture, type Pick } from "./roster.ts";
-import { modernRounds, classicRounds, matchups, races } from "./postseason.ts";
+import { modernRounds as stages, matchups, races } from "./postseason.ts";
 
 const starterRestDays = 4;
 
@@ -50,20 +50,12 @@ export function season(
   picks: Pick[],
   seed: number,
   hard = false,
-  useEraRules = true,
-  classic = false,
-  previousDataset?: string,
 ) {
-  const stages = classic ? classicRounds : modernRounds;
-  const rules =
-    useEraRules && eraWindow.running
-      ? eraRules(eraWindow.running)
-      : legacyRules;
-  // Saves must replay identically whether the user advances one day or a full season.
+  const rules = eraRules(eraWindow.running);
   const random = seeded(seed);
   const year = eraWindow.draws[Math.floor(random() * eraWindow.draws.length)];
   const field = {
-    ...(hard ? eraWindow.legends : eraWindow.years[year]),
+    ...eraWindow.legends,
     [team]: roster(picks),
   };
   const clubs = Object.fromEntries(
@@ -83,6 +75,14 @@ export function season(
       },
     ]),
   );
+  const seasonClubs = hard ? undefined : eraWindow.seasons[year];
+  const managers = new Map<string, ReturnType<typeof opponentManager>>();
+  if (seasonClubs) {
+    for (const [name, club] of Object.entries(seasonClubs)) {
+      if (name === team) continue;
+      managers.set(name, opponentManager(club, clubs[name].tie, year));
+    }
+  }
   const boxes: ReturnType<typeof simulate>["boxes"][] = [];
   const league = { outs: 0, ER: 0, HR: 0, BB: 0, HBP: 0, K: 0 };
   const regular = playerTotals();
@@ -97,8 +97,13 @@ export function season(
     const sides = [away, home].map((name) => {
       const club = clubs[name],
         rosterForTeam = field[name];
+      const opponent = managers.get(name);
+      if (opponent) {
+        const card = opponent.prepare(day, club.history, postseason);
+        return manage({ ...card, name }, club.history, day, drawSeed(random));
+      }
       let starter = club.next++ % rotationSize;
-      if (postseason && !classic) {
+      if (postseason) {
         const rested = club.lastStart.findIndex(
           (last) => day - last > starterRestDays,
         );
@@ -132,6 +137,7 @@ export function season(
       const line = boxesForGame[i],
         club = clubs[line.name];
       manager.finish(line.pitchers);
+      managers.get(club.name)?.finish(day, club.history, manager.staff[0].id);
       if (postseason) continue;
       for (const p of line.pitchers) {
         league.outs += p.outs;
@@ -176,12 +182,16 @@ export function season(
     );
   }
 
-  function advance(days: number) {
+  function advance(
+    days: number,
+    observe?: (boxes: ReturnType<typeof simulate>["boxes"]) => void,
+  ) {
     const gamesPerDay = Object.keys(clubs).length / 2;
     const end = Math.min(games.length, scheduleIndex + days * gamesPerDay);
     while (scheduleIndex < end) {
       const g = games[scheduleIndex++];
-      playGame(g.away, g.home, g.day);
+      const game = playGame(g.away, g.home, g.day);
+      observe?.(game.boxes);
     }
   }
   const rounds: {
@@ -196,7 +206,7 @@ export function season(
   function nextSeries() {
     if (scheduleIndex !== games.length || rounds.length >= stages.length)
       return [];
-    return matchups(standings(), rounds, classic);
+    return matchups(standings(), rounds);
   }
   function simulateRound() {
     const pairs = nextSeries();
@@ -234,7 +244,6 @@ export function season(
     return series;
   }
 
-  // Keep the original series-by-series random draw order for existing saves.
   let pending: ReturnType<typeof simulateRound> | undefined;
   let day = 0;
   function playoffs(singleGame = false) {
@@ -280,14 +289,12 @@ export function season(
   }
   return {
     stages,
-    previousDataset,
-    classic,
+    hard,
     nextSeries,
     races: () => races(standings()),
     activeRound,
     playoffDay,
     fipConstant: () => fipOffset(league),
-    useEraRules,
     standings,
     advance,
     playoffs,

@@ -1,6 +1,6 @@
-import { pitchingProfile, opponentDraws } from "./ratings/profiles.ts";
+import { pitchingProfile } from "./ratings/profiles.ts";
 import type { Era, Card, Scorebook } from "./index.ts";
-import type { Card as Profile, createOpponents } from "./ratings/profiles.ts";
+import type { Card as Profile } from "./ratings/profiles.ts";
 import type { Rates } from "@eras/engine";
 
 export function createWindow(
@@ -8,19 +8,12 @@ export function createWindow(
   era: Rates,
   cards: Profile[],
   adjusted: (c: Profile, e: Rates) => Rates,
-  field: ReturnType<typeof createOpponents>,
   observed: Record<string, number[]>,
   positions: Record<string, string[]>,
   legends: Era["legends"],
   scorebook: Era["scorebook"],
   lines: Record<string, Scorebook>,
-): Era {
-  const years: Era["years"] = {};
-  const draws = Array.from({ length: opponentDraws }, (_, i) => {
-    const { year, teams } = field(i);
-    years[year] ??= Object.fromEntries(teams);
-    return year;
-  });
+) {
   const pool = cards
     .filter((c) => c.decade === d)
     .map((c): Card => {
@@ -56,5 +49,5 @@ export function createWindow(
         ...pitchingProfile(factors, work, c.role === "bat" ? undefined : c),
       };
     });
-  return { scorebook, d, era, years, draws, pool, legends };
+  return { scorebook, d, era, pool, legends };
 }

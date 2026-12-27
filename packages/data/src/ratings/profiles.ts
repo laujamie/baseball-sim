@@ -15,7 +15,7 @@ const prior = {
   ballsInPlay: 40,
   roleGames: 8,
 };
-export const opponentDraws = 500;
+const opponentDraws = 500;
 const walkPenalty = 0.45;
 const homerPenalty = 0.55;
 
@@ -227,6 +227,7 @@ export function schedule() {
   return games;
 }
 type Slot = {
+  name: string;
   pa: number;
   events: Partial<Rates>;
   g: number;
@@ -258,7 +259,9 @@ export function createOpponents(
                 ratios[e] =
                   (line.events[e]! / source[e] + prior.adjustedOpportunities) /
                   (line.pa + prior.adjustedOpportunities);
-              const name = code + " " + year + " " + role + (i + 1);
+              const name = line.name;
+              if (!name)
+                throw Error("Missing opponent names. Run pnpm data:retro.");
               const factors = baseFactors({ name, ratios }, era);
               const work = line.pa / line.g;
               return {
@@ -282,20 +285,16 @@ export function createOpponents(
           ];
         }),
       );
-      return {
-        year,
-        teams,
-        games: Math.round(
-          codes.reduce(
-            (n, c) => n + data[year][c].sp.reduce((s, p) => s + p.g, 0),
-            0,
-          ) / 2,
-        ),
-      };
+      return { year, teams };
     });
-  const total = pool.reduce((n, x) => n + x.games, 0);
-  return (seed: number) => {
+  return Object.fromEntries(pool.map(({ year, teams }) => [year, teams]));
+}
+
+export function yearDraws(annual: Record<number, { games: number }>) {
+  const pool = Object.entries(annual);
+  const total = pool.reduce((n, [, season]) => n + season.games, 0);
+  return Array.from({ length: opponentDraws }, (_, seed) => {
     let target = ((seed + 0.5) * total) / opponentDraws;
-    return pool.find((p) => (target -= p.games) < 0)!;
-  };
+    return Number(pool.find(([, p]) => (target -= p.games) < 0)![0]);
+  });
 }

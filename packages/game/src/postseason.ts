@@ -139,22 +139,9 @@ export const modernRounds = [
   { name: "League Championship", start: 14, ...seven },
   { name: "World Series", start: 25, ...seven },
 ];
-export const classicRounds = [
-  { name: "Semifinals", start: 4, ...seven },
-  { name: "Championship", start: 16, ...seven },
-];
 type Winners = { winner: string }[][];
-export function matchups(all: Club[], rounds: Winners, classic: boolean) {
-  const rank = all.map((c) => c.name);
+export function matchups(all: Club[], rounds: Winners) {
   const winners = rounds.at(-1)?.map((s) => s.winner) ?? [];
-  if (classic) {
-    if (!rounds.length)
-      return [
-        [rank[0], rank[3]],
-        [rank[1], rank[2]],
-      ];
-    return [rank.filter((name) => winners.includes(name))];
-  }
   if (rounds.length === 3)
     return [
       ranked(

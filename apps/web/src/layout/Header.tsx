@@ -69,9 +69,10 @@ export function Header({
               </p>
               <h3>Choose your opposition</h3>
               <p>
-                Single season draws opponents from one year in your era,
-                including regulars and reserves. All-decade teams feature the
-                players who saw the most action for each club across the decade.
+                Single season uses historical batting orders and pitchers from
+                one year in your era. Each player has individual ratings.
+                All-decade teams feature the players who saw the most action for
+                each club across the decade.
               </p>
               <h3>Win the pennant</h3>
               <p>

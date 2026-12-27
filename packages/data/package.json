@@ -5,8 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./node": "./src/node.ts",
-    "./windows": "./src/data.ts",
-    "./legacy": "./src/legacy.ts"
+    "./windows": "./src/data.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

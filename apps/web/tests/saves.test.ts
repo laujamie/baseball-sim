@@ -11,15 +11,11 @@ import {
   resetBlockedSlot,
 } from "../src/saves.ts";
 
-test("existing file saves retain their keys and last active mode", () => {
+test("modes have separate saves and remember the last selection", () => {
   const entries = new Map<string, string>();
   const storage = { getItem: (key: string) => entries.get(key) ?? null };
   assert.equal(lastMode(storage), "sandbox");
-  assert.equal(saveKey("sandbox"), "retrosheet.eras.sandbox.v1");
-  assert.equal(saveKey("franchise"), "retrosheet.eras.season.v2");
-  assert.equal(modeKey, "retrosheet.eras.mode");
-  entries.set(saveKey("franchise"), "{}");
-  assert.equal(lastMode(storage), "franchise");
+  assert.notEqual(saveKey("sandbox"), saveKey("franchise"));
   entries.set(modeKey, "sandbox");
   assert.equal(lastMode(storage), "sandbox");
   entries.set(modeKey, "franchise");
@@ -37,14 +33,8 @@ for (const mode of ["franchise", "sandbox"] as const) {
       setItem: (k: string, v: string) => entries.set(k, v),
     };
     const missing = JSON.parse(createController(data, mode).save());
-    if (mode === "franchise") missing.picks[0][1] = -1;
-    else missing.draft[0][1] = "removed";
-    for (const raw of [
-      "{",
-      "",
-      JSON.stringify(missing),
-      JSON.stringify({ ...missing, modelVersion: 900 }),
-    ]) {
+    missing.roster[0][1] = "removed";
+    for (const raw of ["{", "", JSON.stringify(missing)]) {
       entries.set(key, raw);
       const slot = loadSlot(data, mode, () => storage.getItem(key));
       assert.equal(slot.status, "blocked");
@@ -82,22 +72,17 @@ test("malformed sandbox fields enter recovery with the original bytes", () => {
     { nickname: 42 },
     { nickname: {} },
     { nickname: null },
-    { useEraRules: "false" },
+    { decade: undefined },
     { rounds: 1 },
     { games: 2, rounds: 1 },
-    { picks: [] },
-    { draft: saved.draft.map((row: unknown[]) => [...row, "extra"]) },
+    { roster: [] },
+    { roster: saved.roster.map((row: unknown[]) => [...row, "extra"]) },
   ]) {
     const raw = JSON.stringify({ ...saved, ...patch });
     const slot = loadSlot(data, "sandbox", () => raw);
     assert.equal(slot.status, "blocked");
     assert.equal(slot.raw, raw);
   }
-  delete saved.nickname;
-  assert.equal(
-    loadSlot(data, "sandbox", () => JSON.stringify(saved)).status,
-    "ready",
-  );
 });
 
 test("returning to a cached mode and advancing a stale season preserve the other tab's progress", () => {

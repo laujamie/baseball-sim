@@ -1,6 +1,4 @@
-import { readFileSync } from "node:fs";
 import {
-  IncompatibleSave,
   cardKey,
   period,
   autofill,
@@ -45,13 +43,33 @@ test("the three Retrosheet windows contain distinct cards and every team-season"
     }
     for (const y of years)
       for (const team of codes) {
-        const club = w.years[y][team];
-        assert.deepEqual(
-          [club.lineup.length, club.rotation.length, club.bullpen.length],
-          [9, 5, 8],
-        );
+        const annual = w.seasons[y][team];
+        assert.ok(annual.starts.length >= 58);
+        for (const [pitcher, ...order] of annual.starts) {
+          assert.ok(annual.starters[pitcher]);
+          assert.equal(new Set(order).size, 9);
+          assert.ok(order.every((i) => annual.hitters[i]));
+        }
       }
   }
+});
+
+test("single-season boxes use the selected opponent's roster names", () => {
+  const game = begin(data, restore(data, null));
+  game.run.advance(1);
+  const box = game.run.boxes[0].find((side) => side.name !== game.team)!;
+  const club = game.era.seasons[game.run.year][box.name];
+  const staff = new Set(
+    [...club.starters, ...club.relievers].map((p) => p.name),
+  );
+  assert.ok(box.pitchers.every((p) => staff.has(p.name)));
+  const dodgers = windows[0].seasons[2024].LAD;
+  const [starter, ...order] = dodgers.starts[0];
+  assert.equal(dodgers.starters[starter].name, "Tyler Glasnow");
+  assert.deepEqual(
+    order.slice(0, 3).map((i) => dodgers.hitters[i].name),
+    ["Mookie Betts", "Shohei Ohtani", "Freddie Freeman"],
+  );
 });
 
 test("historical franchise searches and cross-era sandbox saves", () => {
@@ -85,7 +103,7 @@ test("historical franchise searches and cross-era sandbox saves", () => {
   );
   const g = blank(data);
   g.draft = autofill(draft, g.era, g.team);
-  const saved = restore(data, serialize(data, g));
+  const saved = restore(data, serialize(g));
   assert.deepEqual(
     new Set(saved.draft!.map((r) => r.c!.source)),
     new Set([2000, 2010, 2020]),
@@ -93,7 +111,7 @@ test("historical franchise searches and cross-era sandbox saves", () => {
   const started = begin(data, saved);
   started.run.advance(14);
   assert.deepEqual(
-    restore(data, serialize(data, started)).run!.boxes,
+    restore(data, serialize(started)).run!.boxes,
     started.run.boxes,
   );
 });
@@ -110,106 +128,38 @@ for (const era of windows)
     game.run.advance(162);
     game.run.playoffs();
     game.run.playoffs();
-    const saved = serialize(data, game);
+    const saved = serialize(game);
     const resumed = restore(
       { ...data, windows: [...windows].reverse() },
       saved,
     );
     assert.equal(resumed.era.d, era.d);
     assert.deepEqual(resumed.run?.rounds, game.run.rounds);
-    const old = JSON.parse(saved);
-    delete old.decade;
-    assert.equal(restore(data, JSON.stringify(old)).era.d, era.d);
   });
 
-test("unversioned active saves keep 2025 transitions through subsequent reloads", () => {
-  const base = restore(data, null);
-  const original = begin(data, base, 42, false);
-  original.run.advance(30);
-  const saved = JSON.parse(serialize(data, original));
-  delete saved.useEraRules;
-  const resumed = restore(data, JSON.stringify(saved));
-  assert.deepEqual(resumed.run!.boxes, original.run.boxes);
-  assert.deepEqual(
-    restore(data, serialize(data, resumed)).run!.boxes,
-    original.run.boxes,
-  );
-  const fresh = begin(data, resumed);
-  fresh.run.advance(30);
-  assert.notDeepEqual(fresh.run.boxes, original.run.boxes);
+test("all-decade opponents replay after reload", () => {
+  const game = begin(data, { ...restore(data, null), hard: true });
+  game.run.advance(14);
+  assert.deepEqual(restore(data, serialize(game)).run!.boxes, game.run.boxes);
 });
 
-test("the pre-versioning offline save reproduces its original season and bracket", () => {
-  const raw = readFileSync(
-    new URL("./fixtures/franchise-v2.json", import.meta.url),
-    "utf8",
-  );
-  const restored = restore(data, raw);
-  const run = restored.run!;
-  assert.equal(run.year, 2024);
-  const { w, l, rs, ra } = run.standings().find((team) => team.name === "LAD")!;
-  assert.deepEqual([w, l, rs, ra], [108, 54, 903, 538]);
-  assert.deepEqual(
-    run.boxes[0].map((team) => team.runs),
-    [5, 2],
-  );
-  assert.deepEqual(
-    run.rounds.map((round) => round.map((series) => series.winner)),
-    [["MIN", "ATL"], ["ATL"]],
-  );
-  const upgraded = JSON.parse(serialize(data, restored));
-  assert.equal(upgraded.modelVersion, 1);
-  assert.equal(upgraded.datasetVersion, data.previous[0].datasetVersion);
-  assert.deepEqual(
-    restore(data, serialize(data, restored)).run!.boxes,
-    run.boxes,
-  );
-  assert.throws(
-    () => restore({ ...data, datasetVersion: "new" }, raw),
-    IncompatibleSave,
-  );
-});
-
-test("incompatible model or dataset versions cannot silently change a replay", () => {
-  const saved = JSON.parse(serialize(data, begin(data, restore(data, null))));
-  for (const patch of [
-    { modelVersion: 999 },
-    { datasetVersion: "other" },
-    { modelVersion: undefined },
-  ]) {
-    assert.throws(
-      () => restore(data, JSON.stringify({ ...saved, ...patch })),
-      IncompatibleSave,
-    );
-  }
-});
-
-for (const previous of data.previous)
-  test(
-    "all-decade save resumes and upgrades on replay " +
-      previous.datasetVersion.slice(0, 8),
-    () => {
-      const game = { ...restore(data, null), hard: true };
-      const original = begin(data, game, 42, true, false, previous);
-      original.run.advance(20);
-      const resumed = restore(data, serialize(data, original));
-      assert.deepEqual(resumed.run!.boxes, original.run.boxes);
-      const fresh = begin(data, resumed);
-      fresh.run.advance(20);
-      assert.notDeepEqual(fresh.run.boxes, original.run.boxes);
-      assert.equal(
-        JSON.parse(serialize(data, fresh)).datasetVersion,
-        data.datasetVersion,
-      );
-    },
-  );
-
-test("both historical rating sets retain the exact saved fingerprints", () => {
-  assert.deepEqual(
-    data.previous.map((p) => p.datasetVersion),
-    [
-      "2144fcc013e63dc284a4136024c7e575f027178804b1be461405760e63cb2ebe",
-      "e65d2e3ef4394c22e12f1ee695122c32ca16f3116c14f60a61684eae991ef3e1",
-    ],
-  );
+test("individual opponents rotate reserves, spot starters and relief staff", () => {
+  const game = begin(data, restore(data, null));
+  const team = "NYY";
+  const club = game.era.seasons[game.run.year][team];
+  const hitters = new Set<string>();
+  const starters = new Set<string>();
+  const relievers = new Set<string>();
+  game.run.advance(162, (boxes) => {
+    const box = boxes.find((b) => b.name === team);
+    if (!box) return;
+    box.hitters.forEach((h) => hitters.add(h.name));
+    const [starter, ...pen] = box.pitchers;
+    starters.add(starter.name);
+    assert.ok(pen.every((p) => p.name !== starter.name));
+    for (const p of pen) if (p.BF) relievers.add(p.name);
+  });
+  assert.equal(hitters.size, club.hitters.length);
+  assert.ok(starters.size > 5);
+  assert.ok(relievers.size > 8);
 });

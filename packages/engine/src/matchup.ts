@@ -46,7 +46,7 @@ export function drawSeed(random: Random) {
   return Math.floor(random() * seedRange);
 }
 
-// Mulberry32. Keep the mixing constants stable so old saves replay identically.
+// Mulberry32
 export function seeded(seed: number): Random {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw Error("Use a uint32 seed");

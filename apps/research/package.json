@@ -5,11 +5,13 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "audit:eras": "node calibration/era-audit.ts",
+    "audit:opponents": "node calibration/opponent-audit.ts",
     "audit:players": "node calibration/player-audit.ts",
     "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
     "@eras/data": "workspace:*",
-    "@eras/engine": "workspace:*"
+    "@eras/engine": "workspace:*",
+    "@eras/game": "workspace:*"
   }
 }

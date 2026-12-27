@@ -157,7 +157,11 @@ export function ratingModel(
     if (!players.has(line.id)) players.set(line.id, []);
     players.get(line.id)!.push(line);
   }
-  return (card: Card, era: Rates, model: Model) => {
+  return (
+    card: Pick<Card, "id" | "name" | "team" | "years" | "role" | "pa">,
+    era: Rates,
+    model: Model,
+  ) => {
     const stint: SeasonLine[] = [],
       history: SeasonLine[] = [];
     for (const line of players.get(card.id) ?? []) {

@@ -7,7 +7,7 @@ export function Standings({ run }: { run: SeasonSnapshot }) {
     r.divisions.some((d) => d.rows.some((c) => c.name === run.team)),
   );
   const [league, setLeague] = useState(home);
-  const [view, setView] = useState(run.classic ? "Overall" : "Divisions");
+  const [view, setView] = useState("Divisions");
   const race = run.races[league];
   const tables =
     view === "Divisions"
@@ -15,45 +15,40 @@ export function Standings({ run }: { run: SeasonSnapshot }) {
       : [{ label: race.league + " Wild Card", rows: race.wild }];
   return (
     <>
-      {!run.classic && (
-        <div className="row between">
+      <div className="row between">
+        <div className="row stat-period">
+          {["Divisions", "Wild Card", "Overall"].map((v) => (
+            <button
+              key={v}
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+        {view !== "Overall" && (
           <div className="row stat-period">
-            {["Divisions", "Wild Card", "Overall"].map((v) => (
+            {run.races.map((r, i) => (
               <button
-                key={v}
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
+                key={r.league}
+                aria-pressed={league === i}
+                onClick={() => setLeague(i)}
               >
-                {v}
+                {r.league}
               </button>
             ))}
           </div>
-          {view !== "Overall" && (
-            <div className="row stat-period">
-              {run.races.map((r, i) => (
-                <button
-                  key={r.league}
-                  aria-pressed={league === i}
-                  onClick={() => setLeague(i)}
-                >
-                  {r.league}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+        )}
+      </div>
       {view === "Overall" ? (
         <>
           <p>
-            Overall rank uses wins, run differential and a draw.{" "}
-            {run.classic
-              ? "Top four qualify."
-              : "Playoff seeds are decided within each league."}
+            Overall rank uses wins, run differential and a draw. Playoff seeds
+            are decided within each league.
           </p>
           <Stats
             team={run.team}
-            cutoff={run.classic ? 4 : undefined}
             head={["Club", "Rank", "W", "L", "RS", "RA", "Diff"]}
             rows={run.standings.map((c, i) => [
               c.name,

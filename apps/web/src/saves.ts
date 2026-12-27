@@ -1,29 +1,19 @@
 import {
   createController,
-  IncompatibleSave,
-  storageKey,
   type Mode,
   type Data,
   type GameController,
 } from "@eras/game";
-const namespace = "retrosheet.";
-export const modeKey = namespace + "eras.mode";
-export function saveKey(mode: Mode) {
-  return namespace + (mode === "sandbox" ? "eras.sandbox.v1" : storageKey);
-}
+export const modeKey = "eras.mode";
+export const saveKey = (mode: Mode) => "eras." + mode;
 
 export function lastMode(storage: Pick<Storage, "getItem">): Mode {
-  const last = storage.getItem(modeKey);
-  if (last === "franchise") return "franchise";
-  if (!last && storage.getItem(saveKey("franchise")) !== null)
-    return "franchise";
-  return "sandbox";
+  return storage.getItem(modeKey) === "franchise" ? "franchise" : "sandbox";
 }
 
 type SaveStorage = Pick<Storage, "getItem" | "setItem">;
 
 function readySlot(controller: GameController, raw: string | null) {
-  // Legacy saves can serialize differently even before the first edit.
   let lastSaved = controller.save();
   return {
     controller,
@@ -48,7 +38,7 @@ export type SaveSlot = { controller: GameController } & (
   | ReturnType<typeof readySlot>
   | { status: "conflict" }
   | { status: "unavailable" }
-  | { status: "blocked"; raw: string; message: string }
+  | { status: "blocked"; raw: string }
 );
 
 export function loadSlot(
@@ -65,15 +55,11 @@ export function loadSlot(
   if (raw === null) return readySlot(createController(data, mode), null);
   try {
     return readySlot(createController(data, mode, raw), raw);
-  } catch (error) {
+  } catch {
     return {
       controller: createController(data, mode),
       status: "blocked",
       raw,
-      message:
-        error instanceof IncompatibleSave
-          ? error.message
-          : "The saved roster or season could not be read.",
     };
   }
 }

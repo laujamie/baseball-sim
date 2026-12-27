@@ -6,7 +6,6 @@
     "typecheck": "tsc --noEmit",
     "dev": "node build.ts && vite",
     "build": "node build.ts && vite build && node -e \"require('node:fs').copyFileSync('../../dist/index.html','../../index.html')\"",
-    "build:retro": "node build.ts && vite build --mode retrosheet",
     "test": "node --test tests/*.test.ts"
   },
   "dependencies": {

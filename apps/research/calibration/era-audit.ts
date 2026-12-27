@@ -2,7 +2,7 @@ import { measures } from "./measures.ts";
 import {
   codes,
   schedule,
-  opponentDraws,
+  blendedOpponents,
   decades,
   loadDecade,
 } from "@eras/data/node";
@@ -15,6 +15,7 @@ import {
   seeded,
   drawSeed,
   type Rules,
+  type TransitionData,
   manage,
   type History,
 } from "@eras/engine";
@@ -25,7 +26,8 @@ import {
   parentPort,
   workerData,
 } from "node:worker_threads";
-import { legacyRules as modern } from "@eras/data/legacy";
+import baseline from "../../../data/transitions.json" with { type: "json" };
+const modern = runnerRules(baseline as unknown as TransitionData);
 
 const n = Number(process.argv[2] ?? 100);
 const offset = Number(process.argv[3] ?? 1000);
@@ -40,7 +42,8 @@ if (
   );
 const games = schedule();
 function replayRepresentativeLeague(d: number, variant: string) {
-  const { era, rivals, running, actual } = loadDecade(d);
+  const { era, draws, running, actual } = loadDecade(d);
+  const rivals = blendedOpponents(d, era);
   function variantRules() {
     if (variant === "previous") return modern;
     if (variant === "running") return runnerRules(running.tables);
@@ -103,7 +106,8 @@ function replayRepresentativeLeague(d: number, variant: string) {
   const seasons = [];
   for (let i = 0; i < n; i++) {
     const rng = seeded(100000 + offset + i);
-    const { teams, year } = rivals(Math.floor(((i + 0.5) * opponentDraws) / n));
+    const year = draws[Math.floor(((i + 0.5) * draws.length) / n)];
+    const teams = rivals[year];
     const clubs = new Map(
       codes.map((code) => [
         code,

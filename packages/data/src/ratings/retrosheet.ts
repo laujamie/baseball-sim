@@ -1,10 +1,16 @@
 import { type TransitionData, events, type Rates } from "@eras/engine";
-import { ratingModel, type SeasonLine } from "./regression.ts";
+import {
+  seasonClubs,
+  type AnnualLine,
+  type TeamRecords,
+} from "./season-clubs.ts";
+import { ratingModel } from "./regression.ts";
 import { situationWeights } from "./situations.ts";
 import { readFileSync } from "node:fs";
 import {
   codes,
   createOpponents,
+  yearDraws,
   createFranchise,
   adjustedFactors,
   type Card,
@@ -26,7 +32,8 @@ type RetroCard = Card & { retro: string; stats: Record<string, number> };
 export const decades = [2020, 2010, 2000] as const;
 function readDecade(decade: number) {
   const input: {
-    history: SeasonLine[];
+    history: AnnualLine[];
+    rosters: Record<number, TeamRecords>;
     scorebook: Record<string, Scorebook>;
     annual: Record<number, Season>;
     cards: RetroCard[];
@@ -38,19 +45,30 @@ function readDecade(decade: number) {
       "utf8",
     ),
   );
-  if (!input.history || !input.scorebook)
+  if (!input.rosters || !input.history || !input.scorebook)
     throw Error("Missing player stats. Run pnpm data:retro.");
   return input;
 }
 const inputs = new Map(decades.map((d) => [Number(d), readDecade(d)]));
-export const history = Array.from(inputs.values()).flatMap(
-  (input) => input.history,
+export const history = Array.from(inputs.values()).flatMap((input) =>
+  input.history.filter((row) => row.pa),
 );
 export const annualRates = Object.assign(
   {},
   ...Array.from(inputs.values(), (input) => input.annual),
 ) as Record<number, Season>;
 const project = ratingModel(history, annualRates);
+const annualProject = ratingModel(
+  Array.from(inputs.values()).flatMap((input) => input.history),
+  annualRates,
+);
+export function seasonRecords(year: number) {
+  return inputs.get(Math.floor(year / 10) * 10)!.rosters[year];
+}
+export function individualOpponents(decade: number, era: Rates) {
+  const { history, rosters } = inputs.get(decade)!;
+  return seasonClubs(history, rosters, era, annualProject);
+}
 
 export type RatingModel = "original" | "nearby" | "career";
 export function loadDecade(decade: number, model: RatingModel = "career") {
@@ -95,12 +113,6 @@ export function loadDecade(decade: number, model: RatingModel = "career") {
       ? adjustedFactors(card, era, observed)
       : project(card, era, model);
   }
-  const rivals = createOpponents(
-    input.opponents,
-    (year) => annual[year].era,
-    decade,
-    era,
-  );
   const teams = new Map(
     codes.map((code) => [
       code,
@@ -133,9 +145,14 @@ export function loadDecade(decade: number, model: RatingModel = "career") {
     cards,
     era,
     rate,
-    rivals,
+    draws: yearDraws(annual),
     observed,
     positions,
     teams,
   };
+}
+
+export function blendedOpponents(decade: number, era: Rates) {
+  const { opponents, annual } = inputs.get(decade)!;
+  return createOpponents(opponents, (year) => annual[year].era, decade, era);
 }

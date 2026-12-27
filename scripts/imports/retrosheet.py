@@ -102,6 +102,15 @@ def read_year(year):
 
         names = {r["id"]: r["first"] + " " + r["last"] for r in rows("allplayers")}
         games = {r["gid"] for r in rows("gameinfo")}
+        schedules = defaultdict(list)
+        wins = Counter()
+        for row in rows("teamstats"):
+            team = CODES.get(row["team"], row["team"])
+            wins[team] += row["win"] == "1"
+            order = [player_id(row[f"start_l{i}"]) for i in range(1, 10)]
+            starter = player_id(row["start_f1"])
+            schedules[team].append([starter, *order])
+        assert sum(map(len, schedules.values())) == 2 * len(games)
         positions = defaultdict(set)
         for r in rows("fielding"):
             if r["d_pos"] in POSITIONS:
@@ -209,38 +218,45 @@ def read_year(year):
             )
         assert len(clubs) == 30
         print(year, len(games), n, round(share, 4), flush=True)
-        return dict(
-            games=len(games),
-            pa=n,
-            outs=pitching["outs"],
-            er=pitching["er"],
-            ab=batting["atBats"],
-            sf=batting["sf"],
-            runs=batting["runs"],
-            era={k: v / n for k, v in freq.items()},
-        ), clubs
+        return (
+            dict(
+                games=len(games),
+                pa=n,
+                outs=pitching["outs"],
+                er=pitching["er"],
+                ab=batting["atBats"],
+                sf=batting["sf"],
+                runs=batting["runs"],
+                era={k: v / n for k, v in freq.items()},
+            ),
+            clubs,
+            dict(schedules=schedules, wins=wins),
+        )
 
 
 def build_decade(decade):
     years = range(decade, min(decade + 10, LAST_YEAR + 1))
     annual = {}
     opponents = {}
+    rosters = {}
     totals = defaultdict(Counter)
     positions = defaultdict(set)
     ids = {}
     lines = []
     with ProcessPoolExecutor(4) as pool:
-        for year, (league, clubs) in zip(years, pool.map(read_year, years)):
+        for year, (league, clubs, roster) in zip(years, pool.map(read_year, years)):
+            rosters[year] = roster
             annual[year] = league
             opponents[year] = {}
             for team, rows in clubs.items():
                 lines.append((year, team, rows))
-                opponents[year][team] = {
-                    role: equal_workload_slots(
-                        [r["stat"] for r in rows if r["split"]["code"] == role], role, n
+                opponents[year][team] = {}
+                staff = set()
+                for role, size in [("bat", 9), ("sp", 5), ("rp", 8)]:
+                    group = [r for r in rows if r["split"]["code"] == role]
+                    opponents[year][team][role] = equal_workload_slots(
+                        group, role, size, set() if role == "bat" else staff
                     )
-                    for role, n in [("bat", 9), ("sp", 5), ("rp", 8)]
-                }
                 for row in rows:
                     pid = row["player"]["id"]
                     ids[pid] = row["player"]["retro"]
@@ -268,10 +284,14 @@ def build_decade(decade):
             stat = row["stat"]
             role = row["split"]["code"]
             n = stat["plateAppearances" if role == "bat" else "battersFaced"]
-            if n:
+            if n or role != "rp":
                 history.append(
                     dict(
                         year=year,
+                        name=row["player"]["fullName"],
+                        games=stat["gamesPlayed"],
+                        saves=stat["saves"],
+                        holds=stat["holds"],
                         team=team,
                         id=row["player"]["id"],
                         role=role,
@@ -288,6 +308,7 @@ def build_decade(decade):
     result = dict(
         scorebook=scorebook,
         history=history,
+        rosters=rosters,
         annual=annual,
         opponents=opponents,
         cards=cards,
@@ -301,10 +322,10 @@ def build():
     ROOT.mkdir(parents=True, exist_ok=True)
     for decade in DECADES:
         build_decade(decade)
-    build_legacy_save_transitions()
+    build_research_baseline()
 
 
-def build_legacy_save_transitions():
+def build_research_baseline():
     with zipfile.ZipFile(ROOT / "2025.zip") as z:
         subprocess.run(
             [sys.executable, str(Path(__file__).with_name("transitions.py")), "-"],

@@ -88,14 +88,14 @@ function bracket(run: SeasonSnapshot) {
     ? [...run.rounds, run.activeRound]
     : run.rounds;
   return run.stages.map((stage, i) => {
-    const count = run.classic ? 2 - i : [4, 4, 2, 1][i];
+    const count = [4, 4, 2, 1][i];
     const series = Array.from({ length: count }, (_, j) => {
       const played = rounds[i]?.[j];
       const pair = i === run.rounds.length ? run.nextSeries[j] : undefined;
       const league = run.races[Math.floor(j / 2)];
       let high = played?.high ?? pair?.[0] ?? "TBD";
       let low = played?.low ?? pair?.[1] ?? "TBD";
-      if (!run.classic && !pair && !played) {
+      if (!pair && !played) {
         if (i === 1) {
           high = league.seeds[j % 2];
           low =
@@ -111,7 +111,7 @@ function bracket(run: SeasonSnapshot) {
         }
       }
       let label = "";
-      if (!run.classic && count > 1) label = j < count / 2 ? "AL" : "NL";
+      if (count > 1) label = j < count / 2 ? "AL" : "NL";
       return {
         high,
         low,
@@ -143,7 +143,6 @@ export function Playoffs({ run }: { run: SeasonSnapshot }) {
   const selected = series?.results.at(index);
   const stage = run.stages[run.rounds.length];
   function title(name: string) {
-    if (run.classic) return name;
     const seed = run.races
       .find((r) => r.seeds.includes(name))
       ?.seeds.indexOf(name);
@@ -161,10 +160,8 @@ export function Playoffs({ run }: { run: SeasonSnapshot }) {
         </h2>
       )}
       <p>
-        {run.classic
-          ? "Classic four-team bracket."
-          : "Seeds 1 and 2 have a first-round bye. The higher seed hosts every Wild Card game."}{" "}
-        Select a played series to review its games.
+        Seeds 1 and 2 have a first-round bye. The higher seed hosts every Wild
+        Card game. Select a played series to review its games.
       </p>
       <div className="bracket">
         {columns.map((col, i) => (
