@@ -1,0 +1,115 @@
+import { slots, type Era, period, type Data } from "@eras/game";
+import { Search } from "lucide-react";
+import { Input } from "../components/ui/input";
+import type { Explorer } from "./useExplorer";
+
+const positions = [...new Set(slots)];
+
+export function ExplorerFilters({
+  data,
+  era,
+  explorer,
+}: {
+  data: Data;
+  era: Era;
+  explorer: Explorer;
+}) {
+  const {
+    query,
+    setQuery,
+    club,
+    setClub,
+    source,
+    setSource,
+    filter,
+    setPosition,
+    historical,
+    setHistorical,
+    selectSlot,
+    setPage,
+    clear,
+  } = explorer;
+  return (
+    <>
+      {" "}
+      <div className="filters">
+        <div className="searchBox">
+          <Search size={17} />
+          <Input
+            type="search"
+            aria-label="Search players"
+            placeholder="Search by name or club"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(0);
+            }}
+          />
+        </div>
+        <select
+          aria-label="Player era"
+          value={source}
+          onChange={(e) => {
+            setSource(e.target.value);
+            setPage(0);
+          }}
+        >
+          <option value="">All eras</option>
+          {data.windows.map((w) => (
+            <option key={w.d} value={w.d}>
+              {period(w.d)}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Club filter"
+          value={club}
+          onChange={(e) => {
+            setClub(e.target.value);
+            setPage(0);
+          }}
+        >
+          <option value="">All clubs</option>
+          {data.codes.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Position filter"
+          value={filter}
+          onChange={(e) => {
+            selectSlot(-1);
+            setPosition(e.target.value);
+            setPage(0);
+          }}
+        >
+          <option value="">All positions</option>
+          <option value="hitters">All hitters</option>
+          <option value="pitchers">All pitchers</option>
+          {positions.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      </div>
+      <div className="switchrow">
+        <div className="split">
+          {["Historical", "In " + period(era.d)].map((v, i) => (
+            <button
+              key={i}
+              aria-pressed={historical === !i}
+              onClick={() => {
+                setHistorical(!i);
+                setPage(0);
+              }}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+        <button className="link" onClick={clear}>
+          Clear filters
+        </button>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,38 @@
+# Dependencies, build caches and test coverage
+node_modules/
+*.tsbuildinfo
+.vite/
+coverage/
+
+# Offline bundles and generated assets. Keep apps/web/src/index.html.
+/dist/
+/dist-retrosheet/
+/dist-legacy/
+/apps/web/src/generated/
+/index.html
+/game.html
+
+# Cached archives and generated inputs
+/data/
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# Local configuration, logs and OS files
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.log
+.DS_Store
+Thumbs.db
+*.swp
+
+/.archive/
+/apps/research/calibration/era-audit.json

@@ -1,0 +1,14 @@
+{
+  "name": "@eras/research",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "audit:eras": "node calibration/era-audit.ts",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@eras/data": "workspace:*",
+    "@eras/engine": "workspace:*"
+  }
+}

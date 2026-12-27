@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "oxc", "unicorn"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "no-nested-ternary": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "typescript/no-explicit-any": "error"
+  },
+  "ignorePatterns": [
+    ".archive/**",
+    "data/**",
+    "dist*/**",
+    "apps/web/src/generated/**"
+  ]
+}

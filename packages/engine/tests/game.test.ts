@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  simulate,
+  resolve,
+  matchup,
+  sample,
+  events,
+  type Bases,
+} from "@eras/engine";
+import { teams, era } from "../demo/fixtures.ts";
+
+const runner = (slot: number) => ({ slot, owner: 0 });
+const full: Bases = [runner(1), runner(2), runner(3)];
+const batter = runner(0),
+  low = () => 0;
+test("neutral matchup reproduces input and replay is deterministic", () => {
+  const neutral = { name: "average", factors: {} };
+  const rates = matchup(era, neutral, neutral);
+  for (const e of events) assert.ok(Math.abs(rates[e] - era[e]) < 1e-12);
+  assert.deepEqual(simulate(teams, era, 42), simulate(teams, era, 42));
+  assert.deepEqual(
+    simulate(teams, era, 42, false).boxes,
+    simulate(teams, era, 42).boxes,
+  );
+});
+test("forced advances, sacrifice, double play and walk-off rules", () => {
+  assert.deepEqual(resolve("BB", full, 0, batter, low).scored, [runner(3)]);
+  assert.deepEqual(
+    resolve("HBP", [null, runner(2), null], 0, batter, low).bases,
+    [batter, runner(2), null],
+  );
+  assert.equal(resolve("GO", full, 1, batter, low).outs, 3);
+  assert.equal(resolve("GO", full, 2, batter, low).dp, false);
+  assert.equal(resolve("FO", full, 2, batter, low).scored.length, 0);
+  assert.equal(resolve("FO", full, 1, batter, low).sf, true);
+  assert.equal(resolve("2B", full, 0, batter, low, 1).scored.length, 1);
+  assert.equal(resolve("HR", full, 0, batter, low, 1).scored.length, 4);
+});
+test("all 24 base/out states conserve runners for every event", () => {
+  for (let state = 0; state < 24; state++)
+    for (const e of events)
+      for (const draw of [0, 0.99]) {
+        const bases = [1, 2, 3].map((n) =>
+          state & (1 << (n - 1)) ? runner(n) : null,
+        ) as Bases;
+        const outs = Math.floor(state / 8);
+        const result = resolve(e, bases, outs, batter, () => draw);
+        const left = [...result.bases, ...result.scored].filter(Boolean);
+        assert.equal(
+          left.length + result.outs - outs,
+          bases.filter(Boolean).length + 1,
+        );
+        assert.equal(new Set(left).size, left.length);
+        assert.ok(result.outs <= 3);
+      }
+});
+test("500 games reconcile play log, batting order, runs and pitcher responsibility", () => {
+  let extras = 0,
+    walkoffs = 0,
+    skips = 0,
+    inherited = 0;
+  for (let seed = 0; seed < 500; seed++) {
+    const { boxes, plays } = simulate(teams, era, seed);
+    const last = plays.at(-1)!;
+    assert.notEqual(boxes[0].runs, boxes[1].runs);
+    assert.ok(last.inning >= 9);
+    if (last.inning > 9) extras++;
+    if (!last.side) {
+      skips++;
+      assert.ok(boxes[1].runs > boxes[0].runs);
+      assert.equal(last.inning, 9);
+    } else if (last.outs < 3) {
+      walkoffs++;
+      assert.ok(boxes[1].runs > boxes[0].runs);
+    } else assert.ok(boxes[0].runs > boxes[1].runs);
+    for (const [i, b] of boxes.entries()) {
+      const staff = boxes[1 - i].pitchers,
+        pa = plays.filter((p) => p.side === i);
+      const charged = staff.map(() => 0);
+      for (const [j, p] of pa.entries()) {
+        assert.equal(p.batter, b.hitters[j % 9].name);
+        assert.equal(sample(p.rates, p.roll), p.event);
+        for (const r of p.scored) {
+          charged[r.owner]++;
+          if (staff[r.owner].name !== p.pitcher) inherited++;
+        }
+      }
+      assert.deepEqual(
+        charged,
+        staff.map((p) => p.R),
+      );
+      assert.equal(
+        pa.length,
+        staff.reduce((n, p) => n + p.BF, 0),
+      );
+      assert.equal(
+        b.runs,
+        b.innings.reduce((n, r) => n + r, 0),
+      );
+      assert.equal(
+        b.runs,
+        b.hitters.reduce((n, h) => n + h.R, 0),
+      );
+      assert.equal(
+        b.runs,
+        charged.reduce((n, r) => n + r, 0),
+      );
+      assert.equal(
+        staff.reduce((n, p) => n + p.outs, 0),
+        3 * (b.innings.length - 1) + pa.at(-1)!.outs,
+      );
+    }
+  }
+  assert.ok(extras && walkoffs && skips && inherited);
+});

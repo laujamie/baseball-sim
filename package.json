@@ -1,0 +1,31 @@
+{
+  "name": "baseball-eras",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @eras/web run dev",
+    "build": "pnpm --filter @eras/web run build",
+    "build:retro": "pnpm --filter @eras/web run build:retro",
+    "data:retro": "python3 scripts/imports/retrosheet.py && pnpm run data:running",
+    "data:running": "python3 scripts/imports/era_running.py",
+    "game": "pnpm --filter @eras/engine run game",
+    "lab": "pnpm --filter @eras/engine run lab",
+    "audit:eras": "pnpm --filter @eras/research run audit:eras",
+    "test": "pnpm -r run test",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "oxlint --deny-warnings . && ruff check scripts",
+    "format": "oxfmt --write . && ruff format scripts",
+    "format:check": "oxfmt --check . && ruff format --check scripts",
+    "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.11.2"
+}

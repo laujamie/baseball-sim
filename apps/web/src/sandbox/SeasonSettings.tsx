@@ -1,0 +1,96 @@
+import { rosterSize, period, type Setup, type Data } from "@eras/game";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { teams } from "@eras/data";
+
+export function SeasonSettings({
+  game,
+  data,
+  setGame,
+  start,
+  count,
+}: {
+  game: Setup;
+  data: Data;
+  setGame: (game: Setup) => void;
+  start: () => void;
+  count: number;
+}) {
+  const button = (
+    <Button
+      className="primary"
+      id="start"
+      disabled={count !== rosterSize}
+      onClick={start}
+    >
+      Start season{count < rosterSize ? ` (${count}/${rosterSize})` : ""}
+    </Button>
+  );
+  return (
+    <div className="controls">
+      <label>
+        Team name
+        <Input
+          aria-label="Team name"
+          maxLength={22}
+          value={game.nickname || ""}
+          placeholder={teams[game.team]}
+          onChange={(e) => setGame({ ...game, nickname: e.target.value })}
+        />
+      </label>
+      <label>
+        Replace club
+        <select
+          value={game.team}
+          onChange={(e) => setGame({ ...game, team: e.target.value })}
+        >
+          {data.codes.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Simulation era
+        <select
+          id="era"
+          value={game.era.d}
+          onChange={(e) =>
+            setGame({
+              ...game,
+              era: data.windows.find((w) => w.d === +e.target.value)!,
+            })
+          }
+        >
+          {data.windows.map((w) => (
+            <option key={w.d} value={w.d}>
+              {period(w.d)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Opponents
+        <select
+          value={+game.hard}
+          onChange={(e) => setGame({ ...game, hard: !!+e.target.value })}
+        >
+          <option value={0}>Representative</option>
+          <option value={1}>All-decade</option>
+        </select>
+      </label>
+      <label>
+        Seed
+        <Input
+          type="number"
+          min={0}
+          max={4294967295}
+          value={game.seed}
+          onChange={(e) =>
+            setGame({ ...game, seed: Number(e.target.value) >>> 0 })
+          }
+        />
+      </label>
+      {button}
+    </div>
+  );
+}

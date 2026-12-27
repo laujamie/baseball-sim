@@ -1,0 +1,16 @@
+{
+  "name": "@eras/game",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@eras/data": "workspace:*",
+    "@eras/engine": "workspace:*"
+  }
+}

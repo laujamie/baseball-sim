@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "ignorePatterns": [
+    ".archive/**",
+    "data/**",
+    "dist*/**",
+    "apps/web/src/generated/**",
+    "/index.html",
+    "/game.html",
+    "pnpm-lock.yaml",
+    "apps/research/calibration/era-audit.json"
+  ]
+}
