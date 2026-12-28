@@ -8,7 +8,7 @@ import {
   events,
   type Bases,
 } from "@eras/engine";
-import { teams, era } from "../demo/fixtures.ts";
+import { teams, era } from "./fixtures.ts";
 
 const runner = (slot: number) => ({ slot, owner: 0 });
 const full: Bases = [runner(1), runner(2), runner(3)];
@@ -23,6 +23,15 @@ test("neutral matchup reproduces input and replay is deterministic", () => {
     simulate(teams, era, 42, false).boxes,
     simulate(teams, era, 42).boxes,
   );
+});
+test("sampling follows each matchup probability interval", () => {
+  const rates = matchup(era, teams[0].lineup[0], teams[1].staff[0]);
+  let start = 0;
+  for (const event of events) {
+    assert.equal(sample(rates, start + rates[event] / 2), event);
+    start += rates[event];
+  }
+  assert.ok(Math.abs(start - 1) < 1e-12);
 });
 test("forced advances, sacrifice, double play and walk-off rules", () => {
   assert.deepEqual(resolve("BB", full, 0, batter, low).scored, [runner(3)]);
@@ -76,11 +85,10 @@ test("500 games reconcile play log, batting order, runs and pitcher responsibili
     } else assert.ok(boxes[0].runs > boxes[1].runs);
     for (const [i, b] of boxes.entries()) {
       const staff = boxes[1 - i].pitchers,
-        pa = plays.filter((p) => p.side === i);
+        pa = plays.filter((p) => p.side === i).filter((p) => p.event !== "run");
       const charged = staff.map(() => 0);
       for (const [j, p] of pa.entries()) {
         assert.equal(p.batter, b.hitters[j % 9].name);
-        assert.equal(sample(p.rates, p.roll), p.event);
         for (const r of p.scored) {
           charged[r.owner]++;
           if (staff[r.owner].name !== p.pitcher) inherited++;

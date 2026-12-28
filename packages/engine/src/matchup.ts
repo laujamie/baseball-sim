@@ -35,7 +35,6 @@ export type Team = {
   name: string;
   lineup: Player[];
   staff: Pitcher[];
-  advancement?: number;
 };
 export type Runner = { slot: number; owner: number }; // pitcher responsible for the run
 export type Bases = [Runner | null, Runner | null, Runner | null];

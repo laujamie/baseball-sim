@@ -17,13 +17,13 @@ test("Arizona projection uses other clubs once and keeps the recorded home runs"
   const other = history.filter(
     (row) => row.id === card.id && row.role === "bat" && row.team !== "ARI",
   );
-  assert.equal(card.actual.HR, 29);
+  assert.equal(card.totals[1], 29);
   assert.equal(card.pa, 257);
   assert.ok(other.some((row) => row.team === "DET" && row.year === 2017));
   const projection = rate(card, era);
   assert.deepEqual(projection, playerFactors(stint, other, annualRates, era));
   assert.ok(projection.HR > playerFactors(stint, [], annualRates, era).HR);
-  assert.ok(projection.HR < loadDecade(2010, "nearby").rate(card, era).HR);
+  assert.ok(projection.HR * era.HR < 29 / 257);
 });
 test("history matters less as a stint gets longer and all event rates balance", () => {
   const row = history.find(

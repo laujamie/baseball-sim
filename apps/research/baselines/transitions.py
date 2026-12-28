@@ -4,21 +4,24 @@ by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
 """
 
 import csv
+import hashlib
 import io
 import json
-import subprocess
-import sys
 import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-if len(sys.argv) > 1:
-    plays = sys.stdin if sys.argv[1] == "-" else open(sys.argv[1])
-else:
-    data = subprocess.check_output(
-        ["curl", "-fsSL", "https://www.retrosheet.org/downloads/plays/2025plays.zip"]
-    )
-    plays = io.TextIOWrapper(zipfile.ZipFile(io.BytesIO(data)).open("2025plays.csv"))
+root = Path(__file__).resolve().parents[3]
+archive = root / "data" / "retrosheet" / "2025.zip"
+manifest = root / "scripts" / "imports" / "retrosheet.sha256"
+expected = next(
+    line.split()[0]
+    for line in manifest.read_text().splitlines()
+    if line.endswith("2025.zip")
+)
+if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
+    raise ValueError("Unexpected 2025 archive checksum")
+plays = io.TextIOWrapper(zipfile.ZipFile(archive).open("2025plays.csv"))
 counts = defaultdict(Counter)
 for r in csv.DictReader(plays):
     if r["gametype"] != "regular":
@@ -76,7 +79,6 @@ for r in csv.DictReader(plays):
     dest = tuple(players.index(p) if p else -1 for p in after)
     counts[f"{state}:{event}"][(delta, dest, tuple(runs), int(r["rbi"]), tag)] += 1
 out = {k: [[n, *t] for t, n in c.most_common()] for k, c in counts.items()}
-print(len(out), "states and event types")
-(Path(__file__).resolve().parents[2] / "data" / "transitions.json").write_text(
-    json.dumps(out, separators=(",", ":")) + "\n"
-)
+output = root / "data" / "research"
+output.mkdir(exist_ok=True)
+(output / "transitions.json").write_text(json.dumps(out, separators=(",", ":")) + "\n")

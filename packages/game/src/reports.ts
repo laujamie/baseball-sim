@@ -52,33 +52,23 @@ const labels: Record<string, string> = {
   csh: "Caught stealing",
 };
 
-export function playLog({
-  plays,
-  runningPlays,
-  boxes,
-}: ReturnType<typeof simulate>) {
-  const events = [
-    ...plays.map((p, i) => ({ ...p, order: i + 1 })),
-    ...runningPlays.map((p) => ({ ...p, order: p.afterPA })),
-  ];
+export function playLog({ plays, boxes }: ReturnType<typeof simulate>) {
   const score = [0, 0];
-  return events
-    .sort((a, b) => a.order - b.order)
-    .map((p) => {
-      const wasAhead = score[p.side] > score[1 - p.side];
-      score[p.side] += p.scored.length;
-      const running = p.tag?.startsWith("pko") ? "Pickoff" : "Baserunning";
-      const event =
-        labels[p.tag ?? ""] ?? ("event" in p ? labels[p.event] : running);
-      return {
-        tookLead: !wasAhead && score[p.side] > score[1 - p.side],
-        half: (p.side ? "Bot " : "Top ") + p.inning,
-        outs: p.outsBefore,
-        matchup:
-          "batter" in p ? p.batter + " vs " + p.pitcher : boxes[p.side].name,
-        event,
-        scorers: p.scored.map((r) => boxes[p.side].hitters[r.slot].name),
-        score: score.join("–"),
-      };
-    });
+  return plays.map((p) => {
+    const wasAhead = score[p.side] > score[1 - p.side];
+    score[p.side] += p.scored.length;
+    const running = p.tag?.startsWith("pko") ? "Pickoff" : "Baserunning";
+    const event =
+      labels[p.tag ?? ""] ?? (p.event === "run" ? running : labels[p.event]);
+    return {
+      tookLead: !wasAhead && score[p.side] > score[1 - p.side],
+      half: (p.side ? "Bot " : "Top ") + p.inning,
+      outs: p.outsBefore,
+      matchup:
+        "batter" in p ? p.batter + " vs " + p.pitcher : boxes[p.side].name,
+      event,
+      scorers: p.scored.map((r) => boxes[p.side].hitters[r.slot].name),
+      score: score.join("–"),
+    };
+  });
 }

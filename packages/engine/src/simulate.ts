@@ -39,10 +39,8 @@ function box(team: Team) {
       name,
       BF: 0,
       ER: 0,
-      AB: 0,
       outs: 0,
       H: 0,
-      TB: 0,
       R: 0,
       BB: 0,
       HBP: 0,
@@ -65,22 +63,16 @@ export type Rules = {
     batter: Runner,
     random: Random,
     needed: number,
-    bonus: number,
   ) => Transition | undefined;
 };
 export type Play = {
   inning: number;
   side: number;
-  batter: string;
-  pitcher: string;
-  event: Event;
-  rates: Rates;
-  roll: number;
-  before: Bases;
   outsBefore: number;
-  score: number[];
-  advances: number[];
-} & Transition;
+  outs: number;
+  scored: Runner[];
+  tag?: string;
+} & ({ event: "run" } | { event: Event; batter: string; pitcher: string });
 
 const maxGameEvents = 100_000;
 const maxInnings = 500;
@@ -94,13 +86,6 @@ export function simulate(
   rules?: Rules,
 ) {
   const random = seeded(seed);
-  const runningPlays: (Transition & {
-    inning: number;
-    side: number;
-    before: Bases;
-    outsBefore: number;
-    afterPA: number;
-  })[] = [];
   const boxes = teams.map(box),
     plays: Play[] = [];
   const next = [0, 0],
@@ -179,7 +164,6 @@ export function simulate(
           ? defense.runs - offense.runs + 1
           : Infinity;
       const runner = { slot, owner };
-      const bonus = teams[side].advancement ?? 0;
       function scoreRuns({ scored, tag }: Transition) {
         if (tag === "roe" || tag === "xi") {
           reachedOnError.add(runner);
@@ -211,19 +195,19 @@ export function simulate(
           runner,
           random,
           needed,
-          bonus,
         );
         if (move) {
           pitch.outs += move.outs - outs;
           scoreRuns(move);
           if (record)
-            runningPlays.push({
-              ...move,
+            plays.push({
+              event: "run",
               inning,
               side,
-              before: bases,
               outsBefore: outs,
-              afterPA: plays.length,
+              outs: move.outs,
+              scored: move.scored,
+              tag: move.tag,
             });
           bases = move.bases;
           outs = move.outs;
@@ -238,17 +222,10 @@ export function simulate(
       ));
       const situation = rules?.situations?.[baseOutState(bases, outs)];
       const rates = situation ? contextualRates(neutral, situation) : neutral;
-      const roll = random(),
-        event = sample(rates, roll);
-      const advances: number[] = [];
-      const draw = () => {
-        const x = random();
-        if (record) advances.push(x);
-        return x;
-      };
+      const event = sample(rates, random());
       const result: Transition =
-        rules?.transition(event, bases, outs, runner, draw, needed, bonus) ??
-        resolve(event, bases, outs, runner, draw, needed, bonus);
+        rules?.transition(event, bases, outs, runner, random, needed) ??
+        resolve(event, bases, outs, runner, random, needed);
       bat.PA++;
       pitch.BF++;
       pitch.outs += result.outs - outs;
@@ -264,12 +241,10 @@ export function simulate(
         result.tag !== "xi"
       ) {
         bat.AB++;
-        pitch.AB++;
       }
       if (event === "HR" || ["1B", "2B", "3B"].includes(event)) {
         const basesHit = event === "HR" ? 4 : Number(event[0]);
         bat.TB += basesHit;
-        pitch.TB += basesHit;
         bat.H++;
         pitch.H++;
         if (event === "HR") {
@@ -286,13 +261,10 @@ export function simulate(
           batter: bat.name,
           pitcher: pitch.name,
           event,
-          rates,
-          roll,
-          before: bases,
           outsBefore: outs,
-          score: boxes.map((b) => b.runs),
-          advances,
-          ...result,
+          outs: result.outs,
+          scored: result.scored,
+          tag: result.tag,
         });
       next[side] = (slot + 1) % lineupSize;
       bases = result.bases;
@@ -306,7 +278,7 @@ export function simulate(
     )
       break;
   }
-  return { seed, boxes, plays, runningPlays };
+  return { boxes, plays };
 }
 
 export function baseOutState(bases: Bases, outs: number) {

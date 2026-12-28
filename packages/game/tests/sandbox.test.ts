@@ -4,7 +4,7 @@ import {
   complete,
   autofill,
   order,
-  rates,
+  cardStats,
   blank,
   begin,
   serialize,
@@ -38,9 +38,11 @@ test("a sandbox card keeps its source and can play in either league", () => {
   const saved = restore(data, serialize(g));
   assert.equal(saved.draft![i].c, judge);
   assert.equal(saved.era, now);
-  assert.notDeepEqual(rates(judge, now), rates(judge, then));
-  assert.deepEqual(rates(judge, now, true), rates(judge, then, true));
-  assert.ok(Math.abs(rates(judge, now, true)[1] - (110 * 600) / 1718) < 1e-6);
+  assert.notDeepEqual(cardStats(judge, now), cardStats(judge, then));
+  assert.deepEqual(cardStats(judge, now, true), cardStats(judge, then, true));
+  assert.ok(
+    Math.abs(cardStats(judge, now, true)["HR/600"] - (110 * 600) / 1718) < 1e-6,
+  );
   saved.draft = order(autofill(saved.draft!, now, "LAD"), now);
   assert.ok(complete(saved.draft).some((p) => p.c === judge));
   const started = begin(data, saved);
@@ -73,12 +75,16 @@ test("all cards have finite historical and translated rates", () => {
   for (const e of windows)
     for (const c of e.pool)
       for (const league of windows)
-        for (const v of [...rates(c, league, true), ...rates(c, league)])
-          assert.ok(Number.isFinite(v) && v >= 0);
+        for (const historical of [false, true])
+          assert.ok(
+            Object.values(cardStats(c, league, historical)).every(
+              Number.isFinite,
+            ),
+            c.name,
+          );
 });
 
-test("historical slash lines and pitching stats use recorded denominators", async () => {
-  const { cardStats } = await import("@eras/game");
+test("historical slash lines and pitching stats use recorded denominators", () => {
   const cards = windows.find((w) => w.d === 2010)!.pool;
   const jd = cards.find((c) => c.name === "J.D. Martinez" && c.team === "ARI")!;
   const line = cardStats(jd, now, true);
@@ -93,10 +99,4 @@ test("historical slash lines and pitching stats use recorded denominators", asyn
   assert.equal(pitching.IP, 1995);
   assert.equal(pitching.ERA.toFixed(2), "2.31");
   assert.equal(pitching.WHIP.toFixed(2), "0.96");
-  for (const w of windows)
-    for (const c of w.pool)
-      for (const historical of [false, true]) {
-        const stats = cardStats(c, now, historical);
-        assert.ok(Object.values(stats).every(Number.isFinite), c.name);
-      }
 });

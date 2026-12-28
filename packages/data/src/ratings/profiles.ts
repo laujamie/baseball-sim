@@ -3,18 +3,9 @@ import {
   rotationSize,
   bullpenSize,
   gamesPerSeason,
-  events,
-  type Event,
   type Rates,
 } from "@eras/engine";
-export type ContactFactors = { hitRatio: number; extraRatio: number };
-const prior = {
-  importedHitterPA: 100,
-  importedPitcherBF: 80,
-  adjustedOpportunities: 25,
-  ballsInPlay: 40,
-  roleGames: 8,
-};
+const rolePriorGames = 8;
 const opponentDraws = 500;
 const walkPenalty = 0.45;
 const homerPenalty = 0.55;
@@ -22,14 +13,14 @@ const homerPenalty = 0.55;
 export function pitchingProfile(
   factors: Rates,
   work: number,
-  stats?: { g: number; sv: number; holds: number },
+  stats: { g: number; sv: number; holds: number },
 ) {
-  const games = (stats?.g ?? 0) + prior.roleGames;
+  const games = stats.g + rolePriorGames;
   return {
     limit: Math.max(3, Math.round(work)),
     quality: factors.K - walkPenalty * factors.BB - homerPenalty * factors.HR,
-    closer: (stats?.sv ?? 0) / games,
-    setup: (stats?.holds ?? 0) / games,
+    closer: stats.sv / games,
+    setup: stats.holds / games,
   };
 }
 
@@ -72,10 +63,8 @@ export type Card = {
   team: Code;
   decade: number;
   years: number[];
-  qualified: number[];
   pa: number;
-  actual: Partial<Rates>;
-  ratios: Partial<Rates>;
+  totals: [number, number, number, number, number];
 } & (
   | { role: "bat" }
   | {
@@ -85,67 +74,6 @@ export type Card = {
       holds: number;
     }
 );
-export function baseFactors(card: Pick<Card, "name" | "ratios">, era: Rates) {
-  const f = { ...card.ratios } as Rates;
-  let left = 1,
-    other = 0;
-  for (const e of events) {
-    if (f[e] === undefined) other += era[e];
-    else left -= era[e] * f[e];
-  }
-  if (left <= 0 || other <= 0) throw Error("Invalid card " + card.name);
-  for (const e of events) f[e] ??= left / other;
-  return f;
-}
-
-export function adjustBallsInPlay(
-  era: Rates,
-  base: Rates,
-  { hitRatio, extraRatio }: ContactFactors,
-): Rates {
-  const hits =
-    era["1B"] * base["1B"] + era["2B"] * base["2B"] + era["3B"] * base["3B"];
-  const extra = era["2B"] * base["2B"] + era["3B"] * base["3B"];
-  const outs = era.GO * base.GO + era.FO * base.FO + era.LO * base.LO;
-  if (!outs || !hits || !era["1B"]) return base;
-  const target = Math.min(hits + outs, hits * hitRatio);
-  const scale = extra ? Math.min(extraRatio, target / extra) : 1;
-  const f = { ...base };
-  f["1B"] = Math.max(0, target - extra * scale) / era["1B"];
-  f["2B"] *= scale;
-  f["3B"] *= scale;
-  for (const e of ["GO", "FO", "LO"] as const)
-    f[e] *= (hits + outs - target) / outs;
-  return f;
-}
-export function adjustedFactors(
-  c: Pick<Card, "name" | "pa" | "team" | "id" | "role" | "decade" | "ratios">,
-  era: Rates,
-  obs: Record<string, number[]>,
-) {
-  const bat = c.role === "bat",
-    d = c.decade;
-  const bip = 1 - era.K - era.BB - era.HBP - era.HR;
-  const lgHit = (era["1B"] + era["2B"] + era["3B"]) / bip;
-  const lgExtra = (era["2B"] + 2 * era["3B"]) / bip;
-  const ratios = { ...c.ratios };
-  for (const e of events)
-    if (ratios[e] != null)
-      ratios[e] =
-        1 +
-        ((ratios[e]! - 1) *
-          (c.pa + (bat ? prior.importedHitterPA : prior.importedPitcherBF))) /
-          (c.pa + prior.adjustedOpportunities);
-  const base = baseFactors({ ...c, ratios }, era);
-
-  if (c.role === "bat") return base;
-
-  const [n, hits, extra] = obs[[d, c.team, c.id, c.role].join("/")];
-  return adjustBallsInPlay(era, base, {
-    hitRatio: (hits / lgHit + prior.ballsInPlay) / (n + prior.ballsInPlay),
-    extraRatio: (extra / lgExtra + prior.ballsInPlay) / (n + prior.ballsInPlay),
-  });
-}
 export function createFranchise(
   cards: Card[],
   team: Code,
@@ -159,7 +87,7 @@ export function createFranchise(
   const lineup = pool
     .filter((c) => c.role === "bat")
     .slice(0, lineupSize)
-    .map((c) => ({ ...c, factors: rate(c, era) }));
+    .map((c) => ({ name: c.name, factors: rate(c, era) }));
   function staff(role: "sp" | "rp", count: number, skip: number[]) {
     return pool
       .filter((c) => c.role === role && !skip.includes(c.id))
@@ -169,7 +97,8 @@ export function createFranchise(
         const factors = rate(c, era),
           work = c.pa / c.g;
         return {
-          ...c,
+          id: c.id,
+          name: c.name,
           factors,
           work,
           ...pitchingProfile(factors, work, c),
@@ -188,7 +117,7 @@ export function createFranchise(
     bullpen.length !== bullpenSize
   )
     throw Error("Incomplete roster " + team);
-  return { name: team, lineup, rotation, bullpen, advancement: 0 };
+  return { lineup, rotation, bullpen };
 }
 
 export function schedule() {
@@ -226,70 +155,6 @@ export function schedule() {
   }
   return games;
 }
-type Slot = {
-  name: string;
-  pa: number;
-  events: Partial<Rates>;
-  g: number;
-  sv: number;
-  holds: number;
-};
-export type OpponentLines = Record<
-  number,
-  Record<Code, Record<"bat" | "sp" | "rp", Slot[]>>
->;
-export function createOpponents(
-  data: OpponentLines,
-  sourceEra: (year: number) => Rates,
-  decade: number,
-  era: Rates,
-) {
-  const pool = Object.keys(data)
-    .map(Number)
-    .filter((y) => Math.floor(y / 10) * 10 === decade)
-    .map((year) => {
-      const source = sourceEra(year);
-      const teams = new Map(
-        codes.map((code) => {
-          const team = data[year][code];
-          function players(role: "sp" | "rp" | "bat") {
-            return team[role].map((line, i) => {
-              const ratios: Partial<Rates> = {};
-              for (const e of Object.keys(line.events) as Event[])
-                ratios[e] =
-                  (line.events[e]! / source[e] + prior.adjustedOpportunities) /
-                  (line.pa + prior.adjustedOpportunities);
-              const name = line.name;
-              if (!name)
-                throw Error("Missing opponent names. Run pnpm data:retro.");
-              const factors = baseFactors({ name, ratios }, era);
-              const work = line.pa / line.g;
-              return {
-                id: role === "rp" ? i + 10 : i,
-                name,
-                factors,
-                work,
-                ...pitchingProfile(factors, work, line),
-              };
-            });
-          }
-          return [
-            code,
-            {
-              name: code + " " + year,
-              lineup: players("bat"),
-              rotation: players("sp"),
-              bullpen: players("rp"),
-              advancement: 0,
-            },
-          ];
-        }),
-      );
-      return { year, teams };
-    });
-  return Object.fromEntries(pool.map(({ year, teams }) => [year, teams]));
-}
-
 export function yearDraws(annual: Record<number, { games: number }>) {
   const pool = Object.entries(annual);
   const total = pool.reduce((n, [, season]) => n + season.games, 0);

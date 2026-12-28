@@ -14,23 +14,11 @@ export function lastMode(storage: Pick<Storage, "getItem">): Mode {
 type SaveStorage = Pick<Storage, "getItem" | "setItem">;
 
 function readySlot(controller: GameController, raw: string | null) {
-  let lastSaved = controller.save();
   return {
     controller,
     status: "ready" as const,
-    persist(storage: SaveStorage, key: string) {
-      const next = controller.save();
-      const stored = storage.getItem(key);
-      if (stored !== raw && stored !== next) return false;
-      if (next !== lastSaved && next !== stored) {
-        storage.setItem(key, next);
-        raw = next;
-      } else {
-        raw = stored;
-      }
-      lastSaved = next;
-      return true;
-    },
+    raw,
+    lastSaved: controller.save(),
   };
 }
 
@@ -66,7 +54,15 @@ export function loadSlot(
 
 export function persistSlot(storage: SaveStorage, mode: Mode, slot: SaveSlot) {
   if (slot.status !== "ready") return;
-  if (!slot.persist(storage, saveKey(mode))) return "conflict";
+  const key = saveKey(mode);
+  const stored = storage.getItem(key);
+  const next = slot.controller.save();
+  if (stored !== slot.raw && stored !== next) return "conflict";
+  if (next !== slot.lastSaved && next !== stored) {
+    storage.setItem(key, next);
+    slot.raw = next;
+  } else slot.raw = stored;
+  slot.lastSaved = next;
   storage.setItem(modeKey, mode);
 }
 

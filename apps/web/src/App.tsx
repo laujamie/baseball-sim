@@ -10,56 +10,25 @@ export function App({ data }: { data: Data }) {
   const { game, run, phase, controller, mode, change, slot, reset, reload } =
     useGame(data);
   if (slot.status === "blocked" || slot.status === "conflict") {
-    function download(raw: string) {
-      const url = URL.createObjectURL(
-        new Blob([raw], { type: "application/json" }),
-      );
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "baseball-eras-" + mode + "-save.json";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
+    const conflict = slot.status === "conflict";
     return (
       <>
         <Header mode={mode} change={change} phase="Save recovery" />
         <main id="app">
           <section className="panel" role="alert">
-            {slot.status === "conflict" ? (
-              <>
-                <h2>Your {mode} save changed elsewhere</h2>
-                <p>
-                  Autosave paused to protect the other save. Download this tab’s
-                  changes before reloading if you want to keep a copy.
-                </p>
-                <div className="row">
-                  <button
-                    className="primary"
-                    onClick={() => download(controller.save())}
-                  >
-                    Download this tab’s save
-                  </button>
-                  <button onClick={reload}>Load current save</button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h2>Couldn’t open your {mode} save</h2>
-                <p>
-                  Your original save is untouched. Download a copy before
-                  resetting, or switch modes to keep playing.
-                </p>
-                <div className="row">
-                  <button
-                    className="primary"
-                    onClick={() => download(slot.raw)}
-                  >
-                    Download save
-                  </button>
-                  <button onClick={reset}>Reset {mode} save</button>
-                </div>
-              </>
-            )}
+            <h2>
+              {conflict
+                ? `Your ${mode} save changed in another tab`
+                : `Couldn’t open your ${mode} save`}
+            </h2>
+            <p>
+              {conflict
+                ? "Autosave paused. Loading the current save will discard this tab’s changes."
+                : "Reset this save to start over, or switch modes to keep playing."}
+            </p>
+            <button className="primary" onClick={conflict ? reload : reset}>
+              {conflict ? "Load current save" : `Reset ${mode} save`}
+            </button>
           </section>
         </main>
       </>

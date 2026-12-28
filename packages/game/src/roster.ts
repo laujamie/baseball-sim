@@ -41,6 +41,11 @@ export function fits(c: Card, pos: string) {
 
 export type Pick = { pos: string; c: Card };
 
+function pitcher({ c }: Pick) {
+  if (c.role === "bat") throw Error("Expected a pitcher");
+  return c;
+}
+
 export function fill(pool: Card[], team: string) {
   const choices = [...pool].sort(
     (a, b) => Number(b.team === team) - Number(a.team === team) || b.pa - a.pa,
@@ -59,7 +64,7 @@ export function fill(pool: Card[], team: string) {
   }
   const pen = picked
     .splice(bullpenStart)
-    .sort((a, b) => b.c.closer - a.c.closer);
+    .sort((a, b) => pitcher(b).closer - pitcher(a).closer);
   return [
     ...picked.slice(0, lineupSize).sort((a, b) => b.c.pa - a.c.pa),
     ...picked.slice(lineupSize),
@@ -68,11 +73,9 @@ export function fill(pool: Card[], team: string) {
 }
 
 export function roster(picks: Pick[]): Club {
-  const group = (start: number, end: number) =>
-    picks.slice(start, end).map((p) => p.c);
-  const lineup = group(0, lineupSize),
-    rotation = group(lineupSize, bullpenStart),
-    pen = group(bullpenStart, rosterSize);
+  const lineup = picks.slice(0, lineupSize).map((p) => p.c);
+  const rotation = picks.slice(lineupSize, bullpenStart).map(pitcher);
+  const pen = picks.slice(bullpenStart, rosterSize).map(pitcher);
   if (
     !validPositions(picks) ||
     picks.some((p) => !fits(p.c, p.pos)) ||

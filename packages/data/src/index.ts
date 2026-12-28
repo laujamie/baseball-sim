@@ -8,7 +8,9 @@ export type Scorebook = {
   outs: number;
   er: number;
 };
-export type Card = Staff & {
+type BaseCard = {
+  id: number;
+  name: string;
   scorebook: Scorebook & { fipConstant: number };
   // The card's source decade can differ from the season being played.
   source: number;
@@ -21,11 +23,13 @@ export type Card = Staff & {
     totalBases: number,
   ];
   team: string;
-  role: string;
   pa: number;
-  positions: string[];
   factors: Rates;
 };
+
+export type HitterCard = BaseCard & { role: "bat"; positions: string[] };
+export type PitcherCard = BaseCard & Staff & { role: "sp" | "rp" };
+export type Card = HitterCard | PitcherCard;
 
 export type Club = { lineup: Player[]; rotation: Staff[]; bullpen: Staff[] };
 

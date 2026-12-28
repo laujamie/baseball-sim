@@ -35,7 +35,7 @@ export function seasonClubs(
       const rows = groups.get(year + team)!;
       const batting = new Set(schedule.flatMap((game) => game.slice(1)));
       function player(line: AnnualLine) {
-        const factors = project({ ...line, years: [line.year] }, era, "career");
+        const factors = project({ ...line, years: [line.year] }, era);
         return { id: line.id, name: line.name, factors };
       }
       function staff(role: "sp" | "rp") {

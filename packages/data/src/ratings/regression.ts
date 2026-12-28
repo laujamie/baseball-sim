@@ -16,16 +16,11 @@ export type SeasonLine = {
   triples: number;
 };
 
-type Model = "nearby" | "career";
-const previousWindow = 3;
 const annualRetention = 0.75;
-const careerStrength = 3;
-
-function recency(year: number, stint: SeasonLine[], model: Model) {
-  const distance = Math.min(...stint.map((row) => Math.abs(row.year - year)));
-  if (model === "nearby") return distance <= previousWindow ? 1 : 0;
-  return annualRetention ** Math.max(0, distance - 1);
-}
+const career = {
+  strength: 3,
+  weight: (distance: number) => annualRetention ** Math.max(0, distance - 1),
+};
 const direct = ["K", "BB", "HBP", "HR"] as const;
 // Equivalent opportunities: PA/BF, balls in play, then non-homer hits.
 const weights = {
@@ -107,13 +102,12 @@ export function playerFactors(
   history: SeasonLine[],
   annual: Record<number, { era: Rates }>,
   era: Rates,
-  model: Model = "career",
+  { strength, weight } = career,
 ): Rates {
   const current = summarize(stint, annual);
   const other = summarize(history, annual, (year) =>
-    recency(year, stint, model),
+    weight(Math.min(...stint.map((row) => Math.abs(row.year - year)))),
   );
-  const strength = model === "career" ? careerStrength : 1;
   const prior = stint[0].role === "bat" ? weights.bat : weights.arm;
   function factor(key: keyof typeof prior) {
     const baseline = blend(other[key], prior[key], 1);
@@ -160,7 +154,6 @@ export function ratingModel(
   return (
     card: Pick<Card, "id" | "name" | "team" | "years" | "role" | "pa">,
     era: Rates,
-    model: Model,
   ) => {
     const stint: SeasonLine[] = [],
       history: SeasonLine[] = [];
@@ -172,6 +165,6 @@ export function ratingModel(
     }
     if (stint.reduce((n, line) => n + line.pa, 0) !== card.pa)
       throw Error("Incomplete history for " + card.name);
-    return playerFactors(stint, history, annual, era, model);
+    return playerFactors(stint, history, annual, era);
   };
 }

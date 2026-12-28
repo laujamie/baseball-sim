@@ -1,46 +1,12 @@
 import {
   history,
   annualRates,
-  adjustedFactors,
   playerFactors,
   type SeasonLine,
 } from "@eras/data/node";
 import { type Rates } from "@eras/engine";
 
-function original(line: SeasonLine, era: Rates) {
-  const { year, pa, id, team, role, HR, BB, HBP, K, doubles, triples } = line;
-  const hits = line.hits - HR;
-  const counts: Partial<Rates> = { HR, BB, HBP, K };
-  if (role === "bat")
-    Object.assign(counts, {
-      "1B": hits - doubles - triples,
-      "2B": doubles,
-      "3B": triples,
-    });
-  // Reproduce the original importer's league prior and seven-decimal rounding.
-  const weight = role === "bat" ? 100 : 80;
-  const ratios: Partial<Rates> = {};
-  for (const e of Object.keys(counts) as (keyof Rates)[]) {
-    ratios[e] = Number(
-      (
-        (counts[e]! / annualRates[year].era[e] + weight) /
-        (pa + weight)
-      ).toFixed(7),
-    );
-  }
-  return adjustedFactors(
-    { id, team, role, pa, ratios, name: String(id), decade: year },
-    era,
-    {
-      [[year, team, id, role].join("/")]: [
-        pa - HR - K - BB - HBP,
-        hits,
-        doubles + 2 * triples,
-      ],
-    },
-  );
-}
-
+import { original, nearby } from "../baselines/ratings.ts";
 function measures(
   pa: number,
   HR: number,
@@ -97,7 +63,7 @@ for (const lines of players.values()) {
     );
     const models = {
       original: original(line, era),
-      nearby: playerFactors([line], past, annualRates, era, "nearby"),
+      nearby: nearby(line, past, era),
       career: playerFactors([line], past, annualRates, era),
     };
     for (const [name, factors] of Object.entries(models)) {

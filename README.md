@@ -40,7 +40,7 @@ Lint and formatting work before importing data. The full check needs the generat
 
 Run `pnpm audit:opponents 500 2024` to compare single-season players with the previous blended opponents over 500 paired seasons. See the [comparison method](docs/calibration.md#single-season-opponents).
 
-The engine tests and demos run without historical data. After installing dependencies, use `pnpm --filter @eras/engine lab 10000` for a synthetic benchmark. The data and game tests and the calibration audit need the Retrosheet import. Run each workspace’s tests with `pnpm --filter <name> test`.
+The engine tests run without historical data. The data and game tests and the calibration audit need the Retrosheet import. Run each workspace’s tests with `pnpm --filter <name> test`.
 
 Import workspace packages by name. Node 24 and Vite consume their TypeScript entry points directly. The browser uses `@eras/data` for franchise metadata. Node-only loaders are exposed through `@eras/data/node` and `@eras/data/windows`. Research uses the same engine and ratings as the offline build and can run without React.
 

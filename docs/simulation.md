@@ -30,13 +30,11 @@ For each plate appearance, the engine multiplies the league frequency of each ou
 
 The inning tracks outs and occupied bases. Three out counts and eight possible arrangements of runners give 24 states. A runner-only play such as a steal can change that state before the hitter finishes. Each runner keeps the identity of the pitcher responsible for his run through pitching changes.
 
-Use `pnpm run game 42` for a fictional exhibition with a replay in `game.html`. Use `pnpm run lab 10000` for a batch of equal-strength games.
-
 ## Local saves
 
 The browser stores the roster, seed and progress for each mode. Reloading replays the season with the current data and rules. During development, changes can alter results or make existing saves unreadable. There are no migrations.
 
-If a save cannot be read, autosave pauses for that mode. You can download the JSON, reset the save or switch modes. If another tab has changed the save, reload its progress before continuing.
+If a save cannot be read, autosave pauses for that mode. You can reset the save or switch modes. If another tab has changed the save, reload its progress before continuing.
 
 ## Pitching reports
 

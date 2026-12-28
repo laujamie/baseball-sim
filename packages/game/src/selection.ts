@@ -1,4 +1,5 @@
-import { lineupSize, matchup } from "@eras/engine";
+import { projection } from "./player-stats.ts";
+import { lineupSize } from "@eras/engine";
 import {
   slots,
   validPositions,
@@ -66,28 +67,11 @@ export function autofill(rows: Slot[], era: Era, team: string) {
   complete(next);
   return next;
 }
-const homeRunScale = 600 / 100;
-
-export function rates(c: Card, e: Era, historical = false) {
-  const [h, hr, k, bb, tb] = c.totals;
-  if (historical)
-    return [h, hr * homeRunScale, k, bb, tb].map((v) => (v * 100) / c.pa);
-  const r = matchup(e.era, c, { name: "Average", factors: {} });
-  const hits = r["1B"] + r["2B"] + r["3B"] + r.HR;
-  return [
-    hits,
-    r.HR * homeRunScale,
-    r.K,
-    r.BB,
-    hits + r["2B"] + 2 * r["3B"] + 3 * r.HR,
-  ].map((v) => v * 100);
-}
-
 export function order(rows: Slot[], era: Era) {
   const value = ({ c }: Slot) => {
     if (!c) return -1;
-    const [h, , , bb, tb] = rates(c, era);
-    return h + bb + tb;
+    const { H, BB, TB } = projection(c, era);
+    return H + BB + TB;
   };
   return [
     ...rows.slice(0, lineupSize).sort((a, b) => value(b) - value(a)),

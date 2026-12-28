@@ -32,21 +32,18 @@ export function runnerRules(data: TransitionData): Rules {
   const tables = new Map<string, { total: number; entries: Entry[] }>();
   for (const [key, raw] of Object.entries(data)) {
     const entries = raw.slice();
-    // The running bonus shifts draws toward the end of the table.
+    // Keep single and double outcomes in stable advancement order for seeded games.
     if (key.endsWith("1B") || key.endsWith("2B"))
       entries.sort((a, b) => progress(a) - progress(b));
     tables.set(key, { entries, total: entries.reduce((s, e) => s + e[0], 0) });
   }
   return {
     automaticRunner: true,
-    transition(event, bases, outs, batter, random, needed, bonus) {
+    transition(event, bases, outs, batter, random, needed) {
       const state = baseOutState(bases, outs);
       const table = tables.get(state + ":" + event);
       if (!table) return;
-      let u = random();
-      // 4u(1-u) peaks at one, so the largest shift equals the bonus.
-      if (event === "1B" || event === "2B") u += 4 * bonus * u * (1 - u);
-      let roll = u * table.total;
+      let roll = random() * table.total;
       for (const row of table.entries) {
         if ((roll -= row[0]) >= 0) continue;
         if (row.length === 1) return;

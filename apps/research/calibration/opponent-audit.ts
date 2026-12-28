@@ -4,13 +4,8 @@ import {
   workerData,
   parentPort,
 } from "node:worker_threads";
-import {
-  blendedOpponents,
-  annualRates,
-  history,
-  schedule,
-  seasonRecords,
-} from "@eras/data/node";
+import { blendedOpponents } from "../baselines/opponents.ts";
+import { annualRates, history, schedule, seasonRecords } from "@eras/data/node";
 import { fill, season, gamesPerSeason } from "@eras/game";
 import type { simulate } from "@eras/engine";
 

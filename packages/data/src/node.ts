@@ -1,8 +1,12 @@
-export { codes, schedule, adjustedFactors } from "./ratings/profiles.ts";
+export {
+  codes,
+  schedule,
+  pitchingProfile,
+  type Code,
+} from "./ratings/profiles.ts";
 export {
   decades,
   loadDecade,
-  blendedOpponents,
   seasonRecords,
   history,
   annualRates,

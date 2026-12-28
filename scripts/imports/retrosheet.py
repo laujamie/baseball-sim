@@ -9,14 +9,12 @@ import hashlib
 import io
 import json
 import subprocess
-import sys
 import zipfile
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from decade import compile_cards
-from opponents import equal_workload_slots
 from play_rows import play_rows
 
 ROOT = Path(__file__).resolve().parents[2] / "data" / "retrosheet"
@@ -237,7 +235,6 @@ def read_year(year):
 def build_decade(decade):
     years = range(decade, min(decade + 10, LAST_YEAR + 1))
     annual = {}
-    opponents = {}
     rosters = {}
     totals = defaultdict(Counter)
     positions = defaultdict(set)
@@ -247,30 +244,26 @@ def build_decade(decade):
         for year, (league, clubs, roster) in zip(years, pool.map(read_year, years)):
             rosters[year] = roster
             annual[year] = league
-            opponents[year] = {}
             for team, rows in clubs.items():
                 lines.append((year, team, rows))
-                opponents[year][team] = {}
-                staff = set()
-                for role, size in [("bat", 9), ("sp", 5), ("rp", 8)]:
-                    group = [r for r in rows if r["split"]["code"] == role]
-                    opponents[year][team][role] = equal_workload_slots(
-                        group, role, size, set() if role == "bat" else staff
-                    )
                 for row in rows:
                     pid = row["player"]["id"]
                     ids[pid] = row["player"]["retro"]
                     role = row["split"]["code"]
                     totals[team, pid, role].update(row["stat"])
                     positions[f"{decade}/{team}/{pid}"].update(row["positions"])
-    cards = list(
-        compile_cards(lines, {y: season["era"] for y, season in annual.items()})
-    )
+    cards = list(compile_cards(lines))
     scorebook = {}
     for c in cards:
         c["retro"] = ids[c["id"]]
-        c["stats"] = totals[c["team"], c["id"], c["role"]]
-        stat = c["stats"]
+        stat = totals[c["team"], c["id"], c["role"]]
+        c["totals"] = [
+            stat["hits"],
+            stat["homeRuns"],
+            stat["strikeOuts"],
+            stat["baseOnBalls"],
+            stat["totalBases"],
+        ]
         scorebook[f"{c['team']}/{c['id']}/{c['role']}"] = dict(
             ab=stat["atBats"],
             sf=stat.pop("sf", 0),
@@ -284,33 +277,31 @@ def build_decade(decade):
             stat = row["stat"]
             role = row["split"]["code"]
             n = stat["plateAppearances" if role == "bat" else "battersFaced"]
-            if n or role != "rp":
-                history.append(
-                    dict(
-                        year=year,
-                        name=row["player"]["fullName"],
-                        games=stat["gamesPlayed"],
-                        saves=stat["saves"],
-                        holds=stat["holds"],
-                        team=team,
-                        id=row["player"]["id"],
-                        role=role,
-                        pa=n,
-                        K=stat["strikeOuts"],
-                        BB=stat["baseOnBalls"],
-                        HBP=stat["hitByPitch"],
-                        HR=stat["homeRuns"],
-                        hits=stat["hits"],
-                        doubles=stat["doubles"],
-                        triples=stat["triples"],
-                    )
+            history.append(
+                dict(
+                    year=year,
+                    name=row["player"]["fullName"],
+                    games=stat["gamesPlayed"],
+                    saves=stat["saves"],
+                    holds=stat["holds"],
+                    team=team,
+                    id=row["player"]["id"],
+                    role=role,
+                    pa=n,
+                    K=stat["strikeOuts"],
+                    BB=stat["baseOnBalls"],
+                    HBP=stat["hitByPitch"],
+                    HR=stat["homeRuns"],
+                    hits=stat["hits"],
+                    doubles=stat["doubles"],
+                    triples=stat["triples"],
                 )
+            )
     result = dict(
         scorebook=scorebook,
         history=history,
         rosters=rosters,
         annual=annual,
-        opponents=opponents,
         cards=cards,
         positions={k: sorted(v) for k, v in positions.items() if v},
     )
@@ -322,16 +313,6 @@ def build():
     ROOT.mkdir(parents=True, exist_ok=True)
     for decade in DECADES:
         build_decade(decade)
-    build_research_baseline()
-
-
-def build_research_baseline():
-    with zipfile.ZipFile(ROOT / "2025.zip") as z:
-        subprocess.run(
-            [sys.executable, str(Path(__file__).with_name("transitions.py")), "-"],
-            input=z.read("2025plays.csv"),
-            check=True,
-        )
 
 
 if __name__ == "__main__":

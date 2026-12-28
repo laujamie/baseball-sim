@@ -124,7 +124,6 @@ export function manage(
     lineup: Player[];
     starter: Staff;
     bullpen: Staff[];
-    advancement?: number;
   },
   history: History,
   day: number,
@@ -195,7 +194,6 @@ export function manage(
   const team: Team = {
     name: card.name,
     lineup: card.lineup,
-    advancement: card.advancement,
     staff,
     selectPitcher,
   };

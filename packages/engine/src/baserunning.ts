@@ -15,7 +15,6 @@ export function resolve(
   batter: Runner,
   random: Random,
   needed = Infinity,
-  advancement = 0,
 ) {
   const bases: Bases = [...before];
   const scored: Runner[] = [];
@@ -42,15 +41,14 @@ export function resolve(
         random() <
           (outs === 2
             ? fallbackChances.secondToHomeWithTwoOuts
-            : fallbackChances.secondToHomeOnSingle) +
-            advancement
+            : fallbackChances.secondToHomeOnSingle)
       )
         dest++;
       if (
         event === "1B" &&
         i === 0 &&
         !bases[2] &&
-        random() < fallbackChances.firstToThirdOnSingle + advancement
+        random() < fallbackChances.firstToThirdOnSingle
       )
         dest++;
       if (
@@ -59,8 +57,7 @@ export function resolve(
         random() <
           (outs === 2
             ? fallbackChances.firstToHomeWithTwoOuts
-            : fallbackChances.firstToHomeOnDouble) +
-            advancement
+            : fallbackChances.firstToHomeOnDouble)
       )
         dest++;
       if (dest >= 3) scored.push(runner);

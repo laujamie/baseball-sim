@@ -7,8 +7,6 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.ts",
-    "game": "node demo/demo.ts",
-    "lab": "node demo/lab.ts"
+    "test": "node --test tests/*.test.ts"
   }
 }

@@ -9,7 +9,7 @@ export function slashLine({ H, AB, BB, HBP, SF, TB }: Record<string, number>) {
   return { AVG, OBP, SLG, OPS: OBP + SLG };
 }
 
-function projection(c: Card, era: Era) {
+export function projection(c: Card, era: Era) {
   const r = matchup(era.era, c, { name: "Average", factors: {} });
   const { HR, K, BB, HBP } = r;
   const H = r["1B"] + r["2B"] + r["3B"] + HR;

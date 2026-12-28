@@ -1,11 +1,6 @@
+import { blendedOpponents } from "../baselines/opponents.ts";
 import { measures } from "./measures.ts";
-import {
-  codes,
-  schedule,
-  blendedOpponents,
-  decades,
-  loadDecade,
-} from "@eras/data/node";
+import { codes, schedule, decades, loadDecade } from "@eras/data/node";
 import {
   rotationSize,
   automaticRunnerFrom,
@@ -19,15 +14,20 @@ import {
   manage,
   type History,
 } from "@eras/engine";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import {
   isMainThread,
   Worker,
   parentPort,
   workerData,
 } from "node:worker_threads";
-import baseline from "../../../data/transitions.json" with { type: "json" };
-const modern = runnerRules(baseline as unknown as TransitionData);
+const baseline: TransitionData = JSON.parse(
+  readFileSync(
+    new URL("../../../data/research/transitions.json", import.meta.url),
+    "utf8",
+  ),
+);
+const modern = runnerRules(baseline);
 
 const n = Number(process.argv[2] ?? 100);
 const offset = Number(process.argv[3] ?? 1000);
@@ -69,16 +69,8 @@ function replayRepresentativeLeague(d: number, variant: string) {
   const rules: Rules = {
     situations: base.situations,
     automaticRunner: d >= automaticRunnerFrom,
-    transition(event, bases, outs, batter, random, needed, bonus) {
-      const move = base.transition(
-        event,
-        bases,
-        outs,
-        batter,
-        random,
-        needed,
-        bonus,
-      );
+    transition(event, bases, outs, batter, random, needed) {
+      const move = base.transition(event, bases, outs, batter, random, needed);
       if (event !== "run") {
         totals.pa++;
         counts[event] = (counts[event] ?? 0) + 1;
