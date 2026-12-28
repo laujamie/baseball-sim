@@ -25,7 +25,7 @@ export function Players({
     <>
       <p>
         {bat
-          ? "Batting order"
+          ? "Batting order and bench"
           : "ERA estimates earned runs. RA9 includes all runs. FIP focuses on strikeouts, walks, hit batters and home runs."}
       </p>
       <Stats
@@ -46,8 +46,9 @@ export function Players({
               ]
             : ["Player", "IP", "ERA", "FIP", "RA9", "WHIP", "HR", "BB", "K"]
         }
-        rows={(bat ? picks.slice(0, lineupSize) : picks.slice(lineupSize)).map(
-          ({ c }, i) => {
+        rows={picks
+          .filter((p) => (p.c.role === "bat") === bat)
+          .map(({ c }, i) => {
             const a = bat ? stats.batting[i] : (stats.pitching[c.id] ?? {});
             const slash = bat
               ? Object.entries(slashLine(a)).map(([name, value]) =>
@@ -56,7 +57,7 @@ export function Players({
               : [];
             const rates = pitchingRates(a, run.fipConstant);
             return [
-              c.name,
+              bat && i >= lineupSize ? c.name + " (BN)" : c.name,
               ...(bat
                 ? [a.PA, ...slash, a.HR, a.RBI, a.R]
                 : [
@@ -70,8 +71,7 @@ export function Players({
               a.BB || 0,
               a.K || 0,
             ];
-          },
-        )}
+          })}
       />
     </>
   );

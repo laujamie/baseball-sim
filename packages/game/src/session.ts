@@ -1,6 +1,13 @@
-import { gamesPerSeason, playoffRounds } from "@eras/engine";
+import { benchStart, gamesPerSeason, playoffRounds } from "@eras/engine";
 import { season } from "./season.ts";
-import { cardKey, complete, empty, validate, type Slot } from "./selection.ts";
+import {
+  autofill,
+  cardKey,
+  complete,
+  empty,
+  validate,
+  type Slot,
+} from "./selection.ts";
 import { fill, type Era, type Fixture, type Pick } from "./roster.ts";
 
 export type Data = {
@@ -81,13 +88,19 @@ export function restore(data: Data, raw: string | null): Game {
       e.pool.map((c) => [cardKey(c), c] as const),
     ),
   );
-  const slots: Slot[] = rows.map((row: unknown) => {
+  let slots: Slot[] = rows.map((row: unknown) => {
     if (!Array.isArray(row) || row.length !== 2)
       throw Error("Invalid roster entry");
     const [pos, key] = row;
     if (key !== null && !pool.has(key)) throw Error("Unknown card");
     return { pos, c: key === null ? null : pool.get(key)! };
   });
+  if (slots.length === benchStart) {
+    slots.push(...empty().slice(benchStart));
+    if (slots.slice(0, benchStart).every((r) => r.c)) {
+      slots = autofill(slots, era, team);
+    }
+  }
   const g: Game = { era, team, seed, hard, picks: [] };
   if (sandbox) {
     if (typeof saved.nickname !== "string") throw Error("Invalid nickname");

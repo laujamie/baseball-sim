@@ -65,7 +65,10 @@ export function Header({
               <p>
                 Arrange your nine hitters and five starters. Put your closer
                 first in the bullpen and your setup pitcher second. The manager
-                handles pitching changes and rest.
+                handles pitching changes and rest. Choose four bench hitters for
+                your 26-player roster. From the seventh inning, the manager can
+                pinch-hit with a reserve who covers the same position. Any
+                hitter can replace the DH.
               </p>
               <h3>Choose your opposition</h3>
               <p>

@@ -122,3 +122,45 @@ test("500 games reconcile play log, batting order, runs and pitcher responsibili
   }
   assert.ok(extras && walkoffs && skips && inherited);
 });
+
+test("pinch hitters stay in order, get their own runs, and cannot re-enter", () => {
+  const away: (typeof teams)[0] = {
+    ...teams[0],
+    positions: ["C", "SS", "1B", "2B", "3B", "OF", "OF", "OF", "DH"],
+    bench: [
+      { name: "Reserve", positions: ["C"], factors: { HR: 1e8 } },
+      { name: "Utility", positions: ["SS"], factors: {} },
+    ],
+    selectBatter: ({ candidates, current }) =>
+      candidates.includes(9) ? 9 : current,
+  };
+  const game = simulate([away, teams[1]], era, 42);
+  const box = game.boxes[0];
+  assert.deepEqual(box.substitutions, [{ inning: 1, slot: 0, from: 0, to: 9 }]);
+  assert.equal(box.hitters[0].PA, 0);
+  assert.ok(box.hitters[9].PA >= 3);
+  assert.equal(box.hitters[9].R, box.hitters[9].PA);
+  assert.equal(box.hitters[10].PA, 0);
+  assert.deepEqual(
+    simulate([away, teams[1]], era, 42, false).boxes,
+    game.boxes,
+  );
+  const plays = game.plays.filter((p) => p.side === 0 && p.event !== "run");
+  for (const [i, p] of plays.entries())
+    if (i % 9 === 0) {
+      assert.ok("batter" in p);
+      assert.equal(p.batter, "Reserve");
+      assert.equal(p.replaced, i === 0 ? away.lineup[0].name : undefined);
+    }
+  for (const index of [0, 9, 11]) {
+    const invalid = {
+      ...away,
+      selectBatter: ({ current }: { current: number }) =>
+        current === 0 ? 9 : index,
+    };
+    assert.throws(
+      () => simulate([invalid, teams[1]], era, 42),
+      /Invalid batting substitution/,
+    );
+  }
+});

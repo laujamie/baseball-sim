@@ -19,6 +19,8 @@ export function seasonClubs(
   records: Record<number, TeamRecords>,
   era: Rates,
   project: ReturnType<typeof ratingModel>,
+  positions: Record<string, string[]>,
+  decade: number,
 ) {
   const groups = new Map<string, AnnualLine[]>();
   for (const line of lines) {
@@ -58,7 +60,11 @@ export function seasonClubs(
       const relievers = staff("rp");
       const hitters = rows
         .filter((r) => r.role === "bat" && batting.has(r.id))
-        .map((line) => ({ ...player(line), pa: line.pa }));
+        .map((line) => ({
+          ...player(line),
+          pa: line.pa,
+          positions: positions[[decade, team, line.id].join("/")] ?? [],
+        }));
       const starts = schedule.map(([pitcher, ...order]) => {
         const game = [
           starters.findIndex((p) => p.id === pitcher),

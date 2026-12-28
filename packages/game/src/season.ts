@@ -1,5 +1,6 @@
 import {
   lineupSize,
+  benchSize,
   rotationSize,
   automaticRunnerFrom,
   simulate,
@@ -19,7 +20,7 @@ const starterRestDays = 4;
 function playerTotals() {
   const pitching = new Map<number, Record<string, number>>();
   const batting = Array.from(
-    { length: lineupSize },
+    { length: lineupSize + benchSize },
     () => ({}) as Record<string, number>,
   );
 

@@ -1,5 +1,7 @@
 import {
   lineupSize,
+  benchSize,
+  inferPositions,
   rotationSize,
   bullpenSize,
   gamesPerSeason,
@@ -80,14 +82,21 @@ export function createFranchise(
   decade: number,
   era: Rates,
   rate: (card: Card, era: Rates) => Rates,
+  positions: Record<string, string[]>,
 ) {
   const pool = cards
     .filter((c) => c.team === team && c.decade === decade)
     .sort((a, b) => b.pa - a.pa || a.id - b.id);
-  const lineup = pool
+  const hitters = pool
     .filter((c) => c.role === "bat")
-    .slice(0, lineupSize)
-    .map((c) => ({ name: c.name, factors: rate(c, era) }));
+    .slice(0, lineupSize + benchSize)
+    .map((c) => ({
+      name: c.name,
+      factors: rate(c, era),
+      positions: positions[[decade, team, c.id].join("/")] ?? [],
+    }));
+  const lineup = hitters.slice(0, lineupSize),
+    bench = hitters.slice(lineupSize);
   function staff(role: "sp" | "rp", count: number, skip: number[]) {
     return pool
       .filter((c) => c.role === role && !skip.includes(c.id))
@@ -117,7 +126,13 @@ export function createFranchise(
     bullpen.length !== bullpenSize
   )
     throw Error("Incomplete roster " + team);
-  return { lineup, rotation, bullpen };
+  return {
+    lineup,
+    bench,
+    positions: inferPositions(lineup),
+    rotation,
+    bullpen,
+  };
 }
 
 export function schedule() {

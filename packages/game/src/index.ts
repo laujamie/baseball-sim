@@ -5,6 +5,8 @@ export * from "./session.ts";
 export {
   lineupSize,
   bullpenStart,
+  benchStart,
+  benchSize,
   rosterSize,
   gamesPerSeason,
   playoffRounds,

@@ -60,8 +60,8 @@ export function seasonRecords(year: number) {
   return inputs.get(Math.floor(year / 10) * 10)!.rosters[year];
 }
 export function individualOpponents(decade: number, era: Rates) {
-  const { history, rosters } = inputs.get(decade)!;
-  return seasonClubs(history, rosters, era, annualProject);
+  const { history, rosters, positions } = inputs.get(decade)!;
+  return seasonClubs(history, rosters, era, annualProject, positions, decade);
 }
 
 export function loadDecade(decade: number) {
@@ -95,7 +95,7 @@ export function loadDecade(decade: number) {
   const teams = new Map(
     codes.map((code) => [
       code,
-      createFranchise(cards, code, decade, era, rate),
+      createFranchise(cards, code, decade, era, rate, positions),
     ]),
   );
   const running: {

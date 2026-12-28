@@ -1,6 +1,5 @@
 import { formatStat, direction, columns } from "../playerStats";
 import {
-  lineupSize,
   period as formatPeriod,
   fits,
   type Card,
@@ -31,7 +30,7 @@ export function Picker({
   const [q, search] = useState("");
   const { era, picks } = game,
     { pos, c } = picks[i],
-    bat = i < lineupSize;
+    bat = c.role === "bat";
   const main = bat ? "OPS" : "FIP";
   const [sort, rank] = useState(main);
   const [historical, setHistorical] = useState(false);
@@ -71,12 +70,17 @@ export function Picker({
         aria-label={"Replace " + c.name}
       >
         {c.name}
+        {pos === "BN" && c.role === "bat" && (
+          <small>{c.positions.join(" / ") || "DH only"}</small>
+        )}
       </DialogTrigger>
       <DialogContent
         id="picker"
         initialFocus={() => document.querySelector<HTMLInputElement>("#search")}
       >
-        <DialogTitle>Choose {pos}</DialogTitle>
+        <DialogTitle>
+          Choose {pos === "BN" ? "a bench hitter" : pos}
+        </DialogTitle>
         <DialogDescription>
           Replacing {c.name} / {formatPeriod(era.d)}
         </DialogDescription>
@@ -128,6 +132,9 @@ export function Picker({
                 >
                   <div>
                     {p.name} · {p.team}
+                    {pos === "BN" &&
+                      p.role === "bat" &&
+                      " · " + (p.positions.join("/") || "DH")}
                     <span>
                       {formatStat(fields[0], stats[fields[0]])} {fields[0]} ·{" "}
                       {bat

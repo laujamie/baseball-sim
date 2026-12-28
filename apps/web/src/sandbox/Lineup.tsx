@@ -1,8 +1,10 @@
+import { StartHitter } from "../StartHitter";
 import { formatStat } from "../playerStats";
 import {
   cardStats,
   slotLabel,
   lineupSize,
+  benchStart,
   bullpenStart,
   rosterSize,
   period,
@@ -15,8 +17,9 @@ import {
 import { ChevronUp, ChevronDown, X } from "lucide-react";
 const groups = [
   ["Batting order", 0, lineupSize],
+  ["Bench", benchStart, rosterSize],
   ["Rotation", lineupSize, bullpenStart],
-  ["Bullpen", bullpenStart, rosterSize],
+  ["Bullpen", bullpenStart, benchStart],
 ] as const;
 
 export function Lineup({
@@ -113,27 +116,38 @@ export function Lineup({
                     <>
                       {c.name}
                       <small>
+                        {pos === "BN" &&
+                          c.role === "bat" &&
+                          (c.positions.join("/") || "DH") + " · "}
                         {c.team} / {period(c.source)} ·{" "}
                         {formatStat(metric, cardStats(c, game.era)[metric])}{" "}
                         {metric}
                       </small>
                     </>
                   ) : (
-                    <>+ Add {pos}</>
+                    <>+ Add {pos === "BN" ? "bench hitter" : pos}</>
                   )}
                 </button>
                 {c && (
                   <>
-                    {[ChevronUp, ChevronDown].map((Icon, k) => (
-                      <button
-                        key={k}
-                        disabled={k ? i === end - 1 : i === start}
-                        aria-label={"Move " + c.name + (k ? " down" : " up")}
-                        onClick={() => move(i, i + (k ? 1 : -1))}
-                      >
-                        <Icon size={16} />
-                      </button>
-                    ))}
+                    {pos === "BN" ? (
+                      <StartHitter
+                        rows={rows}
+                        index={i}
+                        update={(next) => update(next, "")}
+                      />
+                    ) : (
+                      [ChevronUp, ChevronDown].map((Icon, k) => (
+                        <button
+                          key={k}
+                          disabled={k ? i === end - 1 : i === start}
+                          aria-label={"Move " + c.name + (k ? " down" : " up")}
+                          onClick={() => move(i, i + (k ? 1 : -1))}
+                        >
+                          <Icon size={16} />
+                        </button>
+                      ))
+                    )}
                     <button
                       aria-label={"Remove " + c.name}
                       onClick={() => {

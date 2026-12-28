@@ -60,6 +60,8 @@ export function blendedOpponents(decade: number, era: Rates) {
             {
               name: code + " " + year,
               lineup: players("bat"),
+              bench: [],
+              positions: [],
               rotation: players("sp"),
               bullpen: players("rp"),
             },

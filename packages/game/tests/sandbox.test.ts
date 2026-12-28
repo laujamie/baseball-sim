@@ -69,7 +69,7 @@ test("two-way picks are legal and repeated arms are blocked", () => {
     ),
     -1,
   );
-  assert.equal(complete(autofill(rows, then, "TOR")).length, 22);
+  assert.equal(complete(autofill(rows, then, "TOR")).length, 26);
 });
 test("all cards have finite historical and translated rates", () => {
   for (const e of windows)
@@ -99,4 +99,41 @@ test("historical slash lines and pitching stats use recorded denominators", () =
   assert.equal(pitching.IP, 1995);
   assert.equal(pitching.ERA.toFixed(2), "2.31");
   assert.equal(pitching.WHIP.toFixed(2), "0.96");
+});
+
+test("legacy rosters keep all picks and incomplete drafts gain open bench slots", () => {
+  for (const game of [blank(data), restore(data, null)]) {
+    const old = JSON.parse(serialize(game));
+    old.roster.length = 22;
+    const upgraded = restore(data, JSON.stringify(old));
+    const rows = upgraded.draft ?? upgraded.picks;
+    assert.equal(rows.length, 26);
+    assert.deepEqual(
+      rows.slice(0, 22),
+      (game.draft ?? game.picks).slice(0, 22),
+    );
+    assert.ok(
+      rows.slice(22).every((r) => r.pos === "BN" && !!r.c === !game.draft),
+    );
+  }
+});
+test("auto placement fills DH before the bench and enforces the 26-slot cap", () => {
+  const rows = autofill(empty(), now, "LAD");
+  const dh = rows.findIndex((r) => r.pos === "DH");
+  const bat = rows[dh].c!;
+  const reserve = rows[22].c;
+  rows[dh].c = null;
+  rows[22].c = null;
+  assert.equal(target(rows, bat), dh);
+  rows[dh].c = reserve;
+  assert.equal(target(rows, bat), 22);
+  rows[22].c = bat;
+  assert.equal(complete(rows).length, 26);
+  rows[dh].c = bat;
+  assert.throws(() => complete(rows));
+  const full = autofill(empty(), now, "LAD");
+  assert.throws(() => complete([...full, full[22]]));
+  assert.throws(() =>
+    complete([...full.slice(0, 25), { pos: "BN", c: full[9].c }]),
+  );
 });

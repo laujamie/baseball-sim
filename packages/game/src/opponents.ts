@@ -1,4 +1,9 @@
-import { bullpenSize, type History } from "@eras/engine";
+import {
+  benchSize,
+  inferPositions,
+  bullpenSize,
+  type History,
+} from "@eras/engine";
 import type { SeasonClub } from "@eras/data";
 
 const starterRest = 4;
@@ -60,7 +65,14 @@ export function opponentManager(
       .sort((a, b) => b.credit + b.share - (a.credit + a.share))
       .slice(0, bullpenSize)
       .map((entry) => entry.p);
-    return { lineup, starter, bullpen };
+    const positions = inferPositions(
+      lineup,
+      year < universalDH ? pitcherSlot : -1,
+    );
+    const bench = byUsage
+      .filter((h) => !lineup.includes(h) && h.id !== starter.id && h.pa > 0)
+      .slice(0, benchSize);
+    return { lineup, positions, bench, starter, bullpen };
   }
 
   function finish(day: number, history: History, starterId: number) {

@@ -31,7 +31,13 @@ export type HitterCard = BaseCard & { role: "bat"; positions: string[] };
 export type PitcherCard = BaseCard & Staff & { role: "sp" | "rp" };
 export type Card = HitterCard | PitcherCard;
 
-export type Club = { lineup: Player[]; rotation: Staff[]; bullpen: Staff[] };
+export type Club = {
+  bench: Player[];
+  positions: string[];
+  lineup: Player[];
+  rotation: Staff[];
+  bullpen: Staff[];
+};
 
 export type Fixture = { away: string; home: string; day: number };
 

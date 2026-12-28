@@ -824,3 +824,16 @@ tr.mine {
   width: 8px;
   border-top: 2px solid #a4b9d8;
 }
+
+.startHitter {
+  width: 60px;
+  padding: 6px 2px;
+  font-size: 13px;
+  color: var(--blue);
+}
+.name small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+  font-size: 12px;
+}

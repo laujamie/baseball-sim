@@ -12,6 +12,10 @@ test("all 90 franchise presets are legal and invalid edits are rejected", () => 
     for (const c of codes) {
       const p = fill(w.pool, c);
       const t = roster(p);
+      assert.equal(t.bench.length, 4);
+      assert.equal(t.lineup.length, 9);
+      assert.equal(t.rotation.length, 5);
+      assert.equal(t.bullpen.length, 8);
       assert.equal(t.bullpen[0].closer, 1);
       assert.equal(t.bullpen[1].setup, 1);
       p[10] = p[9];
@@ -51,11 +55,35 @@ test("default league replaces one historical team, 162 games and 12-team postsea
     const club = w.seasons[s.year][opponent.name];
     assert.ok(
       club.starts.some((order) =>
-        opponent.hitters.every(
-          (h, i) => club.hitters[order[i + 1]].name === h.name,
-        ),
+        opponent.hitters
+          .slice(0, 9)
+          .every((h, i) => club.hitters[order[i + 1]].name === h.name),
       ),
     );
+  }
+  for (const name of ["LAD", "opponents"]) {
+    const boxes = s.boxes.map((pair) =>
+      pair.find((b) => (b.name === "LAD") === (name === "LAD"))!,
+    );
+    assert.ok(boxes.some((box) => box.substitutions.length > 0));
+    for (const box of boxes) {
+      assert.equal(box.hitters.length, 13);
+      assert.equal(
+        box.substitutions.length,
+        box.hitters.slice(9).filter((h) => h.PA > 0).length,
+      );
+      for (const sub of box.substitutions) {
+        assert.ok(sub.inning >= 7);
+        if (name === "LAD") {
+          const card = p[22 + sub.to - 9].c;
+          const pos = p[sub.slot].pos;
+          assert.ok(
+            card.role === "bat" &&
+              (pos === "DH" || card.positions.includes(pos)),
+          );
+        }
+      }
+    }
   }
   const us = rank.find((t) => t.name === "LAD")!;
   assert.equal(

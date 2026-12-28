@@ -1,7 +1,9 @@
+import { StartHitter } from "../StartHitter";
 import { formatStat } from "../playerStats";
 import {
   slotLabel,
   lineupSize,
+  benchStart,
   bullpenStart,
   rosterSize,
   period,
@@ -38,7 +40,7 @@ function Group({
   update: (p: Pick[]) => void;
 }) {
   const { era, picks } = game,
-    bat = start === 0;
+    bat = start === 0 || start === benchStart;
 
   function move(i: number, j: number) {
     const next = picks.slice();
@@ -91,21 +93,25 @@ function Group({
                 : formatStat("FIP", stats.FIP)}
             </b>
             <div className="move">
-              {[ChevronUp, ChevronDown].map((Icon, k) => {
-                const dest = i + (k ? 1 : -1);
-                return (
-                  <button
-                    key={k}
-                    className="arrow"
-                    aria-label={"Move " + c.name + (k ? " down" : " up")}
-                    data-move={i + "," + dest}
-                    disabled={dest < start || dest >= end}
-                    onClick={() => move(i, dest)}
-                  >
-                    <Icon size={16} />
-                  </button>
-                );
-              })}
+              {pos === "BN" ? (
+                <StartHitter rows={picks} index={i} update={update} />
+              ) : (
+                [ChevronUp, ChevronDown].map((Icon, k) => {
+                  const dest = i + (k ? 1 : -1);
+                  return (
+                    <button
+                      key={k}
+                      className="arrow"
+                      aria-label={"Move " + c.name + (k ? " down" : " up")}
+                      data-move={i + "," + dest}
+                      disabled={dest < start || dest >= end}
+                      onClick={() => move(i, dest)}
+                    >
+                      <Icon size={16} />
+                    </button>
+                  );
+                })
+              )}
             </div>
           </div>
         );
@@ -188,6 +194,13 @@ export function Clubhouse({ game, data, setGame, start }: Props) {
             game={game}
             update={update}
           />
+          <Group
+            title="Bench"
+            start={benchStart}
+            end={rosterSize}
+            game={game}
+            update={update}
+          />
           <details>
             <summary>How do I read these stats?</summary>
             <p>
@@ -212,7 +225,7 @@ export function Clubhouse({ game, data, setGame, start }: Props) {
           <Group
             title="Bullpen"
             start={bullpenStart}
-            end={rosterSize}
+            end={benchStart}
             game={game}
             update={update}
           />

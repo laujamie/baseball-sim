@@ -1,7 +1,7 @@
 import { inningsPitched } from "../playerStats";
 import { boxScorePitchers } from "./pitchers.ts";
 import { Fragment } from "react";
-import type { SeasonSnapshot } from "@eras/game";
+import { lineupSize, type SeasonSnapshot } from "@eras/game";
 import { Stats } from "./Stats";
 
 export function BoxScore({
@@ -53,16 +53,27 @@ export function Lines({ b }: { b: SeasonSnapshot["boxes"][number] }) {
           <h3 className="wide">{t.name}</h3>
           <Stats
             head={["Batter", "AB", "R", "H", "HR", "RBI", "BB", "K"]}
-            rows={t.hitters.map((p) => [
-              p.name,
-              p.AB,
-              p.R,
-              p.H,
-              p.HR,
-              p.RBI,
-              p.BB,
-              p.K,
-            ])}
+            rows={t.hitters
+              .slice(0, lineupSize)
+              .flatMap((_, slot) => [
+                slot,
+                ...t.substitutions
+                  .filter((s) => s.slot === slot)
+                  .map((s) => s.to),
+              ])
+              .map((i) => {
+                const p = t.hitters[i];
+                return [
+                  i >= lineupSize ? "↳ PH " + p.name : p.name,
+                  p.AB,
+                  p.R,
+                  p.H,
+                  p.HR,
+                  p.RBI,
+                  p.BB,
+                  p.K,
+                ];
+              })}
           />
           <Stats
             head={["Pitcher", "IP", "H", "R", "ER", "BB", "K", "HR"]}

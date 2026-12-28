@@ -89,7 +89,9 @@ export function ExplorerFilters({
           {positions
             .filter((pos) => ["SP", "RP"].includes(pos) !== bat)
             .map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>
+                {t === "BN" ? "Bench" : t}
+              </option>
             ))}
         </select>
       </div>

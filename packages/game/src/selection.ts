@@ -2,6 +2,7 @@ import { projection } from "./player-stats.ts";
 import { lineupSize } from "@eras/engine";
 import {
   slots,
+  reserve,
   validPositions,
   fits,
   roster,
@@ -31,9 +32,16 @@ export function target(rows: Slot[], c: Card, chosen = -1) {
   if (duplicate(rows, c, chosen)) return -1;
   if (chosen >= 0) return fits(c, rows[chosen].pos) ? chosen : -1;
   const free = (dh: boolean) =>
-    rows.findIndex((r) => !r.c && (r.pos === "DH") === dh && fits(c, r.pos));
+    rows.findIndex(
+      (r) =>
+        !r.c && r.pos !== "BN" && (r.pos === "DH") === dh && fits(c, r.pos),
+    );
   const i = free(false);
-  return i < 0 ? free(true) : i;
+  if (i >= 0) return i;
+  const dh = free(true);
+  return dh >= 0
+    ? dh
+    : rows.findIndex((r) => !r.c && r.pos === "BN" && fits(c, r.pos));
 }
 
 export function validate(rows: Slot[]) {
@@ -60,7 +68,10 @@ export function autofill(rows: Slot[], era: Era, team: string) {
   const next = rows.slice();
   for (const [i, r] of next.entries())
     if (!r.c) {
-      const c = pool.find((c) => fits(c, r.pos) && !duplicate(next, c));
+      const c =
+        r.pos === "BN"
+          ? reserve(pool, next, team)
+          : pool.find((c) => fits(c, r.pos) && !duplicate(next, c));
       if (!c) throw Error("No eligible player");
       next[i] = { pos: r.pos, c };
     }

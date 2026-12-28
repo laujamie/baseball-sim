@@ -12,7 +12,11 @@ export const events = [
 ] as const;
 export type Event = (typeof events)[number];
 export type Rates = Record<Event, number>;
-export type Player = { name: string; factors: Partial<Rates> };
+export type Player = {
+  positions?: string[];
+  name: string;
+  factors: Partial<Rates>;
+};
 // Pitcher factors measure outcomes allowed, so a lower HR factor is better.
 export type Pitcher = Player & { limit: number };
 export type Decision = {
@@ -29,13 +33,26 @@ export type Decision = {
     BB: number;
   }[];
 };
+export type BattingDecision = {
+  inning: number;
+  outs: number;
+  lead: number;
+  bases: Bases;
+  current: number;
+  candidates: readonly number[];
+  rates: (index: number) => Rates;
+};
 export type Team = {
+  bench?: Player[];
+  positions?: string[];
+  selectBatter?: (context: BattingDecision) => number;
   selectPitcher?: (context: Decision) => number;
 
   name: string;
   lineup: Player[];
   staff: Pitcher[];
 };
+// slot indexes the actual hitter in the box, including substitutes.
 export type Runner = { slot: number; owner: number }; // pitcher responsible for the run
 export type Bases = [Runner | null, Runner | null, Runner | null];
 export type Random = () => number;

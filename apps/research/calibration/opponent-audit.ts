@@ -44,7 +44,7 @@ function observe(result: Totals, boxes: ReturnType<typeof simulate>["boxes"]) {
       line[2] += homers;
       line[3] += k;
     }
-    for (const h of box.hitters) add(h.name, "bat", h.PA, h.HR, h.K);
+    for (const h of box.hitters) if (h.PA) add(h.name, "bat", h.PA, h.HR, h.K);
     for (const [i, p] of box.pitchers.entries())
       if (p.BF) add(p.name, i ? "rp" : "sp", p.BF, p.HR, p.K);
   }

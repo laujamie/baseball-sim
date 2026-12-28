@@ -65,7 +65,12 @@ export function playLog({ plays, boxes }: ReturnType<typeof simulate>) {
       half: (p.side ? "Bot " : "Top ") + p.inning,
       outs: p.outsBefore,
       matchup:
-        "batter" in p ? p.batter + " vs " + p.pitcher : boxes[p.side].name,
+        "batter" in p
+          ? p.batter +
+            (p.replaced ? " (PH for " + p.replaced + ")" : "") +
+            " vs " +
+            p.pitcher
+          : boxes[p.side].name,
       event,
       scorers: p.scored.map((r) => boxes[p.side].hitters[r.slot].name),
       score: score.join("–"),
