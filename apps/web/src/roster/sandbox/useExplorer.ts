@@ -7,7 +7,7 @@ import {
   type Setup,
   type Data,
 } from "@eras/game";
-import { useState, useMemo } from "react";
+import { useState } from "react";
 
 import { normalizeSearch, playerSearchText } from "@eras/data";
 
@@ -24,6 +24,23 @@ function matchesPosition(card: Card, filter: string) {
   }
 }
 
+// Keep stat calculations independent of search, sorting and pagination.
+function usePlayerPool(
+  data: Data,
+  era: Setup["era"],
+  historical: boolean,
+  side: "L" | "R" | undefined,
+) {
+  "use memo";
+  return data.windows
+    .flatMap((e) => e.pool)
+    .map((c) => ({
+      c,
+      values: cardStats(c, era, historical, side),
+      text: playerSearchText(c),
+    }));
+}
+
 export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
   const [selectedSlot, selectSlot] = useState(-1),
     [query, setQuery] = useState(""),
@@ -34,17 +51,7 @@ export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
   const [historical, setHistorical] = useState(true),
     [selectedSort, setSort] = useState({ field: "OPS", dir: -1 }),
     [page, setPage] = useState(0);
-  const pool = useMemo(
-    () =>
-      data.windows
-        .flatMap((e) => e.pool)
-        .map((c) => ({
-          c,
-          values: cardStats(c, era, historical, side),
-          text: playerSearchText(c),
-        })),
-    [data, era, historical, side],
-  );
+  const pool = usePlayerPool(data, era, historical, side);
   const filter = selectedSlot < 0 ? pos : rows[selectedSlot].pos;
   const bat = !["SP", "RP", "pitchers"].includes(filter);
   const fields = columns(bat, historical, side);
@@ -54,28 +61,23 @@ export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
     fields.includes(selectedSort.field) || selectedSort.field === "Player"
       ? selectedSort
       : { field: fallback, dir: direction(fallback) };
-  const list = useMemo(() => {
-    const term = normalizeSearch(query.trim());
-    const match = pool.filter(
-      ({ c, text }) =>
-        (!source || +source === c.source) &&
-        (!club || club === c.team) &&
-        matchesPosition(c, filter) &&
-        text.includes(term),
-    );
-    return match.sort((a, b) => {
-      if (field === "Player") return dir * a.c.name.localeCompare(b.c.name);
-      if (
-        !Number.isFinite(a.values[field]) ||
-        !Number.isFinite(b.values[field])
-      )
-        return (
-          Number(Number.isFinite(b.values[field])) -
-          Number(Number.isFinite(a.values[field]))
-        );
-      return dir * (a.values[field] - b.values[field]) || b.c.pa - a.c.pa;
-    });
-  }, [pool, club, query, filter, source, field, dir]);
+  const term = normalizeSearch(query.trim());
+  const match = pool.filter(
+    ({ c, text }) =>
+      (!source || +source === c.source) &&
+      (!club || club === c.team) &&
+      matchesPosition(c, filter) &&
+      text.includes(term),
+  );
+  const list = match.sort((a, b) => {
+    if (field === "Player") return dir * a.c.name.localeCompare(b.c.name);
+    if (!Number.isFinite(a.values[field]) || !Number.isFinite(b.values[field]))
+      return (
+        Number(Number.isFinite(b.values[field])) -
+        Number(Number.isFinite(a.values[field]))
+      );
+    return dir * (a.values[field] - b.values[field]) || b.c.pa - a.c.pa;
+  });
 
   const sort = { field, dir };
   function sortBy(field: string) {
