@@ -1,15 +1,5 @@
-import {
-  createController,
-  type Mode,
-  type Data,
-  type GameController,
-} from "@eras/game";
-export const modeKey = "eras.mode";
-export const saveKey = (mode: Mode) => "eras." + mode;
-
-export function lastMode(storage: Pick<Storage, "getItem">): Mode {
-  return storage.getItem(modeKey) === "franchise" ? "franchise" : "sandbox";
-}
+import { createController, type Data, type GameController } from "@eras/game";
+export const saveKey = "eras.sandbox";
 
 type SaveStorage = Pick<Storage, "getItem" | "setItem">;
 
@@ -31,30 +21,30 @@ export type SaveSlot = { controller: GameController } & (
 
 export function loadSlot(
   data: Data,
-  mode: Mode,
+
   read: () => string | null,
 ): SaveSlot {
   let raw;
   try {
     raw = read();
   } catch {
-    return { controller: createController(data, mode), status: "unavailable" };
+    return { controller: createController(data), status: "unavailable" };
   }
-  if (raw === null) return readySlot(createController(data, mode), null);
+  if (raw === null) return readySlot(createController(data), null);
   try {
-    return readySlot(createController(data, mode, raw), raw);
+    return readySlot(createController(data, raw), raw);
   } catch {
     return {
-      controller: createController(data, mode),
+      controller: createController(data),
       status: "blocked",
       raw,
     };
   }
 }
 
-export function persistSlot(storage: SaveStorage, mode: Mode, slot: SaveSlot) {
+export function persistSlot(storage: SaveStorage, slot: SaveSlot) {
   if (slot.status !== "ready") return;
-  const key = saveKey(mode);
+  const key = saveKey;
   const stored = storage.getItem(key);
   const next = slot.controller.save();
   if (stored !== slot.raw && stored !== next) return "conflict";
@@ -63,17 +53,16 @@ export function persistSlot(storage: SaveStorage, mode: Mode, slot: SaveSlot) {
     slot.raw = next;
   } else slot.raw = stored;
   slot.lastSaved = next;
-  storage.setItem(modeKey, mode);
 }
 
 export function resetBlockedSlot(
   storage: SaveStorage,
-  mode: Mode,
+
   slot: SaveSlot,
 ): SaveSlot {
-  if (slot.status !== "blocked" || storage.getItem(saveKey(mode)) !== slot.raw)
+  if (slot.status !== "blocked" || storage.getItem(saveKey) !== slot.raw)
     throw Error("The save changed. Reload before resetting.");
   const raw = slot.controller.save();
-  storage.setItem(saveKey(mode), raw);
+  storage.setItem(saveKey, raw);
   return readySlot(slot.controller, raw);
 }

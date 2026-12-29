@@ -19,8 +19,7 @@ export function Banner({ game, run }: { game: Setup; run?: SeasonSnapshot }) {
         : run.year + " opponents";
       return period + " / " + opponents;
     }
-    if (game.draft) return game.team + " / Sandbox / " + period;
-    return "Roster for " + period;
+    return game.team + " / " + period;
   }
   return (
     <section className="park">

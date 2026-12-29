@@ -4,9 +4,16 @@ import { createController, autofill } from "@eras/game";
 import { gameData } from "@eras/data/windows";
 
 const data = gameData();
+function filledController() {
+  const controller = createController(data);
+  const setup = controller.getSnapshot().game;
+  const draft = autofill(setup.draft!, setup.era, setup.team);
+  controller.updateSetup({ ...setup, draft });
+  return controller;
+}
 
 test("the controller publishes once per action and keeps old snapshots stable", () => {
-  const game = createController(data, "franchise");
+  const game = filledController();
   const setup = game.getSnapshot();
   assert.equal(setup, game.getSnapshot());
   let changes = 0;
@@ -28,7 +35,7 @@ test("the controller publishes once per action and keeps old snapshots stable", 
   assert.equal(game.getSnapshot().phase, "Postseason");
   unsubscribe();
   game.playoffs();
-  const restored = createController(data, "franchise", game.save());
+  const restored = createController(data, game.save());
   assert.deepEqual(restored.getSnapshot().run, game.getSnapshot().run);
   restored.playoffs();
   restored.playoffs();
@@ -41,7 +48,7 @@ test("the controller publishes once per action and keeps old snapshots stable", 
 });
 
 test("sandbox edits and progress survive independent controller restores", () => {
-  const sandbox = createController(data, "sandbox");
+  const sandbox = createController(data);
   const setup = sandbox.getSnapshot().game;
   assert.throws(() => sandbox.start());
   sandbox.updateSetup({
@@ -51,7 +58,7 @@ test("sandbox edits and progress survive independent controller restores", () =>
   });
   sandbox.start();
   sandbox.advance(1);
-  const restored = createController(data, "sandbox", sandbox.save());
+  const restored = createController(data, sandbox.save());
   assert.deepEqual(restored.getSnapshot().run, sandbox.getSnapshot().run);
   restored.edit();
   assert.equal(restored.getSnapshot().game.nickname, "Seals");
@@ -60,13 +67,13 @@ test("sandbox edits and progress survive independent controller restores", () =>
 });
 
 test("published rosters, cards and results cannot mutate a running session", () => {
-  const controller = createController(data, "franchise");
+  const controller = filledController();
   const original = controller.getSnapshot().game;
-  const picks = structuredClone(original.picks);
-  controller.updateSetup({ ...original, picks });
+  const picks = structuredClone(original.draft!);
+  controller.updateSetup({ ...original, draft: picks });
   const initialSave = controller.save();
   picks.reverse();
-  picks[0].c.name = "changed";
+  picks[0].c!.name = "changed";
   assert.equal(controller.save(), initialSave);
   controller.start();
   controller.advance(1);
@@ -82,14 +89,11 @@ test("published rosters, cards and results cannot mutate a running session", () 
   assert.ok(Object.isFrozen(run!.boxes[0][0].hitters[0]));
   assert.ok(Object.isFrozen(run!.pitching));
   assert.equal(controller.save(), saved);
-  assert.deepEqual(
-    createController(data, "franchise", saved).getSnapshot().run,
-    run,
-  );
+  assert.deepEqual(createController(data, saved).getSnapshot().run, run);
 });
 
 test("the controller copies editable draft rows before publishing", () => {
-  const controller = createController(data, "sandbox");
+  const controller = createController(data);
   const original = controller.getSnapshot().game;
   const draft = original.draft!.map((row) => ({ ...row }));
   controller.updateSetup({ ...original, draft });
@@ -100,7 +104,7 @@ test("the controller copies editable draft rows before publishing", () => {
 });
 
 test("single-game playoffs resume mid-series and match full rounds without spoilers", () => {
-  const game = createController(data, "franchise");
+  const game = filledController();
   game.start();
   game.advance(162);
   const regular = game.getSnapshot().run!;
@@ -113,7 +117,7 @@ test("single-game playoffs resume mid-series and match full rounds without spoil
     assert.equal(series.results.length, 1);
     assert.equal(series.winner, "");
   }
-  const resumed = createController(data, "franchise", game.save());
+  const resumed = createController(data, game.save());
   assert.deepEqual(resumed.getSnapshot().run, first);
   for (const _stage of regular.stages) game.playoffs();
   for (let i = 0; i < 22 && !resumed.getSnapshot().run?.complete; i++)
@@ -137,7 +141,7 @@ test("single-game playoffs resume mid-series and match full rounds without spoil
 });
 
 test("playoff player totals count only revealed games for the user's club", () => {
-  const controller = createController(data, "franchise");
+  const controller = filledController();
   const firstRoundByeSeed = 1;
   controller.start(firstRoundByeSeed);
   controller.advance(162);
@@ -195,12 +199,12 @@ test("playoff player totals count only revealed games for the user's club", () =
 });
 
 test("a fresh season can draw new matchups and still resume exactly", () => {
-  const game = createController(data, "franchise");
+  const game = filledController();
   game.start(123456);
   game.advance(3);
   const first = game.getSnapshot();
   assert.equal(first.game.seed, 123456);
-  const loaded = createController(data, "franchise", game.save());
+  const loaded = createController(data, game.save());
   assert.deepEqual(loaded.getSnapshot().run, first.run);
   loaded.edit();
   loaded.start(654321);

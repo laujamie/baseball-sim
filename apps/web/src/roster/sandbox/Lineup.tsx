@@ -54,7 +54,7 @@ export function Lineup({
           className="clearRoster"
           disabled={!count}
           onClick={() => {
-            if (confirm("Clear your sandbox roster?")) {
+            if (confirm("Clear your roster?")) {
               update(empty(), "Roster cleared");
               clear();
             }

@@ -1,5 +1,4 @@
 import {
-  lastMode,
   saveKey,
   loadSlot,
   persistSlot,
@@ -7,33 +6,19 @@ import {
   type SaveSlot,
 } from "./saves.ts";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Mode, Data } from "@eras/game";
+import type { Data } from "@eras/game";
 
 export function useGame(data: Data) {
-  const [mode, switchMode] = useState<Mode>(() => {
-    try {
-      return lastMode(localStorage);
-    } catch {
-      return "sandbox";
-    }
-  });
-  function load(mode: Mode) {
-    return loadSlot(data, mode, () => localStorage.getItem(saveKey(mode)));
+  function load() {
+    return loadSlot(data, () => localStorage.getItem(saveKey));
   }
-  const [slots, setSlots] = useState<Partial<Record<Mode, SaveSlot>>>(() => ({
-    [mode]: load(mode),
-  }));
-  const slot = slots[mode]!;
+  const [slot, setSlot] = useState<SaveSlot>(load);
   const controller = slot.controller;
   const snapshot = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
   );
 
-  function change(next: Mode) {
-    if (!slots[next]) setSlots({ ...slots, [next]: load(next) });
-    switchMode(next);
-  }
   function reset() {
     if (
       slot.status !== "blocked" ||
@@ -41,8 +26,8 @@ export function useGame(data: Data) {
     )
       return;
     try {
-      const next = resetBlockedSlot(localStorage, mode, slot);
-      setSlots({ ...slots, [mode]: next });
+      const next = resetBlockedSlot(localStorage, slot);
+      setSlot(next);
     } catch {
       alert(
         "Reset failed. Check browser storage and reload to get the latest save.",
@@ -55,28 +40,24 @@ export function useGame(data: Data) {
       !confirm("Discard this tab’s changes and load the current save?")
     )
       return;
-    const next = load(mode);
+    const next = load();
     if (next.status === "unavailable") {
       alert("Couldn’t read browser storage. Your changes are still here.");
       return;
     }
-    setSlots({ ...slots, [mode]: next });
+    setSlot(next);
   }
   useEffect(() => {
     if (slot.status !== "ready") return;
     try {
-      if (persistSlot(localStorage, mode, slot) === "conflict")
-        pause("conflict");
+      if (persistSlot(localStorage, slot) === "conflict") pause("conflict");
     } catch {
       pause("unavailable");
     }
     function pause(status: "conflict" | "unavailable") {
       // oxlint-disable-next-line react/set-state-in-effect -- Storage can fail at write time.
-      setSlots((previous) => ({
-        ...previous,
-        [mode]: { status, controller: slot.controller },
-      }));
+      setSlot({ status, controller: slot.controller });
     }
-  }, [slot, snapshot, mode]);
-  return { ...snapshot, controller, mode, change, slot, reset, reload };
+  }, [slot, snapshot]);
+  return { ...snapshot, controller, slot, reset, reload };
 }

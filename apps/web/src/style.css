@@ -1,7 +1,7 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "./components";
-@source "./roster/franchise";
+
 @theme inline {
   --color-primary: var(--blue);
   --color-popover: white;
@@ -148,7 +148,7 @@ button.primary:hover {
   border-radius: 10px 10px 0 0;
   color: white;
 }
-canvas {
+.park canvas {
   position: absolute;
   right: 0;
   width: 78%;
@@ -535,7 +535,7 @@ tr.mine {
     margin-top: 12px;
     height: 142px;
   }
-  canvas {
+  .park canvas {
     width: 108%;
     right: -15%;
   }

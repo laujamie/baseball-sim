@@ -1,4 +1,4 @@
-export function ballpark(canvas: HTMLCanvasElement, club: string) {
+export function ballpark(canvas: HTMLCanvasElement, club?: string) {
   const g = canvas.getContext("2d")!;
   let seed = 24;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -10,24 +10,50 @@ export function ballpark(canvas: HTMLCanvasElement, club: string) {
   const ink = "#102c57",
     white = "#fffef4",
     sun = "#ffce45";
-  ["#4894e1", "#56a7ec", "#69b9f4", "#84cefa", "#a6e2ff"].forEach((c, i) =>
-    rect(0, i * 9, 400, 10, c),
-  );
-  for (const [x, y, w] of [
-    [15, 10, 39],
-    [87, 22, 40],
-    [139, 5, 27],
-    [206, 13, 34],
-    [265, 4, 16],
-    [325, 11, 53],
-    [370, 3, 15],
-    [280, 21, 31],
-  ]) {
+  const home = !club;
+  const width = home ? 473 : 400;
+  if (home) {
+    g.setTransform(1, 0, 0, 1, -73, 104);
+    const sky = g.createLinearGradient(0, -104, 0, 38);
+    sky.addColorStop(0, "#2163c7");
+    sky.addColorStop(0.65, "#77c9f7");
+    sky.addColorStop(1, "#fff2c6");
+    g.fillStyle = sky;
+    g.fillRect(73, -104, 400, 150);
+  } else {
+    ["#4894e1", "#56a7ec", "#69b9f4", "#84cefa", "#a6e2ff"].forEach((c, i) =>
+      rect(0, i * 9, 400, 10, c),
+    );
+  }
+  const clouds = home
+    ? [
+        [60, -64, 80],
+        [103, -78, 33],
+        [409, -70, 76],
+        [386, -50, 38],
+        [65, -17, 108],
+        [141, -10, 42],
+        [375, -8, 90],
+        [395, -20, 56],
+        [126, 8, 85],
+        [315, 10, 83],
+      ]
+    : [
+        [15, 10, 39],
+        [87, 22, 40],
+        [139, 5, 27],
+        [206, 13, 34],
+        [265, 4, 16],
+        [325, 11, 53],
+        [370, 3, 15],
+        [280, 21, 31],
+      ];
+  for (const [x, y, w] of clouds) {
     for (let j = 0; j < w; j++) {
       const h = Math.floor(
         ((Math.sin((j / w) * Math.PI) ** 2 * 6 +
           rand() * 2 +
-          Math.sin(j * 0.55) * 1.6) *
+          Math.sin(j * 0.55) * (home ? 0.6 : 1.6)) *
           w) /
           35,
       );
@@ -35,13 +61,13 @@ export function ballpark(canvas: HTMLCanvasElement, club: string) {
       rect(x + j, y + 8, 1, 1 + rand(), "#c9efff");
     }
   }
-  for (let x = 0; x < 400; x += 2) {
+  for (let x = 0; x < width; x += 2) {
     const h = 7 + 3 * Math.sin(x * 0.08) + 2 * Math.sin(x * 0.23) + rand() * 2;
     rect(x, 39 - h, 2, h + 1, "#5898c5");
   }
-  for (let x = 0; x < 400;) {
+  for (let x = 0; x < width;) {
     const w = 4 + Math.floor(rand() * 9),
-      h = Math.round(3 + rand() * 15 + (x > 220 && x < 260 ? 6 : 0));
+      h = Math.round(3 + rand() * 15 + (!home && x > 220 && x < 260 ? 6 : 0));
     rect(x, 40 - h, w, h, "#376697");
     rect(x, 40 - h, w * 0.65, h, "#679ac1");
     if (rand() < 0.25) rect(x + 2, 35 - h, 1, 6, ink);
@@ -50,7 +76,17 @@ export function ballpark(canvas: HTMLCanvasElement, club: string) {
         if (rand() < 0.7) rect(x + k, y, 1, 1, "#b8e3f6");
     x += w + 1;
   }
-  for (const x of [45, 128, 195, 338, 391]) {
+  for (const x of home ? [110, 163, 383, 436] : [45, 128, 195, 338, 391]) {
+    if (home) {
+      const top = Math.abs(x - 273) > 120 ? -18 : 0;
+      rect(x - 1, top, 3, 42 - top, ink);
+      rect(x - 5, top + 11, 11, 2, ink);
+      rect(x - 11, top - 1, 23, 11, ink);
+      for (let i = -9; i <= 9; i += 3)
+        for (let j = 1; j <= 7; j += 3)
+          rect(x + i, top + j, 2, 2, j === 7 ? "#ffe295" : white);
+      continue;
+    }
     rect(x, 15, 2, 32, ink);
     rect(x - 3, 24, 8, 1, ink);
     rect(x - 8, 9, 18, 9, ink);
@@ -58,7 +94,7 @@ export function ballpark(canvas: HTMLCanvasElement, club: string) {
       for (let j = 10; j < 18; j += 3)
         rect(x + i, j, 2, 2, j === 10 ? white : "#fff1b5");
   }
-  for (let x = 0; x < 400; x++) {
+  for (let x = 0; x < width; x++) {
     const rise = Math.floor(Math.min(1, Math.abs(x - 273) / 113) ** 2 * 14),
       y = 39 - rise;
     rect(x, y, 1, 55 - y, ink);
@@ -77,7 +113,7 @@ export function ballpark(canvas: HTMLCanvasElement, club: string) {
       rect(x, j, 1, 1, c[Math.floor(rand() * 7)]);
     }
   }
-  for (let x = 165; x < 400; x += 27) {
+  for (let x = home ? 84 : 165; x < width; x += 27) {
     const y = 39 - Math.floor(Math.min(1, Math.abs(x - 273) / 113) ** 2 * 14);
     rect(x, y - 7, 1, 7, ink);
     rect(x + 1, y - 7, 5, 2, x % 2 ? sun : "#ff5b40");
@@ -114,7 +150,7 @@ export function ballpark(canvas: HTMLCanvasElement, club: string) {
     [17, 17, 10, 4, 4, 4, 4],
     [31, 1, 2, 4, 8, 16, 31],
   ];
-  [...club].forEach((ch, j) =>
+  [...(club ?? "ERA")].forEach((ch, j) =>
     scoreboardFont5x7[ch.charCodeAt(0) - "A".charCodeAt(0)].forEach(
       (bits, y) => {
         for (let i = 0; i < 5; i++)
@@ -123,12 +159,12 @@ export function ballpark(canvas: HTMLCanvasElement, club: string) {
     ),
   );
   for (let i = 0; i < 9; i++) rect(257 + i * 4, 42, 3, 1, sun);
-  rect(0, 50, 400, 5, "#10505d");
-  rect(0, 50, 400, 1, sun);
-  for (let x = 0; x < 400; x += 10) rect(x, 51, 1, 4, "#143e55");
-  rect(0, 55, 400, 2, "#b87945");
+  rect(0, 50, width, 5, "#10505d");
+  rect(0, 50, width, 1, sun);
+  for (let x = 0; x < width; x += 10) rect(x, 51, 1, 4, "#143e55");
+  rect(0, 55, width, 2, "#b87945");
   for (let y = 57; y < 96; y++) {
-    for (let x = 0; x < 400; x++) {
+    for (let x = 0; x < width; x++) {
       const a = Math.abs(x - 273),
         b = y - 76;
       let c =

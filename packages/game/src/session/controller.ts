@@ -11,7 +11,6 @@ import {
   type Run,
 } from "./save.ts";
 
-export type Mode = "sandbox" | "franchise";
 export type Setup = Omit<Game, "run">;
 
 type Immutable<T> = { readonly [K in keyof T]: Immutable<T[K]> };
@@ -74,14 +73,12 @@ function snapshot({ run, ...game }: Game) {
 
 export function createController(
   data: Data,
-  mode: Mode,
+
   save: string | null = null,
 ) {
   freezeTree(data);
-  let session =
-    save !== null || mode === "franchise" ? restore(data, save) : blank(data);
-  if (Boolean(session.draft) !== (mode === "sandbox"))
-    throw Error("Wrong game mode");
+  let session = save === null ? blank(data) : restore(data, save);
+  if (!session.draft) throw Error("Invalid roster");
   const cards = new Map(
     data.windows.flatMap((era) => era.pool).map((c) => [cardKey(c), c]),
   );
@@ -113,13 +110,12 @@ export function createController(
     updateSetup(setup: Setup) {
       if (session.run) throw Error("Roster locked during season");
       const era = data.windows.find((window) => window.d === setup.era.d);
-      if (!era || Boolean(setup.draft) !== (mode === "sandbox"))
-        throw Error("Invalid setup");
+      if (!era || !setup.draft) throw Error("Invalid setup");
       const picks = setup.picks.map(({ pos, c }) => ({
         pos,
         c: canonicalCard(c),
       }));
-      const draft = setup.draft?.map(({ pos, c }) => ({
+      const draft = setup.draft.map(({ pos, c }) => ({
         pos,
         c: c && canonicalCard(c),
       }));
