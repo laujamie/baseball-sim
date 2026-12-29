@@ -1,3 +1,4 @@
+import { parseGameData } from "../ratings/validate.ts";
 import { codes } from "../teams.ts";
 import { schedule } from "./schedule.ts";
 import type { Era } from "../index.ts";
@@ -40,5 +41,5 @@ export function gameData() {
   const payload = JSON.stringify(data, (_, value) =>
     typeof value === "number" ? Number(value.toFixed(9)) : value,
   );
-  return JSON.parse(payload) as typeof data;
+  return parseGameData(payload);
 }

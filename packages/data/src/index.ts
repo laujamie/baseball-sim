@@ -6,6 +6,7 @@ import type {
   Player,
   Rates,
 } from "@eras/engine";
+export { parseGameData } from "./ratings/validate.ts";
 export { teams, cardTeam } from "./teams.ts";
 export { playerSearchText, normalizeSearch } from "./search.ts";
 export type Scorebook = {

@@ -1,3 +1,4 @@
+import { checkSourceRatings } from "../ratings/validate.ts";
 import { type TransitionData, events, type Rates } from "@eras/engine";
 import { seasonClubs, type TeamRecords } from "./season-clubs.ts";
 import { platoonModel } from "../ratings/platoon.ts";
@@ -64,6 +65,8 @@ const inputs = new Map(
       });
       return Object.assign(row, { contrast, share });
     });
+    cards.forEach(checkSourceRatings);
+    history.forEach(checkSourceRatings);
     return [decade, { ...input, cards, history }] as const;
   }),
 );

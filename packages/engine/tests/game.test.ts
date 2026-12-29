@@ -39,21 +39,6 @@ test("missing player factors are rejected on either side of a matchup", () => {
     /Invalid event factor/,
   );
 });
-test("incomplete roster ratings fail before the first play", () => {
-  const game = () => simulate([away, teams[1]], era, 42);
-  let away = structuredClone(teams[0]);
-  Reflect.deleteProperty(away.lineup[0].tendencies, "stealOdds");
-  assert.throws(game, /Invalid tendencies/);
-
-  away = structuredClone(teams[0]);
-  Reflect.deleteProperty(away.staff[1].holdRunners, "attemptRatio");
-  assert.throws(game, /Invalid steal defense/);
-
-  away = structuredClone(teams[0]);
-  away.lineup[0].contrast = [0, 0, 0, 0, 0, 0, NaN];
-  assert.throws(game, /Invalid platoon ratings/);
-});
-
 test("sampling follows each matchup probability interval", () => {
   const rates = matchup(era, teams[0].lineup[0], teams[1].staff[0]);
   let start = 0;

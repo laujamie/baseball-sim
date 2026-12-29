@@ -1,10 +1,10 @@
 import { createRoot } from "react-dom/client";
 import raw from "game-input?raw";
 import { App } from "./app/App";
-import type { Data } from "@eras/game";
+import { parseGameData } from "@eras/data";
 import "./generated/fonts.css";
 import "./style.css";
 import "./roster/sandbox/sandbox.css";
 import "./roster/roster.css";
-const data: Data = JSON.parse(raw);
+const data = parseGameData(raw);
 createRoot(document.getElementById("root")!).render(<App data={data} />);

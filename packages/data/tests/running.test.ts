@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { parseGameData } from "@eras/data";
 import { windows } from "@eras/data/windows";
 test("each decade has valid transitions and situational weights in all 24 states", () => {
   for (const era of windows) {
@@ -100,4 +101,45 @@ test("starter and reliever cards share hold ratings across clubs within a decade
       profiles.set(c.id, p);
     }
   }
+});
+
+test("game data import rejects incomplete ratings across roster types", () => {
+  const era = windows[0];
+  const card = era.pool.find((c) => c.role === "bat")!;
+  const club = era.legends.LAD;
+  const year = era.draws[0];
+  const season = era.seasons[year].LAD;
+  function sample() {
+    return structuredClone({
+      average: era.average,
+      pool: [card],
+      legends: { LAD: club },
+      seasons: { [year]: { LAD: season } },
+    });
+  }
+  const load = () => parseGameData(JSON.stringify({ windows: [window] }));
+  let window = sample();
+  assert.doesNotThrow(load);
+
+  Reflect.deleteProperty(window.pool[0].tendencies, "stealOdds");
+  assert.throws(load, { message: "Invalid tendencies for " + card.name });
+
+  window = sample();
+  window.legends.LAD.bench[0].share = NaN;
+  assert.throws(load, /Invalid platoon ratings/);
+
+  window = sample();
+  Reflect.deleteProperty(
+    window.seasons[year].LAD.relievers[0].holdRunners,
+    "attemptRatio",
+  );
+  assert.throws(load, /Invalid steal defense/);
+
+  window = sample();
+  Reflect.deleteProperty(window.average.L.factors, "HR");
+  assert.throws(load, /Invalid HR factor/);
+
+  window = sample();
+  window.legends.LAD.rotation[0].limit = 0;
+  assert.throws(load, /Invalid pitching ratings/);
 });

@@ -12,9 +12,6 @@ import {
   averagePlayer,
   neutralStealDefense,
   type Team,
-  type Player,
-  type Batter,
-  neutralPlatoon,
   type StealDefense,
   type Rates,
   type Event,
@@ -134,49 +131,13 @@ function recordPlateAppearance(
   bat.RBI += result.rbi ?? result.scored.length;
 }
 
-// Rosters can arrive as JSON, bypassing TypeScript. Check ratings once per game
-// so missing numbers cannot silently turn transition weights into NaN.
-function checkPlatoon(player: Player) {
-  if (
-    !Number.isFinite(player.share) ||
-    player.contrast?.length !== neutralPlatoon.contrast.length ||
-    !player.contrast.every(Number.isFinite)
-  )
-    throw Error("Invalid platoon ratings for " + player.name);
-}
-
-function checkStealDefense(name: string, defense: StealDefense) {
-  if (
-    !Number.isFinite(defense?.caughtOdds) ||
-    defense.caughtOdds <= 0 ||
-    !Number.isFinite(defense.attemptRatio)
-  )
-    throw Error("Invalid steal defense for " + name);
-}
-
-function checkTeam(team: Team, hitters: Batter[]) {
+function checkTeam(team: Team) {
   if (
     team.lineup.length !== lineupSize ||
     (team.bench?.length ?? 0) > benchSize ||
-    !team.staff.length ||
-    team.staff.some((p) => !Number.isInteger(p.limit) || p.limit < 1)
+    !team.staff.length
   )
     throw Error("Invalid team");
-  for (const pitcher of team.staff) {
-    checkPlatoon(pitcher);
-    checkStealDefense(pitcher.name, pitcher.holdRunners);
-  }
-  for (const batter of hitters) {
-    checkPlatoon(batter);
-    const ratings = batter.tendencies;
-    if (
-      !Number.isFinite(ratings?.steal) ||
-      !Number.isFinite(ratings.bunt) ||
-      !Number.isFinite(ratings.stealOdds)
-    )
-      throw Error("Invalid tendencies for " + batter.name);
-    if (ratings.catcher) checkStealDefense(batter.name, ratings.catcher);
-  }
 }
 
 const maxGameEvents = 100_000;
@@ -199,7 +160,7 @@ export function simulate(
   const hitters = teams.map((t) => [...t.lineup, ...(t.bench ?? [])]);
   const catcherSlots = teams.map((t) => t.positions?.indexOf("C") ?? -1);
   const tables = teams.map((team, side) => {
-    checkTeam(team, hitters[side]);
+    checkTeam(team);
     return hitters[side].map(() => [] as Rates[]);
   });
   const neutral = teams.map(() => [] as Rates[]);
