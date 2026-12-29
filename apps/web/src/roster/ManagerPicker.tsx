@@ -1,3 +1,11 @@
+import {
+  ChevronUp,
+  ChevronsUp,
+  ChevronsDown,
+  Check,
+  ChevronDown,
+  Minus,
+} from "lucide-react";
 import { useState } from "react";
 import { normalizeSearch } from "@eras/data";
 import { managers, managerChoices, type Manager, type Setup } from "@eras/game";
@@ -11,17 +19,93 @@ import {
 import { Input } from "@/components/ui/input";
 
 type Career = (typeof managerChoices)[number][1];
-function benchUse(ratio: number) {
-  return `Pinch-hitter use ${Math.round(ratio * 100)}% of league average`;
+const columns = [
+  { label: "Bullpen", low: "Long leash", high: "Quick hook" },
+  { label: "Steals", low: "Steals less", high: "Likes to steal" },
+  { label: "Bunts", low: "Bunts less", high: "Favors bunts" },
+  { label: "Bench", low: "Pinch hits less", high: "Pinch hits often" },
+] as const;
+
+function tendency(ratio: number) {
+  if (ratio <= 0.8) return "veryLow";
+  if (ratio >= 1.2) return "veryHigh";
+  if (ratio <= 0.9) return "low";
+  if (ratio >= 1.1) return "high";
+  return "average";
 }
 
-function tendencies(m: Career) {
-  return `Steal attempts ${Math.round(m.stealRatio * 100)}% · Sacrifice bunts ${Math.round(m.buntRatio * 100)}% of league average`;
+function bullpen({ style, starterAdjustment }: Career) {
+  if (starterAdjustment <= -1) return "veryHigh";
+  if (starterAdjustment >= 1) return "veryLow";
+  if (style === "Quick hook") return "high";
+  if (style === "Long leash") return "low";
+  return "average";
 }
 
-function record(m: Career) {
-  const ties = m.games - m.wins - m.losses;
-  return [m.wins, m.losses, ...(ties ? [ties] : [])].join("–");
+function profile(m: Career) {
+  return [
+    bullpen(m),
+    tendency(m.stealRatio),
+    tendency(m.buntRatio),
+    tendency(m.benchRatio),
+  ] as const;
+}
+type Profile = ReturnType<typeof profile>;
+
+const scouting = managerChoices.map(([id, manager]) => ({
+  id,
+  name: manager.name,
+  ratings: profile(manager),
+}));
+
+function matches(ratings: Profile, style: string) {
+  if (!style) return true;
+  if (style === "Balanced")
+    return ratings.every((value) => value === "average");
+  return ratings.some((value, i) => {
+    const { direction } = levels[value];
+    return direction !== "average" && columns[i][direction] === style;
+  });
+}
+
+const levels = {
+  veryLow: { direction: "low", Icon: ChevronsDown, label: "Much less" },
+  low: { direction: "low", Icon: ChevronDown, label: "Less" },
+  average: { direction: "average", Icon: Minus, label: "League average" },
+  high: { direction: "high", Icon: ChevronUp, label: "More" },
+  veryHigh: { direction: "high", Icon: ChevronsUp, label: "Much more" },
+} as const;
+
+function Arrows({
+  ratings,
+  compact = false,
+}: {
+  ratings: Profile;
+  compact?: boolean;
+}) {
+  return ratings.map((value, i) => {
+    if (compact && value === "average") return null;
+    const { Icon, direction, label } = levels[value];
+    const column = columns[i];
+    const description = column.label + ", " + label.toLowerCase();
+    return (
+      <span
+        key={column.label}
+        className="managerArrow"
+        data-level={direction}
+        role="img"
+        aria-label={description}
+        title={description}
+      >
+        {compact && column.label}
+        <Icon
+          size={value === "average" ? 13 : 18}
+          strokeWidth={2.5}
+          aria-hidden
+        />
+      </span>
+    );
+  });
 }
 
 export function ManagerPicker({
@@ -33,22 +117,16 @@ export function ManagerPicker({
 }) {
   const [open, toggle] = useState(false);
   const [query, search] = useState("");
-  const [sort, rank] = useState("name");
+  const [style, setStyle] = useState("");
+
   const selected = game.manager ?? "balanced";
   const manager = managers[selected];
   const term = normalizeSearch(query.trim());
   const list = open
-    ? managerChoices
-        .filter(([, m]) => normalizeSearch(m.name).includes(term))
-        .sort(([, a], [, b]) => {
-          if (sort === "games") return b.games - a.games;
-          if (sort === "wins") return b.wins - a.wins;
-          if (sort === "hook") return a.starterAdjustment - b.starterAdjustment;
-          if (sort === "steals") return b.stealRatio - a.stealRatio;
-          if (sort === "bunts") return b.buntRatio - a.buntRatio;
-          if (sort === "bench") return b.benchRatio - a.benchRatio;
-          return 0;
-        })
+    ? scouting.filter(
+        ({ name, ratings }) =>
+          matches(ratings, style) && normalizeSearch(name).includes(term),
+      )
     : [];
   function choose(id?: Manager) {
     setGame({ ...game, manager: id });
@@ -61,89 +139,115 @@ export function ManagerPicker({
         onOpenChange={(value) => {
           toggle(value);
           search("");
+          setStyle("");
         }}
       >
         <DialogTrigger
           aria-label={"Choose manager, " + manager.name}
           className="managerTrigger"
         >
-          {manager.name} ▾
+          {manager.name} <ChevronDown size={16} aria-hidden />
         </DialogTrigger>
         <DialogContent
+          className="managerDialog"
           initialFocus={() =>
             document.querySelector<HTMLInputElement>("#managerSearch")
           }
         >
           <DialogTitle>Choose a manager</DialogTitle>
-          <DialogDescription>
-            Full regular-season careers · 162 games minimum
+          <DialogDescription className="managerLegend">
+            <span>Less</span>
+            {Object.values(levels).map(({ Icon, direction, label }) => (
+              <span
+                key={label}
+                className="managerArrow"
+                data-level={direction}
+                title={label}
+                role="img"
+                aria-label={label}
+              >
+                <Icon size={18} strokeWidth={2.5} aria-hidden />
+              </span>
+            ))}
+            <span>More</span>
           </DialogDescription>
-          <div className="row managerFilters">
+          <div className="managerFilters">
             <Input
               id="managerSearch"
+              type="search"
               aria-label="Search managers"
-              placeholder="Search managers"
+              placeholder="Find a name"
               value={query}
-              onChange={(e) => search(e.target.value)}
+              onChange={(e) => {
+                search(e.target.value);
+              }}
             />
             <select
-              aria-label="Sort managers"
-              value={sort}
-              onChange={(e) => rank(e.target.value)}
+              aria-label="Filter by managing style"
+              value={style}
+              onChange={(e) => {
+                setStyle(e.target.value);
+              }}
             >
-              <option value="name">Last name</option>
-              <option value="games">Most games</option>
-              <option value="wins">Most wins</option>
-              <option value="hook">Quickest hook</option>
-              <option value="steals">Most steal attempts vs. league</option>
-              <option value="bunts">Most bunts vs. league</option>
-              <option value="bench">Most bench use vs. league</option>
+              <option value="">All styles</option>
+              <option>Balanced</option>
+              {columns
+                .flatMap(({ high, low }) => [high, low])
+                .map((note) => (
+                  <option key={note}>{note}</option>
+                ))}
             </select>
           </div>
-          <div className="managerList" key={query + sort}>
-            {!term && (
+          <div className="managerList" key={query + style}>
+            <div className="managerHead" aria-hidden="true">
+              <span>Manager</span>
+              {columns.map(({ label }) => (
+                <span key={label}>{label}</span>
+              ))}
+            </div>
+            {!term && !style && (
               <button
+                className="managerChoice"
                 aria-pressed={selected === "balanced"}
                 onClick={() => choose()}
               >
-                League average
+                <span>
+                  League average{" "}
+                  {selected === "balanced" && <Check size={15} aria-hidden />}
+                </span>
+                <Arrows
+                  ratings={["average", "average", "average", "average"]}
+                />
               </button>
             )}
-            {list.map(([id, m]) => (
+            {list.map(({ id, name, ratings }) => (
               <button
                 key={id}
+                className="managerChoice"
                 aria-pressed={selected === id}
                 onClick={() => choose(id as Manager)}
               >
-                <strong>{m.name}</strong> · {record(m)}
-                <small>
-                  {m.games.toLocaleString()} games · {m.style} ·{" "}
-                  {benchUse(m.benchRatio)}
-                </small>
-                <small>{tendencies(m)}</small>
+                <span>
+                  {name} {selected === id && <Check size={15} aria-hidden />}
+                </span>
+                <Arrows ratings={ratings} />
               </button>
             ))}
-            {!list.length && <p>No managers found.</p>}
+            {!list.length && (
+              <p role="status">No matches. Try another name or style.</p>
+            )}
           </div>
         </DialogContent>
       </Dialog>
-      <p aria-live="polite">
-        {"games" in manager ? (
-          <>
-            <strong>{record(manager)}</strong> in{" "}
-            {manager.games.toLocaleString()} games · {manager.battersPerStart}{" "}
-            batters per start · {manager.pinchHittersPerGame} pinch hitters per
-            game
-            <br />
-            {tendencies(manager)}
-            <br />
-            {manager.style} ·{" "}
-          </>
-        ) : (
-          "Standard starter workload · "
-        )}
-        {benchUse(manager.benchRatio)}
-      </p>
+      {"games" in manager && (
+        <p className="managerLegend" aria-live="polite">
+          {matches(profile(manager), "Balanced") ? (
+            "Balanced"
+          ) : (
+            <Arrows ratings={profile(manager)} compact />
+          )}
+        </p>
+      )}
     </div>
   );
 }
