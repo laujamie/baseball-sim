@@ -47,6 +47,7 @@ export const neutralPlatoon = Object.freeze({
 } satisfies Platoon);
 
 export type Player = Platoon & {
+  pitchProfile?: import("./pitches.ts").PitchProfile;
   name: string;
   factors: Rates;
   // Omit the hand for projections that deliberately ignore platoon effects.
@@ -91,7 +92,14 @@ export const neutralTendencies = Object.freeze({
 } satisfies Batter["tendencies"]);
 
 // Pitcher factors measure outcomes allowed, so a lower HR factor is better.
-export type Pitcher = Player & { limit: number; holdRunners: StealDefense };
+export type Pitcher = Player & {
+  // Standalone teams can still specify a batters-faced limit without pitch data.
+  limit: number;
+  pitchesPerGame?: number;
+  // Unrecovered workload entering this game, excluded from box scores.
+  carryoverPitches?: number;
+  holdRunners: StealDefense;
+};
 export type Decision = {
   upcoming?: Player[];
   era?: Rates;
@@ -102,6 +110,7 @@ export type Decision = {
   current: number;
   lines: readonly {
     BF: number;
+    pitches: number;
     outs: number;
     R: number;
     H: number;

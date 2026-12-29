@@ -78,10 +78,11 @@ export function Lines({ b }: { b: SeasonSnapshot["boxes"][number] }) {
               })}
           />
           <Stats
-            head={["Pitcher", "IP", "H", "R", "ER", "BB", "K", "HR"]}
+            head={["Pitcher", "IP", "P", "H", "R", "ER", "BB", "K", "HR"]}
             rows={boxScorePitchers(t.pitchers, t.pitcherOrder).map((p) => [
               p.name,
               inningsPitched(p.outs),
+              p.pitches || "—",
               p.H,
               p.R,
               p.ER,

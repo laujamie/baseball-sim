@@ -39,6 +39,9 @@ test("default league replaces one historical team, 162 games and 12-team postsea
   assert.deepEqual(s.standings(), all.standings());
   assert.deepEqual(s.batting, all.batting);
   assert.equal(s.boxes.length, 162);
+  for (const box of s.boxes.flat()) {
+    for (const line of box.pitchers) assert.ok(line.pitches >= line.BF);
+  }
   assert.equal(s.boxes.filter((b) => b[1].name === "LAD").length, 81);
   const rank = s.standings();
   assert.equal(
@@ -123,6 +126,7 @@ test("default league replaces one historical team, 162 games and 12-team postsea
       );
       assert.equal(series.results.length, series.wins + series.losses);
       assert.equal(series.results.at(-1)!.win, series.winner);
+      assert.ok(series.results[0].log.some((play) => play.pitches?.length));
       assert.equal(
         series.results
           .map((g) => (g.home === series.high ? "H" : "A"))
@@ -174,6 +178,9 @@ test("default league replaces one historical team, 162 games and 12-team postsea
       rank.find((c) => c.name === world.low)!.w,
   );
   assert.equal(s.boxes.length, 162);
+  for (const box of s.boxes.flat()) {
+    for (const line of box.pitchers) assert.ok(line.pitches >= line.BF);
+  }
 });
 
 test("save restores the custom roster, progress and playoff results", async () => {

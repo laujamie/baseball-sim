@@ -1,3 +1,9 @@
+import {
+  pitchesThrown,
+  heavyReliefPitches,
+  longOutingPitches,
+  pitchesPerBatter,
+} from "../workload.ts";
 import { offense } from "./offense.ts";
 import { regulationInnings, outsPerInning, bullpenSize } from "../rules.ts";
 import { seeded } from "../random.ts";
@@ -8,24 +14,24 @@ export type Staff = Pitcher & {
   quality: number;
   closer: number;
   setup: number;
-  work: number;
+  pitchesPerGame: number;
 };
-export type History = Map<number, { day: number; bf: number; streak: number }>;
+export type History = Map<
+  number,
+  { day: number; pitches: number; streak: number }
+>;
 
 const starter = {
-  minimumBatters: 3,
-  workloadAdjustment: 1.05,
-  variation: 6,
-  earlyHookAfterBatters: 12,
+  workloadAdjustment: 4,
+  variation: 23,
+  earlyHookAfterPitches: 46,
   runLimit: 5,
   runnersInTrouble: 2,
 };
+const minimumBatters = 3;
 const relief = {
-  minimumBatters: 3,
-  pressureLimit: 7,
-  longLimit: 10,
-  extraBatters: 4,
-  singleInningBatters: 4.9,
+  extraPitches: 15,
+  singleInningPitches: 19,
   runLimit: 4,
 };
 const leverage = { lateInning: 7, closeMargin: 2, saveMargin: 3 };
@@ -40,30 +46,45 @@ const roleWeights = {
   setup: 1.6,
   lateCloser: 2,
   reserveCloser: -1,
-  length: 0.18,
+  length: 0.18 / pitchesPerBatter,
   lowLeverageCloser: -2,
 };
 const rest = {
   consecutiveDays: 2,
-  heavyWork: 7,
-  extendedWork: 9,
+  extendedPitches: 35,
   sameDayPenalty: 20,
   heavyPenalty: 10,
   nextDayPenalty: 0.3,
-  perBatter: 0.06,
+  perPitch: 0.06 / pitchesPerBatter,
   recoveryPenalty: 0.5,
 };
+
+// Selection penalties rank available arms. Only unrecovered pitches affect
+// performance, so the manager's preferences cannot alter a pitcher's stuff.
+function carryoverPitches(last: ReturnType<History["get"]>, day: number) {
+  if (!last) return 0;
+  const gap = day - last.day;
+  if (gap === 0) return last.pitches;
+  if (gap === 1) return last.pitches / 2;
+  if (gap === 2 && last.pitches >= rest.extendedPitches)
+    return last.pitches / 4;
+  return 0;
+}
 
 function fatiguePenalty(last: ReturnType<History["get"]>, day: number) {
   if (!last) return 0;
   const gap = day - last.day;
   if (gap === 0) return rest.sameDayPenalty;
   if (gap === 1) {
-    if (last.streak >= rest.consecutiveDays || last.bf >= rest.heavyWork)
+    if (
+      last.streak >= rest.consecutiveDays ||
+      last.pitches >= heavyReliefPitches
+    )
       return rest.heavyPenalty;
-    return rest.nextDayPenalty + last.bf * rest.perBatter;
+    return rest.nextDayPenalty + last.pitches * rest.perPitch;
   }
-  if (gap === 2 && last.bf >= rest.extendedWork) return rest.recoveryPenalty;
+  if (gap === 2 && last.pitches >= rest.extendedPitches)
+    return rest.recoveryPenalty;
   return 0;
 }
 
@@ -73,8 +94,9 @@ function keepStarter(
   pressure: boolean,
   runners: number,
 ) {
-  if (line.BF >= limit) return false;
-  if (line.BF < starter.earlyHookAfterBatters) return true;
+  const pitches = pitchesThrown(line);
+  if (pitches >= limit) return false;
+  if (pitches < starter.earlyHookAfterPitches) return true;
   return (
     line.R < starter.runLimit &&
     !(pressure && runners >= starter.runnersInTrouble)
@@ -85,26 +107,25 @@ function keepReliever(
   line: Decision["lines"][number],
   pitcher: Staff,
   pressure: boolean,
-  outs: number,
+  finishedInning: boolean,
 ) {
-  const newInning = outs === 0 && line.outs > 0;
-  const mustFaceAnotherBatter = !newInning && line.BF < relief.minimumBatters;
-  if (mustFaceAnotherBatter) return true;
+  const pitches = pitchesThrown(line);
   const capacity = pressure
-    ? relief.pressureLimit
-    : Math.max(relief.longLimit, pitcher.limit + relief.extraBatters);
-  if (line.BF >= capacity || line.R >= relief.runLimit) return false;
-  if (!newInning) return true;
+    ? heavyReliefPitches
+    : Math.max(longOutingPitches, pitcher.pitchesPerGame + relief.extraPitches);
+  if (pitches >= capacity || line.R >= relief.runLimit) return false;
+  if (!finishedInning) return true;
   const finishedShortOuting =
-    line.outs >= outsPerInning && pitcher.work < relief.singleInningBatters;
-  return !pressure && line.BF < relief.pressureLimit && !finishedShortOuting;
+    line.outs >= outsPerInning &&
+    pitcher.pitchesPerGame < relief.singleInningPitches;
+  return !pressure && pitches < heavyReliefPitches && !finishedShortOuting;
 }
 
 function roleScore(p: Staff, save: boolean, pressure: boolean, inning: number) {
   if (save) return roleWeights.save * p.closer;
   if (!pressure)
     return (
-      roleWeights.length * p.work +
+      roleWeights.length * p.pitchesPerGame +
       roleWeights.lowLeverageCloser * p.closer -
       p.setup
     );
@@ -136,14 +157,13 @@ export function preparePitching(
   starterAdjustment: number,
 ) {
   const random = seeded(seed);
-  const expectedBatters =
-    card.starter.work + starter.workloadAdjustment + starterAdjustment;
+  // Manager career adjustments are recorded in batters per start.
+  const managerPitches = starterAdjustment * pitchesPerBatter;
+  const expectedPitches =
+    card.starter.pitchesPerGame + starter.workloadAdjustment + managerPitches;
   // Two draws make small deviations more likely than extreme ones.
   const variation = starter.variation * (random() + random() - 1);
-  const limit = Math.max(
-    starter.minimumBatters,
-    Math.round(expectedBatters + variation),
-  );
+  const limit = Math.max(1, Math.round(expectedPitches + variation));
   const pool = card.bullpen
     .map((p, i) => {
       const fatigue = fatiguePenalty(history.get(p.id), day);
@@ -156,17 +176,22 @@ export function preparePitching(
     })
     .sort((a, b) => a.priority - b.priority)
     .slice(0, bullpenSize);
-  const staff = [card.starter, ...pool.map((x) => x.p)];
+  const staff = [card.starter, ...pool.map((x) => x.p)].map((pitcher) => ({
+    ...pitcher,
+    carryoverPitches: carryoverPitches(history.get(pitcher.id), day),
+  }));
   function selectPitcher(decision: Decision) {
     const { inning, outs, runners, current, lines, lead } = decision;
     const line = lines[current];
+    const finishedInning = outs === 0 && line.outs > 0;
+    if (!finishedInning && line.BF < minimumBatters) return current;
     const pressure =
       inning >= leverage.lateInning &&
       Math.abs(lead) <= leverage.closeMargin + runners;
     const keep =
       current === 0
         ? keepStarter(line, limit, pressure, runners)
-        : keepReliever(line, staff[current], pressure, outs);
+        : keepReliever(line, staff[current], pressure, finishedInning);
     if (keep) return current;
     const save =
       inning >= regulationInnings && lead > 0 && lead <= leverage.saveMargin;
@@ -190,16 +215,18 @@ export function preparePitching(
     }
     return choice;
   }
-  function finish(lines: { BF: number }[]) {
-    lines.forEach(({ BF }, i) => {
-      if (!BF) return;
+  function finish(lines: readonly { BF: number; pitches: number }[]) {
+    lines.forEach((line, i) => {
+      const thrown = pitchesThrown(line);
+      if (!thrown) return;
       const id = staff[i].id;
       const last = history.get(id);
-      let bf = BF;
+      const sameDay = last?.day === day;
+      const pitches = sameDay ? last.pitches + thrown : thrown;
       let streak = 1;
-      if (last?.day === day) bf += last.bf;
-      if (last && day - last.day <= 1) streak = last.streak + 1;
-      history.set(id, { day, bf, streak });
+      if (sameDay) streak = last.streak;
+      else if (last?.day === day - 1) streak = last.streak + 1;
+      history.set(id, { day, pitches, streak });
     });
   }
   return { selectPitcher, staff, finish };

@@ -1,10 +1,9 @@
 import type { Situation } from "./manager/tactics.ts";
 import { lineupSize, regulationInnings, outsPerInning } from "./rules.ts";
+import { effectivePitches, pitchesPerBatter } from "./workload.ts";
 import { seeded } from "./random.ts";
-import { matchup, sample } from "./matchup.ts";
+import { gameMatchups } from "./matchup.ts";
 import {
-  events,
-  averagePlayer,
   neutralStealDefense,
   type Team,
   type StealDefense,
@@ -14,56 +13,17 @@ import {
   type Random,
   type Runner,
 } from "./model.ts";
-import { basesOnHit, resolve } from "./baserunning.ts";
+import { box, recordPlateAppearance, halfInningScorer } from "./boxScore.ts";
+import { resolve } from "./baserunning.ts";
 
-function box(team: Team) {
-  return {
-    name: team.name,
-    starterHand: team.staff[0]?.hand,
-    battingOrder: team.battingOrder,
-    runs: 0,
-    innings: [] as number[],
-    substitutions: [] as {
-      inning: number;
-      slot: number;
-      from: number;
-      to: number;
-    }[],
-    hitters: [...team.lineup, ...(team.bench ?? [])].map(({ name }) => ({
-      name,
-      PA: 0,
-      AB: 0,
-      R: 0,
-      H: 0,
-      TB: 0,
-      HR: 0,
-      RBI: 0,
-      BB: 0,
-      HBP: 0,
-      K: 0,
-      SF: 0,
-    })),
-    pitcherOrder: [] as number[],
-    pitchers: team.staff.map(({ name }) => ({
-      name,
-      BF: 0,
-      ER: 0,
-      outs: 0,
-      H: 0,
-      R: 0,
-      BB: 0,
-      HBP: 0,
-      K: 0,
-      HR: 0,
-    })),
-  };
-}
 export type Transition = ReturnType<typeof resolve> & {
   tag?: string;
   rbi?: number;
 };
 export type Rules = {
   automaticRunner: boolean;
+  pitchCounts?: import("./pitches.ts").PitchCounts[];
+  // Event multipliers indexed by baseOutState, before normalization.
   situations?: Rates[];
   transition: (
     event: Event | "run",
@@ -85,50 +45,17 @@ export type Play = {
   tag?: string;
 } & (
   | { event: "run" }
-  | { event: Event; replaced?: string; batter: string; pitcher: string }
-);
-
-type Box = ReturnType<typeof box>;
-
-function recordPlateAppearance(
-  bat: Box["hitters"][number],
-  pitch: Box["pitchers"][number],
-  event: Event,
-  result: Transition,
-  outsBefore: number,
-) {
-  bat.PA++;
-  pitch.BF++;
-  pitch.outs += result.outs - outsBefore;
-  if (event === "BB" || event === "HBP" || event === "K") {
-    bat[event]++;
-    pitch[event]++;
-  }
-  if (result.sf) bat.SF++;
-  else if (
-    event !== "BB" &&
-    event !== "HBP" &&
-    result.tag !== "sh" &&
-    result.tag !== "xi"
-  ) {
-    bat.AB++;
-  }
-  const basesHit = basesOnHit(event);
-  if (basesHit) {
-    bat.TB += basesHit;
-    bat.H++;
-    pitch.H++;
-    if (event === "HR") {
-      bat.HR++;
-      pitch.HR++;
+  | {
+      event: Event;
+      pitches?: string;
+      replaced?: string;
+      batter: string;
+      pitcher: string;
     }
-  }
-  bat.RBI += result.rbi ?? result.scored.length;
-}
+);
 
 const maxGameEvents = 100_000;
 const maxInnings = 500;
-const maxHalfInningRuns = 10_000;
 
 export function simulate(
   teams: [Team, Team],
@@ -145,8 +72,9 @@ export function simulate(
   const order = teams.map((t) => t.lineup.map((_, i) => i));
   const hitters = teams.map((t) => [...t.lineup, ...(t.bench ?? [])]);
   const catcherSlots = teams.map((t) => t.positions?.indexOf("C") ?? -1);
-  const tables = hitters.map((lineup) => lineup.map(() => [] as Rates[]));
-  const neutral = teams.map(() => [] as Rates[]);
+  const matchups = hitters.map((lineup, side) =>
+    gameMatchups(era, lineup, teams[1 - side].staff, rules?.pitchCounts),
+  );
   let gameEvents = 0;
   for (let half = 0; ; half++) {
     const inning = Math.floor(half / 2) + 1,
@@ -165,8 +93,7 @@ export function simulate(
       const activeCatcher = hitters[field][order[field][catcherSlot]];
       catcher = activeCatcher.tendencies.catcher ?? neutralStealDefense;
     }
-    const reachedOnError = new Set<Runner>();
-    let missedOuts = 0;
+    const scoreRuns = halfInningScorer(offense, defense, inning);
     let outs = 0,
       bases: Bases = [null, null, null];
     if (rules?.automaticRunner && inning > regulationInnings)
@@ -186,13 +113,14 @@ export function simulate(
           inning,
           outs,
           lead: defense.runs - offense.runs,
-          runners: Number(!!bases[0]) + Number(!!bases[1]) + Number(!!bases[2]),
+          runners: bases.filter(Boolean).length,
           current,
           lines: defense.pitchers,
           era,
-          upcoming: [0, 1, 2].map(
-            (i) => hitters[side][order[side][(next[side] + i) % lineupSize]],
-          ),
+          upcoming: [0, 1, 2].map((offset) => {
+            const slot = (next[side] + offset) % lineupSize;
+            return hitters[side][order[side][slot]];
+          }),
         });
         if (
           !staff[choice] ||
@@ -200,12 +128,16 @@ export function simulate(
         )
           throw Error("Invalid pitching substitution");
         arm[field] = choice;
-      } else if (
-        !select &&
-        current < staff.length - 1 &&
-        defense.pitchers[current].BF >= staff[current].limit
-      )
-        arm[field]++;
+      } else if (!select && current < staff.length - 1) {
+        const line = defense.pitchers[current];
+        const pitcher = staff[current];
+        const limit =
+          pitcher.pitchesPerGame ?? pitcher.limit * pitchesPerBatter;
+        const tired = rules?.pitchCounts
+          ? line.pitches >= limit
+          : line.BF >= pitcher.limit;
+        if (tired) arm[field]++;
+      }
       const owner = arm[field],
         slot = next[side];
       if (defense.pitcherOrder.at(-1) !== owner)
@@ -214,40 +146,10 @@ export function simulate(
       let needed = Infinity;
       if (canWalkOff) needed = defense.runs - offense.runs + 1;
       const runner = { slot: order[side][slot], owner };
-      function scoreRuns({ scored, tag }: Transition) {
-        const missedOut = tag === "roe" || tag === "xi";
-        if (missedOut) {
-          reachedOnError.add(runner);
-          missedOuts++;
-        }
-        // Reconstruct the inning without errors before charging earned runs.
-        const inningWouldContinue = outs + missedOuts < outsPerInning;
-        const canEarnRun = inningWouldContinue && !missedOut && tag !== "pb";
-        for (const scorer of scored) {
-          offense.hitters[scorer.slot].R++;
-          const automaticRunner = scorer.owner === -1;
-          const responsible =
-            defense.pitchers[automaticRunner ? owner : scorer.owner];
-          responsible.R++;
-          if (canEarnRun && !automaticRunner && !reachedOnError.has(scorer))
-            responsible.ER++;
-          offense.runs++;
-          offense.innings[inning - 1]++;
-          if (offense.innings[inning - 1] > maxHalfInningRuns)
-            throw Error(
-              "Non-terminating game. Half-inning run limit exceeded.",
-            );
-        }
-      }
-      const situation = rules?.situations?.[baseOutState(bases, outs)];
-      function ratesFor(index: number) {
-        const projected = (tables[side][index][owner] ??= matchup(
-          era,
-          hitters[side][index],
-          staff[owner],
-        ));
-        return situation ? contextualRates(projected, situation) : projected;
-      }
+      const adjustments = rules?.situations?.[baseOutState(bases, outs)];
+      // Use one fatigue level for tactics, pinch hitting and the entire PA.
+      const workload = effectivePitches(staff[owner], pitch);
+      const ratesFor = matchups[side].against(owner, adjustments, workload);
       function situationFor(rates: Rates) {
         return {
           inning,
@@ -275,7 +177,7 @@ export function simulate(
         );
         if (move) {
           pitch.outs += move.outs - outs;
-          scoreRuns(move);
+          scoreRuns(move, runner, outs);
           if (record)
             plays.push({
               event: "run",
@@ -317,12 +219,7 @@ export function simulate(
             current: currentHitter,
             candidates,
             reserves,
-            neutralRates: (index) =>
-              (neutral[side][index] ??= matchup(
-                era,
-                hitters[side][index],
-                averagePlayer,
-              )),
+            neutralRates: matchups[side].neutralRates,
             rates: ratesFor,
           });
           if (choice !== currentHitter) {
@@ -340,7 +237,15 @@ export function simulate(
       }
       const bat = offense.hitters[runner.slot];
       const rates = ratesFor(runner.slot);
-      const event = sample(rates, random());
+      const appearance = matchups[side].play(
+        runner.slot,
+        owner,
+        rates,
+        random,
+        record,
+      );
+      const { event } = appearance;
+      pitch.pitches += appearance.pitches;
       const result: Transition =
         rules?.transition(
           event,
@@ -353,7 +258,7 @@ export function simulate(
           event === "GO" || event === "K" ? situationFor(rates) : undefined,
         ) ?? resolve(event, bases, outs, runner, random, needed);
       recordPlateAppearance(bat, pitch, event, result, outs);
-      scoreRuns(result);
+      scoreRuns(result, runner, outs);
       if (record)
         plays.push({
           inning,
@@ -361,6 +266,7 @@ export function simulate(
           ...(currentHitter !== runner.slot
             ? { replaced: offense.hitters[currentHitter].name }
             : {}),
+          pitches: appearance.sequence,
           batter: bat.name,
           pitcher: pitch.name,
           event,
@@ -386,16 +292,4 @@ export function baseOutState(bases: Bases, outs: number) {
   if (bases[1]) occupancy += 2;
   if (bases[2]) occupancy += 4;
   return outs * 8 + occupancy;
-}
-
-function contextualRates(projected: Rates, situation: Rates): Rates {
-  const rates = {} as Rates;
-  let total = 0;
-  // Sum in event order to preserve floating-point rounding on replay.
-  for (const event of events) {
-    rates[event] = projected[event] * situation[event];
-    total += rates[event];
-  }
-  for (const event of events) rates[event] /= total;
-  return rates;
 }

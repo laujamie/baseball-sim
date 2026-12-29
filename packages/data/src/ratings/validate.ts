@@ -65,7 +65,13 @@ function checkTendencies(name: string, ratings: Batter["tendencies"]) {
 export function checkSourceRatings(row: Profile | (AnnualLine & Platoon)) {
   checkPlatoon(row);
   if (row.role === "bat") checkTendencies(row.name, row.tendencies);
-  else checkStealDefense(row.name, row.holdRunners);
+  else {
+    if (!Number.isSafeInteger(row.pitches) || row.pitches < 0)
+      throw Error(
+        "Missing pitch totals for " + row.name + ". Run pnpm data:retro.",
+      );
+    checkStealDefense(row.name, row.holdRunners);
+  }
 }
 
 export function checkRates(rates: Rates, description: string) {
@@ -78,6 +84,21 @@ export function checkRates(rates: Rates, description: string) {
 
 function checkPlayer(player: Player) {
   checkPlatoon(player);
+  const profile = player.pitchProfile;
+  if (profile) {
+    const factors = [
+      profile.B,
+      profile.C,
+      profile.S,
+      profile.F,
+      profile.X,
+      profile.ground,
+      profile.fly,
+      profile.line,
+    ];
+    if (factors.some((factor) => !Number.isFinite(factor) || factor <= 0))
+      throw Error("Invalid pitch profile for " + player.name);
+  }
   checkRates(player.factors, "factor for " + player.name);
 }
 
@@ -92,7 +113,8 @@ function checkPitcher(pitcher: Staff) {
   if (
     !Number.isInteger(pitcher.limit) ||
     pitcher.limit < 1 ||
-    !Number.isFinite(pitcher.work) ||
+    !Number.isFinite(pitcher.pitchesPerGame) ||
+    pitcher.pitchesPerGame <= 0 ||
     !Number.isFinite(pitcher.quality) ||
     !Number.isFinite(pitcher.closer) ||
     !Number.isFinite(pitcher.setup)
@@ -114,6 +136,17 @@ export function checkStarts(club: SeasonClub, name: string) {
 }
 
 function checkWindow(era: Era) {
+  const rows = era.running.pitchCounts;
+  if (
+    rows &&
+    (rows.length !== 12 ||
+      rows.some((row) =>
+        [row.B, row.C, row.S, row.F, row.X, row.H].some(
+          (n) => !Number.isSafeInteger(n) || n <= 0,
+        ),
+      ))
+  )
+    throw Error("Invalid pitch counts for " + era.d);
   checkRates(era.era, "rate for " + era.d + "s");
   checkPlayer(era.average.L);
   checkPlayer(era.average.R);

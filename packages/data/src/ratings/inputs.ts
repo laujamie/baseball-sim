@@ -1,4 +1,10 @@
-import type { Hand, Batter, Pitcher, Platoon } from "@eras/engine";
+import type {
+  Hand,
+  Batter,
+  Pitcher,
+  Platoon,
+  PitchProfile,
+} from "@eras/engine";
 import type { Code } from "../teams.ts";
 // PA/BF, K, BB, HBP, singles, doubles, triples, HR, AB, SF
 export type SplitCounts = [
@@ -14,9 +20,14 @@ export type SplitCounts = [
   number,
 ];
 type Batting = { role: "bat"; tendencies: Batter["tendencies"] };
-type Pitching = { role: "sp" | "rp"; holdRunners: Pitcher["holdRunners"] };
+type Pitching = {
+  pitches: number;
+  role: "sp" | "rp";
+  holdRunners: Pitcher["holdRunners"];
+};
 
 export type RawProfile = {
+  pitchProfile?: PitchProfile;
   id: number;
   name: string;
   team: Code;
@@ -35,6 +46,7 @@ export type RawProfile = {
 export type Profile = RawProfile &
   Platoon & { hand: Hand; splits: [SplitCounts, SplitCounts] };
 export type SeasonLine = {
+  pitchProfile?: PitchProfile;
   year: number;
   id: number;
   team: Code;

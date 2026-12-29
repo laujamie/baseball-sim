@@ -72,6 +72,7 @@ export function playLog({ plays, boxes }: ReturnType<typeof simulate>) {
             p.pitcher
           : boxes[p.side].name,
       event,
+      pitches: p.event === "run" ? undefined : p.pitches,
       scorers: p.scored.map((r) => boxes[p.side].hitters[r.slot].name),
       score: score.join("–"),
     };

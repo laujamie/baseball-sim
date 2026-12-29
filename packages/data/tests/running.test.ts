@@ -4,7 +4,11 @@ import { parseGameData } from "@eras/data";
 import { windows } from "@eras/data/windows";
 test("each decade has valid transitions and situational weights in all 24 states", () => {
   for (const era of windows) {
-    const { tables, situations } = era.running!;
+    const { tables, situations, pitchCounts } = era.running;
+    assert.equal(pitchCounts?.length, 12);
+    assert.ok(era.pool.every((card) => card.pitchProfile));
+    assert.ok(era.legends.LAD.rotation[0].pitchProfile);
+    assert.ok(era.seasons[era.draws[0]].LAD.hitters[0].pitchProfile);
     assert.equal(situations.length, 24);
     for (const [state, weights] of situations.entries()) {
       assert.equal(Object.keys(weights).length, 10);
@@ -114,6 +118,7 @@ test("game data import rejects invalid rosters and ratings", () => {
       d: era.d,
       era: era.era,
       average: era.average,
+      running: { pitchCounts: era.running.pitchCounts },
       pool: [card],
       legends: { LAD: club },
       seasons: { [year]: { LAD: season } },
@@ -122,6 +127,12 @@ test("game data import rejects invalid rosters and ratings", () => {
   const load = () => parseGameData(JSON.stringify({ windows: [window] }));
   let window = sample();
   assert.doesNotThrow(load);
+  window.running.pitchCounts![0].X = 0;
+  assert.throws(load, /Invalid pitch counts/);
+  window = sample();
+  window.pool[0].pitchProfile!.S = -1;
+  assert.throws(load, /Invalid pitch profile/);
+  window = sample();
 
   window.seasons[year].LAD.starts[0].pop();
   assert.throws(load, /Incomplete lineup/);
@@ -164,6 +175,10 @@ test("game data import rejects invalid rosters and ratings", () => {
   window = sample();
   Reflect.deleteProperty(window.average.L.factors, "HR");
   assert.throws(load, /Invalid HR factor/);
+
+  window = sample();
+  window.legends.LAD.rotation[0].pitchesPerGame = -1;
+  assert.throws(load, /Invalid pitching ratings/);
 
   window = sample();
   window.legends.LAD.rotation[0].limit = 0;

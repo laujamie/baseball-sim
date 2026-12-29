@@ -118,14 +118,16 @@ def read_year(year):
                 )
             if r["d_pos"] in POSITIONS:
                 positions[r["team"], r["id"]].add(POSITIONS[r["d_pos"]])
+        pitch_totals = Counter()
         lead_at_pitcher_entry = {}
-        ground = air = 0
+        ground = flies = liners = 0
         interference = Counter()
         players = {r["id"]: r for r in rows("allplayers")}
         starts = {(r["gid"], r["id"]) for r in rows("pitching") if r["p_gs"] == "1"}
         splits = defaultdict(lambda: [0] * 10)
         reader = play_rows(z, year)
         header = next(reader)
+        sequence = header.index("pitches")
         gid, arm, side, v, h, go, fly, line, before, after, xi = map(
             header.index,
             "gid pitcher top_bot score_v score_h ground fly line outs_pre outs_post xi".split(),
@@ -164,6 +166,12 @@ def read_year(year):
                             exposure[position, code][state] += 1
                             observed[position, code] += attempts
             key = play[gid], play[arm]
+            # Runner-only rows repeat the current PA's prefix. Count the sequence
+            # once when the batter finishes or a runner makes the third out.
+            if play[pa] == "1" or play[after] == "3":
+                pitch_totals[key] += sum(
+                    code in "BCFHIKLMOPQRSTUXY" for code in play[sequence]
+                )
             if play[pa] == "1":
                 throws = play[ph]
                 side_at_bat = play[bh]
@@ -188,7 +196,8 @@ def read_year(year):
                 interference[key] += 1
             if play[before] != play[after]:
                 ground += play[go] == "1"
-                air += play[fly] == "1" or play[line] == "1"
+                flies += play[fly] == "1"
+                liners += play[line] == "1"
         stats = defaultdict(Counter)
         for prefix, table in [("b_", "batting"), ("p_", "pitching")]:
             for r in rows(table):
@@ -215,6 +224,7 @@ def read_year(year):
                     s["caught"] += int(r["p_cs"])
                     s["allowed"] += int(r["p_sb"])
                     s["battersFaced"] += int(r["p_bfp"])
+                    s["pitches"] += pitch_totals[r["gid"], r["id"]]
                     s["outs"] += int(r["p_ipouts"])
                     s["er"] += int(r["p_er"])
                     s["atBats"] -= interference[r["gid"], r["id"]]
@@ -255,10 +265,12 @@ def read_year(year):
         freq["3B"] = batting["triples"]
         freq["1B"] = batting["hits"] - freq["HR"] - freq["2B"] - freq["3B"]
         rest = n - sum(freq.values())
-        share = ground / (ground + air)
-        assert ground + air > n * 0.4 and 0.3 < share < 0.65
+        classified = ground + flies + liners
+        assert classified > n * 0.4 and 0.3 < ground / classified < 0.65
         freq.update(
-            GO=rest * share, FO=rest * (1 - share) * 0.8, LO=rest * (1 - share) * 0.2
+            GO=rest * ground / classified,
+            FO=rest * flies / classified,
+            LO=rest * liners / classified,
         )
         clubs = defaultdict(list)
         for (team, code, role), s in stats.items():
@@ -282,7 +294,7 @@ def read_year(year):
             )
             attempt_rates[pos, player_id(code)] = (observed[pos, code], expected)
         assert len(clubs) == 30
-        print(year, len(games), n, round(share, 4), flush=True)
+        print(year, len(games), n, round(ground / classified, 4), flush=True)
         return (
             dict(
                 games=len(games),
@@ -425,7 +437,10 @@ def build_decade(decade):
                     **(
                         {"tendencies": tendencies(row["player"]["id"])}
                         if role == "bat"
-                        else {"holdRunners": pitchers[row["player"]["id"]]}
+                        else {
+                            "holdRunners": pitchers[row["player"]["id"]],
+                            "pitches": stat["pitches"],
+                        }
                     ),
                     year=year,
                     name=row["player"]["fullName"],

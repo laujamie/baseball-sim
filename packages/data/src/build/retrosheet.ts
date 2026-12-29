@@ -1,5 +1,11 @@
 import { checkRates, checkSourceRatings } from "../ratings/validate.ts";
-import { type TransitionData, events, type Rates } from "@eras/engine";
+import {
+  type PitchCounts,
+  type PitchProfile,
+  type TransitionData,
+  events,
+  type Rates,
+} from "@eras/engine";
 import { seasonClubs, type TeamRecords } from "./season-clubs.ts";
 import { platoonModel } from "../ratings/platoon.ts";
 import { ratingModel } from "../ratings/regression.ts";
@@ -44,7 +50,23 @@ function readDecade(decade: number) {
   input.history = input.history.filter(
     (row) => row.role !== "rp" || row.pa > 0,
   );
-  return input;
+  const pitches: {
+    counts: PitchCounts[];
+    profiles: Record<string, PitchProfile>;
+  } = JSON.parse(
+    readFileSync(
+      new URL(
+        `../../../../data/retrosheet/${decade}-pitches.json`,
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  for (const player of [...input.cards, ...input.history]) {
+    const side = player.role === "bat" ? "bat" : "arm";
+    player.pitchProfile = pitches.profiles[side + "/" + player.id];
+  }
+  return { ...input, pitchCounts: pitches.counts };
 }
 const rawInputs = new Map(decades.map((d) => [Number(d), readDecade(d)]));
 export const annualRates = Object.assign(
@@ -142,6 +164,7 @@ export function loadDecade(decade: number) {
     scorebook,
     lines: input.scorebook,
     running: {
+      pitchCounts: input.pitchCounts,
       tables: running.tables,
       situations: situationWeights(running.situations, era, decade),
     },

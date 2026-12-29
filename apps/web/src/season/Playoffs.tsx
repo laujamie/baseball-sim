@@ -57,6 +57,12 @@ function GameReport({ game }: { game: Game }) {
           </button>
         ))}
       </div>
+      {view !== "Box score" && (
+        <p className="muted">
+          B ball · C called strike · S swinging strike · F foul · X in play · H
+          hit batter
+        </p>
+      )}
       {view === "Box score" ? (
         <Lines b={game.boxes} />
       ) : (
@@ -65,6 +71,7 @@ function GameReport({ game }: { game: Game }) {
             "Inning",
             "Outs before",
             "Matchup",
+            "Pitches",
             "Play",
             "Scored",
             game.away + "–" + game.home,
@@ -73,6 +80,7 @@ function GameReport({ game }: { game: Game }) {
             p.half,
             p.outs,
             p.matchup,
+            p.pitches ?? "—",
             p.event,
             p.scorers.join(", ") || "—",
             p.score,

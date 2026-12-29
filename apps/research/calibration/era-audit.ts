@@ -67,7 +67,7 @@ function replayRepresentativeLeague(d: number, variant: string) {
   };
   const counts: Record<string, number> = {};
   const rules: Rules = {
-    situations: base.situations,
+    ...base,
     automaticRunner: d >= automaticRunnerFrom,
     transition(event, bases, outs, batter, random, needed, tactics, situation) {
       const move = base.transition(
@@ -104,6 +104,7 @@ function replayRepresentativeLeague(d: number, variant: string) {
       return move;
     },
   };
+  let pitches = 0;
   const seasons = [];
   for (let i = 0; i < n; i++) {
     const rng = seeded(100000 + offset + i);
@@ -140,17 +141,28 @@ function replayRepresentativeLeague(d: number, variant: string) {
       for (const [j, b] of boxes.entries()) {
         sides[j].finish(b.pitchers);
         totals.runs += b.runs;
+        for (const line of b.pitchers) pitches += line.pitches;
       }
       totals.games++;
     }
     seasons.push({ year, runs: (totals.runs - start) / (games.length * 2) });
   }
+  const pitchStats: Record<string, number> = {};
+  const historical: Record<string, number> = {};
+  if (rules.pitchCounts) {
+    const totalsByCount = rules.pitchCounts.map((row) =>
+      Object.values(row).reduce((sum, n) => sum + n, 0),
+    );
+    historical.pitchesPerPA =
+      totalsByCount.reduce((sum, n) => sum + n, 0) / totalsByCount[0];
+    pitchStats.pitchesPerPA = pitches / totals.pa;
+  }
   return {
     d,
     variant,
     counts,
-    actual: measures(actual),
-    sim: measures(totals),
+    actual: { ...measures(actual), ...historical },
+    sim: { ...measures(totals), ...pitchStats },
     seasons,
   };
 }

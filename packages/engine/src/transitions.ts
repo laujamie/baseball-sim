@@ -37,6 +37,7 @@ function progress(entry: Entry) {
 }
 export type TransitionData = Record<string, Entry[]>;
 export type RunningProfile = {
+  pitchCounts?: Rules["pitchCounts"];
   tables: TransitionData;
   situations: NonNullable<Rules["situations"]>;
 };
@@ -44,6 +45,7 @@ export function eraRules(profile: RunningProfile): Rules {
   return {
     ...runnerRules(profile.tables),
     situations: profile.situations,
+    pitchCounts: profile.pitchCounts,
   };
 }
 type Table = {

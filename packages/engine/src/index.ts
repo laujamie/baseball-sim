@@ -1,7 +1,13 @@
 export * from "./rules.ts";
+export {
+  heavyReliefPitches,
+  longOutingPitches,
+  pitchesPerBatter,
+} from "./workload.ts";
 export * from "./model.ts";
 export * from "./random.ts";
-export * from "./matchup.ts";
+export type { Pitch, PitchCounts, PitchProfile } from "./pitches.ts";
+export { matchup, sample } from "./matchup.ts";
 export { resolve } from "./baserunning.ts";
 export * from "./simulate.ts";
 export { managers, managerChoices, type Manager } from "./manager/profiles.ts";

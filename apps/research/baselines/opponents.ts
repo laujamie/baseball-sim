@@ -63,7 +63,6 @@ export function blendedOpponents(decade: number, era: Rates) {
                 ...neutralPlatoon,
                 tendencies: neutralTendencies,
                 holdRunners: neutralStealDefense,
-                work,
                 ...pitchingProfile(factors, work, line),
               };
             });

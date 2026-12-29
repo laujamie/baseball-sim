@@ -1,4 +1,6 @@
 import {
+  heavyReliefPitches,
+  longOutingPitches,
   benchSize,
   inferPositions,
   bullpenSize,
@@ -7,8 +9,6 @@ import {
 import type { SeasonClub } from "@eras/data";
 
 const starterRest = 4;
-const heavyRelief = 7;
-const longOuting = 10;
 const universalDH = 2022;
 
 export function opponentManager(
@@ -35,7 +35,10 @@ export function opponentManager(
     }
     const available = (p: (typeof starters)[number]) => {
       const last = history.get(p.id);
-      return !last || rested(p.id, last.bf >= longOuting ? starterRest : 1);
+      return (
+        !last ||
+        rested(p.id, last.pitches >= longOutingPitches ? starterRest : 1)
+      );
     };
     const scheduled = starters[index];
     const starter =
@@ -57,8 +60,8 @@ export function opponentManager(
     function ready(id: number) {
       const last = history.get(id);
       if (!last) return true;
-      if (last.bf >= longOuting) return rested(id, starterRest);
-      return last.bf < heavyRelief || rested(id, 1);
+      if (last.pitches >= longOutingPitches) return rested(id, starterRest);
+      return last.pitches < heavyReliefPitches || rested(id, 1);
     }
     const pool = relief.filter(({ p }) => !reserved.has(p.id) && ready(p.id));
     const bullpen = pool

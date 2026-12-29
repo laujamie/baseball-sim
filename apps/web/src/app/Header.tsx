@@ -62,12 +62,13 @@ export function Guide() {
           orders share the same roster. Copy replaces the selected order.
           Arrange your five starters. Put your closer first in the bullpen and
           your setup pitcher second. The manager handles pitching changes and
-          rest. Choose four bench hitters for your 26-player roster. Your choice
-          of manager sets the starter workload. Managers weigh the matchup,
-          score, runners and remaining bench before pinch-hitting in any inning.
-          Steals and sacrifice bunts depend on the score, inning, outs, matchup
-          and each player’s history. The manager can pinch-hit with a reserve
-          who covers the same position. Any hitter can replace the DH.
+          rest. Choose four bench hitters for your 26-player roster. Higher
+          pitch counts make hits more likely. Hitters strike out less often when
+          they face the same pitcher again. Managers weigh the matchup, score,
+          runners and remaining bench before pinch-hitting in any inning. Steals
+          and sacrifice bunts depend on the score, inning, outs, matchup and
+          each player’s history. The manager can pinch-hit with a reserve who
+          covers the same position. Any hitter can replace the DH.
         </p>
         <h3>Choose your opposition</h3>
         <p>

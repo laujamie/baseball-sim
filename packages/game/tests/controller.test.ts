@@ -142,7 +142,7 @@ test("single-game playoffs resume mid-series and match full rounds without spoil
 
 test("playoff player totals count only revealed games for the user's club", () => {
   const controller = filledController();
-  const firstRoundByeSeed = 1;
+  const firstRoundByeSeed = 2;
   controller.start(firstRoundByeSeed);
   controller.advance(162);
   const regular = controller.getSnapshot().run!;

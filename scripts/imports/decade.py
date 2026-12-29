@@ -40,6 +40,7 @@ def compile_cards(data):
         )
         if role != "bat":
             card.update(
+                pitches=sum(s["pitches"] for s in stats),
                 g=sum(s["gamesPlayed"] for s in stats),
                 sv=sum(s["saves"] for s in stats),
                 holds=sum(s["holds"] for s in stats),

@@ -42,6 +42,20 @@ Sacrifices are more likely when a single run matters, particularly in a late tie
 
 Choose League average for neutral tendencies.
 
+## Pitch counts and fatigue
+
+A starter’s pitch target starts with the pitcher’s historical pitches per start. The manager’s hook tendency and a small amount of game-to-game variation shift that target. A long plate appearance uses more of the budget than a first-pitch out. The manager checks between batters, so a pitcher can finish above the target. Runs allowed and runners on base can prompt an earlier change.
+
+In a close game late, managers look for another reliever at 27 pitches. In lower-pressure situations they allow at least 39 pitches before a workload change within an inning, with more room for long relievers. A reliever must still face three batters or finish the inning. If the bullpen runs out, the last pitcher stays in.
+
+Pitches add up across outings on the same day. A reliever who threw 27 or more yesterday or pitched two days in a row is less likely to be used today. Single-season opponents hold relievers out for one rest day after 27 pitches and four after 39. These are simulation settings.
+
+**Pitcher workload** affects hits and home runs. The engine uses pitches already thrown, including unrecovered pitches from a recent outing. Starters and relievers have separate curves. For a starter, the chance of a hit rises by about one percentage point between 11 and 85 pitches, including a 0.37-point increase in home runs. Workload does not automatically increase walks.
+
+**Batter familiarity** affects strikeouts. Facing the same starter a second time reduces strikeout probability by about 2.36 percentage points compared with the first meeting. The third meeting reduces it by 3.40 points compared with the first. These shifts do not stack. A pinch hitter starts fresh, and changing pitchers starts a new matchup. Steals and other runner-only plays do not count as meetings. Both adjustments are centered on historical usage, so a fresh matchup can favor the pitcher relative to the card’s overall projection.
+
+Short rest can bring the decline forward. All pitches from an earlier appearance today count toward the workload, as do half of yesterday’s pitches if that was the last outing. After one full rest day, only outings of at least 35 pitches carry over, at one quarter of the original count. After two full rest days the pitcher starts fresh. The box score shows only pitches thrown in the current game.
+
 ## Bench and pinch hitting
 
 All eras use 26 slots throughout the season and playoffs, including September. Choose nine starters, four bench hitters, five starting pitchers and eight relievers. Any hitter can take a bench slot. Autofill prefers your franchise, then catcher coverage and versatility. Use Start on a bench row to swap with an eligible starter before the season.
@@ -56,9 +70,29 @@ A tired starter can be replaced by a rested teammate. Playoff starts favor reste
 
 ## How a game works
 
-For each plate appearance, the engine multiplies the league frequency of each outcome by the hitter and pitcher factors. It applies the [situational adjustment](calibration.md), normalizes the probabilities and samples one outcome. Strikeouts, walks, hit batters, four hit types and three batted-out types account for every plate appearance.
+### How the engine chooses a plate outcome
+
+Each Retrosheet game rolls one pitch at a time. The **P** column in the box score shows pitches thrown. Postseason play-by-play shows each sequence in order. For example, `BCSFFX` means ball, called strike, swinging strike, two fouls and a ball in play. The two fouls keep the count at 1–2. An `H` ends the appearance with a hit batter.
+
+The engine first estimates how often the matchup should produce each of ten outcomes over many plate appearances. Those estimates guide each pitch.
+
+1. **Start with the era.** In [matchup](../packages/engine/src/matchup.ts), each event starts with its league frequency. Multiply by the hitter’s factor and the pitcher’s factor for that event. A factor of 1 leaves the weight alone. A pitcher’s factor measures what they allow. When both hands are known, the first seven events also get a handedness adjustment relative to each player’s usual opponents.
+2. **Convert weights to probabilities.** Divide every weight by the sum of all ten. For example, suppose home runs start at 3%, the hitter has a 2× home-run factor and everything else is neutral. The home-run weight becomes 0.06. The other weights still total 0.97, so the home-run probability is 0.06 / 1.03 ≈ 5.83%. The engine caches this distribution for the hitter and pitcher.
+3. **Account for runners and outs.** When available, [situational multipliers](../packages/data/src/ratings/situations.ts) compare each event’s frequency in the current state with its era frequency. Adding 100 league-average plate appearances reduces the influence of small samples. Events that put the hitter on base also get a [calibration adjustment](calibration.md). The engine multiplies the cached probabilities by these factors and divides by the new total.
+4. **Choose a pitch.** The [pitch model](../packages/engine/src/pitches.ts) starts with the era’s pitch frequencies for the current count, then applies each player’s relative tendencies. A called strike and a swinging strike both advance the count. Four balls produce a walk and three strikes produce a strikeout.
+5. **Resolve contact.** When the batter puts a ball in play, only hits and batted outs remain possible. The engine draws among those seven outcomes in proportion to their matchup probabilities. The players’ ground, fly and line tendencies divide the batted outs among the three trajectories. This affects opportunities for double plays and sacrifice flies.
+
+### How the pitch model stays calibrated
+
+For each of the 12 counts the engine works backward from 3–2 to estimate the chance of eventually walking, striking out, getting hit or putting the ball in play. Suppose the pitch mix alone would give a hitter a 10% chance of walking, but the matchup calls for 8%. A fourth ball then gets a weight of 0.08 / 0.10 = 0.8. At earlier counts the engine considers all four possible endings after each pitch and uses their probabilities to average the four weights. It draws a fresh pitch at every step. A two-strike foul returns to the same count.
+
+Standalone simulations without pitch tables use a single draw from the ten projected outcomes. Runner-only plays happen before the pitch sequence.
+
+### How runners move
 
 The inning tracks outs and occupied bases. Three out counts and eight possible arrangements of runners give 24 states. A runner-only play such as a steal can change that state before the hitter finishes. Each runner keeps the identity of the pitcher responsible for his run through pitching changes.
+
+[Runner transitions](../packages/engine/src/transitions.ts) use a separate draw. For example, after a single, the engine looks up historical plays with the same occupied bases and outs. A row seen 30 times has three times the weight of a row seen 10 times before any tactical adjustments. The selected row determines destinations, outs and runs. A runner-only draw before the plate appearance can also select “no move,” letting the hitter proceed.
 
 ## Local saves
 

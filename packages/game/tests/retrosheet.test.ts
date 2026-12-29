@@ -13,6 +13,7 @@ import {
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { opponentManager } from "../src/season/opponents.ts";
 import { gameData } from "@eras/data/windows";
 import { playerSearchText } from "@eras/data";
 
@@ -242,4 +243,24 @@ test("optimized orders share hitters, follow the opposing starter, and preserve 
   const invalid = JSON.parse(serialize(sim));
   invalid.vsLeft[0] = invalid.vsLeft[1];
   assert.throws(() => restore(data, JSON.stringify(invalid)));
+});
+
+test("opponent relief availability tracks the previous outing's pitch count", () => {
+  const club = windows[0].seasons[2024].LAD;
+  const pitcher = opponentManager(club, 0, 2024).prepare(1, new Map(), false)
+    .bullpen[0];
+  function available(pitches: number, gap: number) {
+    const history = new Map([[pitcher.id, { day: 1, pitches, streak: 1 }]]);
+    const team = opponentManager(club, 0, 2024).prepare(
+      1 + gap,
+      history,
+      false,
+    );
+    return team.bullpen.some((p) => p.id === pitcher.id);
+  }
+  assert.ok(available(26, 1));
+  assert.ok(!available(27, 1));
+  assert.ok(available(27, 2));
+  assert.ok(!available(39, 4));
+  assert.ok(available(39, 5));
 });

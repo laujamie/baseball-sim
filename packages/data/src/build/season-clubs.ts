@@ -39,6 +39,7 @@ export function seasonClubs(
           id: line.id,
           name: line.name,
           hand: line.hand,
+          pitchProfile: line.pitchProfile,
           contrast: line.contrast,
           share: line.share,
           factors,
@@ -51,14 +52,17 @@ export function seasonClubs(
           .sort((a, b) => b.games - a.games)
           .map((line) => {
             const p = player(line);
-            const work = line.pa / line.games;
-            const usage = { g: line.games, sv: line.saves, holds: line.holds };
+            const usage = {
+              pitches: line.pitches,
+              g: line.games,
+              sv: line.saves,
+              holds: line.holds,
+            };
             return {
               ...p,
-              work,
               games: line.games,
               holdRunners: line.holdRunners,
-              ...pitchingProfile(p.factors, work, usage),
+              ...pitchingProfile(p.factors, line.pa / line.games, usage),
             };
           });
       }

@@ -19,7 +19,7 @@ function pitcher(id: number): Staff {
     id,
     name: String(id),
     factors: neutralFactors,
-    work: 25,
+    pitchesPerGame: 95,
     limit: 25,
     closer: 0,
     setup: 0,
@@ -41,19 +41,19 @@ function manager(history: History = new Map(), profile?: Manager) {
     profile,
   );
 }
-const unused = { BF: 0, outs: 0, R: 0, BB: 0, H: 0 };
+const unused = { BF: 0, pitches: 0, outs: 0, R: 0, BB: 0, H: 0 };
 const ninth = { inning: 9, lead: 1, outs: 1, runners: 0, current: 0 };
 
-test("a starter facing trouble can be pulled once twelve hitters have batted", () => {
+test("a starter facing trouble can be pulled at 46 pitches", () => {
   const { team } = manager();
-  const choose = (BF: number) =>
+  const choose = (pitches: number) =>
     team.selectPitcher!({
       ...ninth,
       runners: 2,
-      lines: [{ ...unused, BF }, unused, unused],
+      lines: [{ ...unused, BF: 12, pitches }, unused, unused],
     });
-  assert.equal(choose(11), 0);
-  assert.notEqual(choose(12), 0);
+  assert.equal(choose(45), 0);
+  assert.notEqual(choose(46), 0);
 });
 
 test("heavy usage yesterday can override the closer preference in a save situation", () => {
@@ -61,12 +61,12 @@ test("heavy usage yesterday can override the closer preference in a save situati
     const { team, staff } = manager(history);
     const index = team.selectPitcher!({
       ...ninth,
-      lines: [{ ...unused, BF: 35 }, unused, unused],
+      lines: [{ ...unused, BF: 25, pitches: 125 }, unused, unused],
     });
     return staff[index].id;
   }
   assert.equal(chosen(new Map()), 2);
-  assert.equal(chosen(new Map([[2, { day: 9, bf: 7, streak: 1 }]])), 3);
+  assert.equal(chosen(new Map([[2, { day: 9, pitches: 27, streak: 1 }]])), 3);
 });
 
 test("finishing an inning releases a reliever from the three-batter minimum", () => {
@@ -78,7 +78,7 @@ test("finishing an inning releases a reliever from the three-batter minimum", ()
       outs,
       lines: [
         { ...unused, BF: 25 },
-        { ...unused, BF: 2, outs: 1, R: 4 },
+        { ...unused, BF: 2, pitches: 30, outs: 1, R: 4 },
         unused,
       ],
     });
@@ -114,7 +114,7 @@ test("the next three hitters can change the choice between otherwise equal relie
       ...ninth,
       era,
       upcoming,
-      lines: [{ ...unused, BF: 40 }, unused, unused],
+      lines: [{ ...unused, BF: 25, pitches: 125 }, unused, unused],
     });
     return staff[index].hand;
   }
@@ -125,16 +125,44 @@ test("the next three hitters can change the choice between otherwise equal relie
 test("the selected manager shifts the starter workload target", () => {
   function hook(profile?: Manager) {
     const { team } = manager(new Map(), profile);
-    return Array.from({ length: 40 }, (_, BF) => BF).find(
-      (BF) =>
+    return Array.from({ length: 150 }, (_, pitches) => pitches).find(
+      (pitches) =>
         team.selectPitcher!({
           ...ninth,
-          lines: [{ ...unused, BF }, unused, unused],
+          lines: [{ ...unused, BF: 12, pitches }, unused, unused],
         }) !== 0,
     )!;
   }
   assert.equal(hook("balanced"), hook());
   assert.ok(hook("cashk001") < hook());
+});
+
+test("equal batters faced can produce different hooks for starters and relievers", () => {
+  function keep(current: number, pitches: number) {
+    const { team } = manager();
+    const lines = [unused, unused, unused];
+    lines[current] = { ...unused, BF: current ? 5 : 22, pitches };
+    return team.selectPitcher!({ ...ninth, current, lines }) === current;
+  }
+  assert.ok(keep(0, 70));
+  assert.ok(!keep(0, 120));
+  assert.ok(keep(1, 26));
+  assert.ok(!keep(1, 27));
+});
+
+test("fatigue accumulates pitches on the same day and tracks consecutive days", () => {
+  const history: History = new Map([[1, { day: 9, pitches: 9, streak: 1 }]]);
+  const { finish } = manager(history);
+  finish([{ BF: 3, pitches: 13 }, unused]);
+  finish([{ BF: 3, pitches: 18 }, unused]);
+  assert.deepEqual(history.get(1), { day: 10, pitches: 31, streak: 2 });
+  assert.equal(history.size, 1);
+});
+
+test("standalone games without pitch sequences still accrue fatigue", () => {
+  const history: History = new Map();
+  manager(history).finish([{ BF: 10, pitches: 0 }]);
+  assert.equal(history.get(1)?.pitches, 39);
 });
 
 test("manager choices pool full careers and exclude short stints", () => {
@@ -150,4 +178,24 @@ test("manager choices pool full careers and exclude short stints", () => {
     1,
   );
   assert.equal(managers.torrj101.games, 4282);
+});
+
+test("recent pitches carry over for effectiveness without inflating recorded totals", () => {
+  function carryover(gap: number, pitches: number) {
+    const history: History = new Map([
+      [2, { day: 10 - gap, pitches, streak: 1 }],
+    ]);
+    const { staff, finish } = manager(history);
+    const index = staff.findIndex((p) => p.id === 2);
+    finish(
+      staff.map((_, i) => (i === index ? { BF: 4, pitches: 16 } : unused)),
+    );
+    assert.equal(history.get(2)?.pitches, gap === 0 ? pitches + 16 : 16);
+    return staff[index].carryoverPitches;
+  }
+  assert.equal(carryover(0, 30), 30);
+  assert.equal(carryover(1, 30), 15);
+  assert.equal(carryover(2, 30), 0);
+  assert.equal(carryover(2, 40), 10);
+  assert.equal(carryover(3, 40), 0);
 });

@@ -26,6 +26,7 @@ export function createFranchise(
     .map((c) => ({
       name: c.name,
       hand: c.hand,
+      pitchProfile: c.pitchProfile,
       contrast: c.contrast,
       share: c.share,
       factors: rate(c, era),
@@ -40,18 +41,17 @@ export function createFranchise(
       .slice(0, count)
       .map((c) => {
         if (c.role === "bat") throw Error("Expected pitcher");
-        const factors = rate(c, era),
-          work = c.pa / c.g;
+        const factors = rate(c, era);
         return {
           id: c.id,
           name: c.name,
           hand: c.hand,
+          pitchProfile: c.pitchProfile,
           contrast: c.contrast,
           share: c.share,
           factors,
-          work,
           holdRunners: c.holdRunners,
-          ...pitchingProfile(factors, work, c),
+          ...pitchingProfile(factors, c.pa / c.g, c),
         };
       });
   }

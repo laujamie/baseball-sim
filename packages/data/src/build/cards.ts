@@ -20,6 +20,7 @@ export function createWindow(
       const base = {
         source: d,
         hand: c.hand,
+        pitchProfile: c.pitchProfile,
         contrast: c.contrast,
         share: c.share,
         splits: c.splits,
@@ -42,13 +43,11 @@ export function createWindow(
           tendencies: c.tendencies,
           positions: positions[[d, c.team, c.id].join("/")] ?? [],
         };
-      const work = c.pa / c.g;
       return {
         ...base,
         role: c.role,
-        work,
         holdRunners: c.holdRunners,
-        ...pitchingProfile(factors, work, c),
+        ...pitchingProfile(factors, c.pa / c.g, c),
       };
     });
   return { scorebook, d, era, pool, legends };

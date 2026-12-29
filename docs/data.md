@@ -15,7 +15,19 @@ Keep the [Retrosheet notice](https://www.retrosheet.org/notice.txt) with game an
 
 ## Reproducible imports
 
-Both import commands verify annual ZIP files against [the SHA-256 manifest](../scripts/imports/retrosheet.sha256). Only the research commands generate comparison inputs under `data/research/`. The era audit builds the 2025 baseline from the verified local archive. Both the era and opponent audits build blended teams from annual player lines. If verification fails, check for a corrupt download or an upstream revision. Keep the original cached archives for rebuilding older versions. Update the manifest only after reviewing a new source revision.
+The import commands verify annual ZIP files against [the SHA-256 manifest](../scripts/imports/retrosheet.sha256). Only the research commands generate comparison inputs under `data/research/`. The era audit builds the 2025 baseline from the verified local archive. Both the era and opponent audits build blended teams from annual player lines. If verification fails, check for a corrupt download or an upstream revision. Keep the original cached archives for rebuilding older versions. Update the manifest only after reviewing a new source revision.
+
+## Pitch sequences
+
+The [pitch importer](../scripts/imports/pitches.py) runs as part of `pnpm data:retro`. Use `pnpm data:pitches` to rebuild just the pitch files. It reads one completed regular-season plate appearance at a time because runner-only rows can repeat pitches. It skips intentional walks, unknown pitches, incomplete counts and endings inconsistent with the scored result. The matchup walk target still includes intentional walks, so simulated walks all play through the count.
+
+Each era has twelve rows indexed by `balls × 3 + strikes`. Entries count balls, called strikes, swinging strikes, fouls, balls in play and hit batters. Foul tips, missed bunts and strikeout bunts count as swinging strikes. Automatic calls count toward the modeled pitch total.
+
+Player profiles pool teams and seasons in each source decade, separately for hitting and pitching. Starters and relievers share a pitching profile. Each multiplier compares a player’s share with the league share, adding 600 league-average pitches or 400 classified batted outs to smooth small samples. These are modeling choices. Popups are grouped with flies because their classification varies across years. Missing profiles use the league mix. Contact outcomes use the existing hit and home-run ratings. The model does not infer exit velocity or pitch location.
+
+## Pitcher workload
+
+The annual importer totals pitches separately for starts and relief appearances. It reads the sequence at the end of each plate appearance or when a runner makes the third out, skipping pickoff markers and automatic calls. A card divides the total by appearances for that team and role across its seasons. Single-season pitchers use their own year. Manager adjustments recorded in batters per start are converted at 3.85 pitches per batter, approximately the middle era’s average. That conversion also supplies estimated workload for research baselines and standalone games without pitch data.
 
 ## Platoon ratings
 
