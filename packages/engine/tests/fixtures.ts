@@ -1,4 +1,11 @@
-import type { Rates, Team } from "@eras/engine";
+import {
+  neutralFactors,
+  neutralPlatoon,
+  neutralStealDefense,
+  neutralTendencies,
+  type Rates,
+  type Team,
+} from "@eras/engine";
 
 export const era: Rates = {
   K: 0.18,
@@ -17,8 +24,11 @@ export function club(name: string): Team {
     name,
     lineup: [1.1, 1.14, 1.2, 1.24, 1.08, 0.98, 0.93, 0.88, 0.85].map(
       (power, i) => ({
+        ...neutralPlatoon,
+        tendencies: neutralTendencies,
         name: name + " " + (i + 1),
         factors: {
+          ...neutralFactors,
           HR: power ** 2,
           "2B": power,
           "1B": i < 3 ? 1.1 : 0.95,
@@ -27,10 +37,34 @@ export function club(name: string): Team {
       }),
     ),
     staff: [
-      { name: name + " Starter", limit: 24, factors: { K: 1.1, HR: 0.92 } },
-      { name: name + " Middle", limit: 8, factors: { BB: 1.1 } },
-      { name: name + " Relief", limit: 5, factors: { K: 1.2 } },
-      { name: name + " Long", limit: 30, factors: {} },
+      {
+        name: name + " Starter",
+        ...neutralPlatoon,
+        holdRunners: neutralStealDefense,
+        limit: 24,
+        factors: { ...neutralFactors, K: 1.1, HR: 0.92 },
+      },
+      {
+        name: name + " Middle",
+        ...neutralPlatoon,
+        holdRunners: neutralStealDefense,
+        limit: 8,
+        factors: { ...neutralFactors, BB: 1.1 },
+      },
+      {
+        name: name + " Relief",
+        ...neutralPlatoon,
+        holdRunners: neutralStealDefense,
+        limit: 5,
+        factors: { ...neutralFactors, K: 1.2 },
+      },
+      {
+        ...neutralPlatoon,
+        holdRunners: neutralStealDefense,
+        name: name + " Long",
+        limit: 30,
+        factors: neutralFactors,
+      },
     ],
   };
 }

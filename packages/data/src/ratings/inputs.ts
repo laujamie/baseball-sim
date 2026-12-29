@@ -1,4 +1,4 @@
-import type { Hand, Player, Pitcher } from "@eras/engine";
+import type { Hand, Batter, Pitcher, Platoon } from "@eras/engine";
 import type { Code } from "../teams.ts";
 // PA/BF, K, BB, HBP, singles, doubles, triples, HR, AB, SF
 export type SplitCounts = [
@@ -13,13 +13,10 @@ export type SplitCounts = [
   number,
   number,
 ];
-export type Profile = {
-  tendencies?: Player["tendencies"];
-  holdRunners?: Pitcher["holdRunners"];
-  hand?: Hand;
-  contrast?: number[];
-  share?: number;
-  splits?: [SplitCounts, SplitCounts];
+type Batting = { role: "bat"; tendencies: Batter["tendencies"] };
+type Pitching = { role: "sp" | "rp"; holdRunners: Pitcher["holdRunners"] };
+
+export type RawProfile = {
   id: number;
   name: string;
   team: Code;
@@ -28,14 +25,15 @@ export type Profile = {
   pa: number;
   totals: [number, number, number, number, number];
 } & (
-  | { role: "bat" }
-  | {
-      role: "sp" | "rp";
+  | Batting
+  | (Pitching & {
       g: number;
       sv: number;
       holds: number;
-    }
+    })
 );
+export type Profile = RawProfile &
+  Platoon & { hand: Hand; splits: [SplitCounts, SplitCounts] };
 export type SeasonLine = {
   year: number;
   id: number;
@@ -51,15 +49,12 @@ export type SeasonLine = {
   triples: number;
 };
 
-export type AnnualLine = SeasonLine & {
-  tendencies?: Player["tendencies"];
-  holdRunners?: Pitcher["holdRunners"];
-  hand: Hand;
-  splits: [SplitCounts, SplitCounts];
-  contrast?: number[];
-  share?: number;
-  name: string;
-  games: number;
-  saves: number;
-  holds: number;
-};
+export type AnnualLine = SeasonLine &
+  (Batting | Pitching) & {
+    hand: Hand;
+    splits: [SplitCounts, SplitCounts];
+    name: string;
+    games: number;
+    saves: number;
+    holds: number;
+  };

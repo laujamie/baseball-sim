@@ -1,3 +1,4 @@
+import { offense } from "./offense.ts";
 import { regulationInnings, outsPerInning, bullpenSize } from "../rules.ts";
 import { seeded } from "../random.ts";
 import { matchup } from "../matchup.ts";
@@ -31,8 +32,8 @@ const leverage = { lateInning: 7, closeMargin: 2, saveMargin: 3 };
 const selection = {
   orderPenalty: 0.15,
   jitter: 0.65,
-  highLeverageQuality: 1.3,
-  normalQuality: 0.15,
+  highLeverage: { quality: 1.3, platoon: 5 },
+  normal: { quality: 0.15, platoon: 2 },
 };
 const roleWeights = {
   save: 4,
@@ -114,6 +115,19 @@ function roleScore(p: Staff, save: boolean, pressure: boolean, inning: number) {
   return roleWeights.setup * p.setup + closerWeight * p.closer;
 }
 
+// Estimate how much the pitcher's handedness reduces the next hitters' offense.
+function platoonAdvantage(pitcher: Staff, { era, upcoming }: Decision) {
+  if (!era || !upcoming || !pitcher.hand) return 0;
+  const withoutSplits = { ...pitcher, hand: undefined };
+  let advantage = 0;
+  for (const hitter of upcoming) {
+    const neutral = offense(matchup(era, hitter, withoutSplits));
+    const projected = offense(matchup(era, hitter, pitcher));
+    advantage += neutral - projected;
+  }
+  return advantage;
+}
+
 export function preparePitching(
   card: { starter: Staff; bullpen: Staff[] },
   history: History,
@@ -122,14 +136,13 @@ export function preparePitching(
   starterAdjustment: number,
 ) {
   const random = seeded(seed);
+  const expectedBatters =
+    card.starter.work + starter.workloadAdjustment + starterAdjustment;
+  // Two draws make small deviations more likely than extreme ones.
+  const variation = starter.variation * (random() + random() - 1);
   const limit = Math.max(
     starter.minimumBatters,
-    Math.round(
-      card.starter.work +
-        starter.workloadAdjustment +
-        starterAdjustment +
-        starter.variation * (random() + random() - 1),
-    ),
+    Math.round(expectedBatters + variation),
   );
   const pool = card.bullpen
     .map((p, i) => {
@@ -144,16 +157,8 @@ export function preparePitching(
     .sort((a, b) => a.priority - b.priority)
     .slice(0, bullpenSize);
   const staff = [card.starter, ...pool.map((x) => x.p)];
-  function selectPitcher({
-    inning,
-    outs,
-    runners,
-    current,
-    lines,
-    lead,
-    upcoming,
-    era,
-  }: Decision) {
+  function selectPitcher(decision: Decision) {
+    const { inning, outs, runners, current, lines, lead } = decision;
     const line = lines[current];
     const pressure =
       inning >= leverage.lateInning &&
@@ -165,33 +170,19 @@ export function preparePitching(
     if (keep) return current;
     const save =
       inning >= regulationInnings && lead > 0 && lead <= leverage.saveMargin;
-    const qualityWeight =
-      pressure || save
-        ? selection.highLeverageQuality
-        : selection.normalQuality;
+    const weights =
+      pressure || save ? selection.highLeverage : selection.normal;
     let choice = current,
       best = -Infinity;
     for (let i = 1; i < staff.length; i++) {
       if (lines[i].BF || i === current) continue;
       const p = staff[i];
-      // Compare the next three active hitters to the same matchups without splits.
-      let advantage = 0;
-      if (era && upcoming && p.hand) {
-        for (const hitter of upcoming) {
-          const value = (r: ReturnType<typeof matchup>) =>
-            r.BB + r.HBP + 2 * r["1B"] + 3 * r["2B"] + 4 * r["3B"] + 5 * r.HR;
-          advantage +=
-            value(matchup(era, hitter, { ...p, hand: undefined })) -
-            value(matchup(era, hitter, p));
-        }
-        advantage *= pressure || save ? 5 : 2;
-      }
-      const score =
-        advantage +
-        roleScore(p, save, pressure, inning) +
-        qualityWeight * p.quality -
-        pool[i - 1].fatigue +
-        random() * selection.jitter;
+      const platoon = weights.platoon * platoonAdvantage(p, decision);
+      const role = roleScore(p, save, pressure, inning);
+      const quality = weights.quality * p.quality;
+      const fatigue = pool[i - 1].fatigue;
+      const jitter = random() * selection.jitter;
+      const score = platoon + role + quality - fatigue + jitter;
       if (score > best) {
         choice = i;
         best = score;
@@ -202,13 +193,13 @@ export function preparePitching(
   function finish(lines: { BF: number }[]) {
     lines.forEach(({ BF }, i) => {
       if (!BF) return;
-      const id = staff[i].id,
-        last = history.get(id);
-      history.set(id, {
-        day,
-        bf: BF + (last?.day === day ? last.bf : 0),
-        streak: last && day - last.day <= 1 ? last.streak + 1 : 1,
-      });
+      const id = staff[i].id;
+      const last = history.get(id);
+      let bf = BF;
+      let streak = 1;
+      if (last?.day === day) bf += last.bf;
+      if (last && day - last.day <= 1) streak = last.streak + 1;
+      history.set(id, { day, bf, streak });
     });
   }
   return { selectPitcher, staff, finish };

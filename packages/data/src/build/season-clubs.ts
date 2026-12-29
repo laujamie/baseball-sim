@@ -1,23 +1,24 @@
-import type { Rates } from "@eras/engine";
+import type { Rates, Platoon } from "@eras/engine";
 import type { SeasonClub } from "../index.ts";
 import { codes } from "../teams.ts";
 import { pitchingProfile } from "../ratings/pitching.ts";
 import type { ratingModel } from "../ratings/regression.ts";
 import type { AnnualLine } from "../ratings/inputs.ts";
+type RatedLine = AnnualLine & Platoon;
 export type TeamRecords = {
   schedules: Record<string, number[][]>;
   wins: Record<string, number>;
 };
 
 export function seasonClubs(
-  lines: AnnualLine[],
+  lines: RatedLine[],
   records: Record<number, TeamRecords>,
   era: Rates,
   project: ReturnType<typeof ratingModel>,
   positions: Record<string, string[]>,
   decade: number,
 ) {
-  const groups = new Map<string, AnnualLine[]>();
+  const groups = new Map<string, RatedLine[]>();
   for (const line of lines) {
     const key = line.year + line.team;
     if (!groups.has(key)) groups.set(key, []);
@@ -31,7 +32,7 @@ export function seasonClubs(
       const schedule = record.schedules[team];
       const rows = groups.get(year + team)!;
       const batting = new Set(schedule.flatMap((game) => game.slice(1)));
-      function player(line: AnnualLine) {
+      function player(line: RatedLine) {
         const factors = project({ ...line, years: [line.year] }, era);
         return {
           id: line.id,
@@ -44,6 +45,7 @@ export function seasonClubs(
       }
       function staff(role: "sp" | "rp") {
         return rows
+          .filter((r) => r.role !== "bat")
           .filter((r) => r.role === role)
           .sort((a, b) => b.games - a.games)
           .map((line) => {
@@ -62,7 +64,8 @@ export function seasonClubs(
       const starters = staff("sp");
       const relievers = staff("rp");
       const hitters = rows
-        .filter((r) => r.role === "bat" && batting.has(r.id))
+        .filter((r) => r.role === "bat")
+        .filter((r) => batting.has(r.id))
         .map((line) => ({
           ...player(line),
           pa: line.pa,

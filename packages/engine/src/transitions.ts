@@ -1,9 +1,10 @@
 import {
+  type Situation,
   stealFactor,
   buntFactor,
   stealSuccessOdds,
 } from "./manager/tactics.ts";
-import type { Bases } from "./model.ts";
+import type { Bases, Team } from "./model.ts";
 import { baseOutState, type Rules } from "./simulate.ts";
 type Entry =
   | [count: number]
@@ -28,10 +29,10 @@ const outCost = 4;
 function progress(entry: Entry) {
   if (entry.length === 1) return 0;
   const [, outs, destinations, scorers] = entry;
-  const bases = destinations.reduce(
-    (total, player, i) => total + (player >= 0 ? i + 1 : 0),
-    0,
-  );
+  let bases = 0;
+  for (let i = 0; i < destinations.length; i++) {
+    if (destinations[i] >= 0) bases += i + 1;
+  }
   return scorers.length * runValue + bases - outs * outCost;
 }
 export type TransitionData = Record<string, Entry[]>;
@@ -45,18 +46,80 @@ export function eraRules(profile: RunningProfile): Rules {
     situations: profile.situations,
   };
 }
-export function runnerRules(data: TransitionData): Rules {
-  const tables = new Map<
-    string,
-    {
-      total: number;
-      entries: Entry[];
-      steals: number;
-      byBase: number[];
-      successful: number[];
-      bunts: number;
+type Table = {
+  total: number;
+  entries: Entry[];
+  steals: number;
+  byBase: number[];
+  successful: number[];
+  bunts: number;
+};
+
+// Adjust attempt frequencies first. Both safe and caught outcomes for a
+// given base get the same multiplier, so their proportions stay intact.
+function attemptWeights(
+  table: Table,
+  bases: Bases,
+  outs: number,
+  batterSlot: number,
+  tactics?: Team["tactics"],
+  situation?: Situation,
+) {
+  let bunt = tactics?.buntRatio ?? 1;
+  if (situation && table.bunts) bunt *= buntFactor(situation, batterSlot, outs);
+
+  const steal = tactics?.stealRatio ?? 1;
+  let stealByBase: number[] | undefined;
+  let extraSteals = table.steals * (steal - 1);
+  if (situation && table.steals) {
+    stealByBase = [1, 1, 1];
+    extraSteals = 0;
+    for (const [from, count] of table.byBase.entries()) {
+      if (!count) continue;
+      const factor = steal * stealFactor(situation, bases, outs, from);
+      stealByBase[from] = factor;
+      extraSteals += count * (factor - 1);
     }
-  >();
+  }
+  const extraBunts = table.bunts * (bunt - 1);
+  const total = table.total + extraSteals + extraBunts;
+  return { total, bunt, steal, stealByBase };
+}
+
+// Redistribute attempts between safe and caught without changing their total.
+// A table with only one outcome cannot supply the opposite outcome.
+function outcomeFactor(table: Table, from: number, tag: string, odds: number) {
+  const attempts = table.byBase[from];
+  const safe = table.successful[from];
+  const caught = attempts - safe;
+  if (odds === 1 || !safe || !caught) return 1;
+  const scale = attempts / (safe * odds + caught);
+  if (tag.startsWith("sb")) return odds * scale;
+  return scale;
+}
+
+function entryWeight(
+  row: Entry,
+  table: Table,
+  weights: ReturnType<typeof attemptWeights>,
+  bases: Bases,
+  situation?: Situation,
+) {
+  const [count, , , , , tag] = row;
+  if (tag === undefined) return count;
+  if (tag === "sh") return count * weights.bunt;
+  const from = stealFrom.get(tag);
+  if (from === undefined) return count;
+
+  const attempts = count * (weights.stealByBase?.[from] ?? weights.steal);
+  const runner = bases[from];
+  if (!runner || !situation) return attempts;
+  const odds = stealSuccessOdds(situation, runner.slot);
+  return attempts * outcomeFactor(table, from, tag, odds);
+}
+
+export function runnerRules(data: TransitionData): Rules {
+  const tables = new Map<string, Table>();
   for (const [key, raw] of Object.entries(data)) {
     const entries = raw.slice();
     // Keep single and double outcomes in stable advancement order for seeded games.
@@ -68,13 +131,14 @@ export function runnerRules(data: TransitionData): Rules {
       bunts = 0;
     for (const row of entries) {
       if (row.length === 1) continue;
-      const from = stealFrom.get(row[5]);
+      const [count, , , , , tag] = row;
+      const from = stealFrom.get(tag);
       if (from !== undefined) {
-        steals += row[0];
-        byBase[from] += row[0];
-        if (row[5].startsWith("sb")) successful[from] += row[0];
+        steals += count;
+        byBase[from] += count;
+        if (tag.startsWith("sb")) successful[from] += count;
       }
-      if (row[5] === "sh") bunts += row[0];
+      if (tag === "sh") bunts += count;
     }
     tables.set(key, {
       entries,
@@ -91,51 +155,18 @@ export function runnerRules(data: TransitionData): Rules {
       const state = baseOutState(bases, outs);
       const table = tables.get(state + ":" + event);
       if (!table) return;
-      // Decide how much probability belongs to attempts before splitting SB and CS.
-      const steal = tactics?.stealRatio ?? 1;
-      const bunt =
-        (tactics?.buntRatio ?? 1) *
-        (situation && table.bunts
-          ? buntFactor(situation, batter.slot, outs)
-          : 1);
-      const attempts =
-        situation && table.steals
-          ? table.byBase.map((count, from) =>
-              count ? steal * stealFactor(situation, bases, outs, from) : 1,
-            )
-          : undefined;
-      const adjustment = attempts
-        ? table.byBase.reduce(
-            (sum, count, from) => sum + count * (attempts[from] - 1),
-            0,
-          )
-        : table.steals * (steal - 1);
-      const total = table.total + adjustment + table.bunts * (bunt - 1);
-      let roll = random() * total;
+      const weights = attemptWeights(
+        table,
+        bases,
+        outs,
+        batter.slot,
+        tactics,
+        situation,
+      );
+      let roll = random() * weights.total;
       for (const row of table.entries) {
-        let weight = row[0];
-        if ((tactics || situation) && row.length !== 1) {
-          if (row[5] === "sh") weight *= bunt;
-          else {
-            const from = stealFrom.get(row[5]);
-            if (from !== undefined) {
-              weight *= attempts?.[from] ?? steal;
-              const runner = bases[from];
-              if (runner && situation) {
-                const odds = stealSuccessOdds(situation, runner.slot);
-                const all = table.byBase[from];
-                const safe = table.successful[from];
-                // Keep the total weight for this base constant. A sparse table
-                // with just one outcome cannot supply the opposite outcome.
-                if (odds !== 1 && safe && safe < all) {
-                  const scale = all / (safe * odds + (all - safe));
-                  weight *= row[5].startsWith("sb") ? odds * scale : scale;
-                }
-              }
-            }
-          }
-        }
-        if ((roll -= weight) >= 0) continue;
+        roll -= entryWeight(row, table, weights, bases, situation);
+        if (roll >= 0) continue;
         if (row.length === 1) return;
         const [, added, dest, scorers, rbi, tag] = row;
         const players = [batter, ...bases];

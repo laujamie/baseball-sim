@@ -1,12 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  neutralFactors,
+  averagePlayer,
+  neutralTendencies,
   simulate,
   resolve,
   matchup,
   sample,
   events,
   type Bases,
+  type Player,
 } from "@eras/engine";
 import { teams, era } from "./fixtures.ts";
 
@@ -15,8 +19,7 @@ const full: Bases = [runner(1), runner(2), runner(3)];
 const batter = runner(0),
   low = () => 0;
 test("neutral matchup reproduces input and replay is deterministic", () => {
-  const neutral = { name: "average", factors: {} };
-  const rates = matchup(era, neutral, neutral);
+  const rates = matchup(era, averagePlayer, averagePlayer);
   for (const e of events) assert.ok(Math.abs(rates[e] - era[e]) < 1e-12);
   assert.deepEqual(simulate(teams, era, 42), simulate(teams, era, 42));
   assert.deepEqual(
@@ -24,6 +27,33 @@ test("neutral matchup reproduces input and replay is deterministic", () => {
     simulate(teams, era, 42).boxes,
   );
 });
+test("missing player factors are rejected on either side of a matchup", () => {
+  // @ts-expect-error Simulate incomplete data from an untyped caller.
+  const incomplete: Player = { ...averagePlayer, factors: { HR: 1.5 } };
+  assert.throws(
+    () => matchup(era, incomplete, averagePlayer),
+    /Invalid event factor/,
+  );
+  assert.throws(
+    () => matchup(era, averagePlayer, incomplete),
+    /Invalid event factor/,
+  );
+});
+test("incomplete roster ratings fail before the first play", () => {
+  const game = () => simulate([away, teams[1]], era, 42);
+  let away = structuredClone(teams[0]);
+  Reflect.deleteProperty(away.lineup[0].tendencies, "stealOdds");
+  assert.throws(game, /Invalid tendencies/);
+
+  away = structuredClone(teams[0]);
+  Reflect.deleteProperty(away.staff[1].holdRunners, "attemptRatio");
+  assert.throws(game, /Invalid steal defense/);
+
+  away = structuredClone(teams[0]);
+  away.lineup[0].contrast = [0, 0, 0, 0, 0, 0, NaN];
+  assert.throws(game, /Invalid platoon ratings/);
+});
+
 test("sampling follows each matchup probability interval", () => {
   const rates = matchup(era, teams[0].lineup[0], teams[1].staff[0]);
   let start = 0;
@@ -128,8 +158,19 @@ test("pinch hitters stay in order, get their own runs, and cannot re-enter", () 
     ...teams[0],
     positions: ["C", "SS", "1B", "2B", "3B", "OF", "OF", "OF", "DH"],
     bench: [
-      { name: "Reserve", positions: ["C"], factors: { HR: 1e8 } },
-      { name: "Utility", positions: ["SS"], factors: {} },
+      {
+        ...averagePlayer,
+        tendencies: neutralTendencies,
+        name: "Reserve",
+        positions: ["C"],
+        factors: { ...neutralFactors, HR: 1e8 },
+      },
+      {
+        ...averagePlayer,
+        name: "Utility",
+        positions: ["SS"],
+        tendencies: neutralTendencies,
+      },
     ],
     selectBatter: ({ candidates, current }) =>
       candidates.includes(9) ? 9 : current,
@@ -166,12 +207,16 @@ test("pinch hitters stay in order, get their own runs, and cannot re-enter", () 
 });
 
 test("switch hitters change sides against a new arm and neutral projections stay unchanged", () => {
-  const hitter = { name: "Switch", hand: "B" as const, factors: {} };
-  const arm = {
+  const hitter = {
+    ...averagePlayer,
+    name: "Switch",
+    hand: "B" as const,
+  };
+  const arm: Player = {
     name: "Arm",
     share: 0.5,
     contrast: [0, 0, 0, 0, 0, 0, 1],
-    factors: {},
+    factors: neutralFactors,
   };
   assert.ok(matchup(era, hitter, { ...arm, hand: "R" }).HR > era.HR);
   assert.ok(matchup(era, hitter, { ...arm, hand: "L" }).HR < era.HR);
@@ -181,12 +226,11 @@ test("switch hitters change sides against a new arm and neutral projections stay
 test("the active catcher supplies defense after a batting substitution", () => {
   function catcher(name: string, caughtOdds: number) {
     return {
+      ...averagePlayer,
       name,
-      factors: {},
       positions: ["C"],
       tendencies: {
-        steal: 1,
-        bunt: 1,
+        ...neutralTendencies,
         catcher: {
           caught: 1,
           attempts: 3,
@@ -221,7 +265,7 @@ test("the active catcher supplies defense after a batting substitution", () => {
       _tactics,
       situation,
     ) {
-      if (situation?.catcherOdds !== undefined) {
+      if (situation && situation.hitters[0] === teams[0].lineup[0]) {
         const values = observed.get(situation.inning) ?? new Set<number>();
         assert.equal(situation.catcherAttempts, 1 / situation.catcherOdds);
         values.add(situation.catcherOdds);
@@ -266,7 +310,7 @@ test("a reliever's hold rating applies immediately to inherited runners", () => 
       ) {
         if (
           event === "run" &&
-          situation?.pitcherOdds &&
+          situation?.hitters[0] === teams[0].lineup[0] &&
           batter.owner === 1 &&
           bases.some((r) => r?.owner === 0)
         ) {

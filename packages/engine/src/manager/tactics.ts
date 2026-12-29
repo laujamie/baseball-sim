@@ -1,14 +1,15 @@
-import type { Bases, Player, Rates } from "../model.ts";
+import { offense } from "./offense.ts";
+import type { Bases, Batter, Rates } from "../model.ts";
 import { regulationInnings } from "../rules.ts";
 
 export type Situation = {
   inning: number;
   lead: number;
-  hitters: Player[];
-  catcherOdds?: number;
-  pitcherOdds?: number;
-  pitcherAttempts?: number;
-  catcherAttempts?: number;
+  hitters: Batter[];
+  catcherOdds: number;
+  pitcherOdds: number;
+  pitcherAttempts: number;
+  catcherAttempts: number;
   rates: Rates;
   era: Rates;
   walkoff: boolean;
@@ -16,14 +17,19 @@ export type Situation = {
 
 // Relative log-odds weights. Defensive ratings measure the odds of an out.
 export function stealSuccessOdds(s: Situation, slot: number) {
-  const runner = s.hitters[slot].tendencies?.stealOdds ?? 1;
-  const catcher = s.catcherOdds ?? 1;
-  const pitcher = s.pitcherOdds ?? 1;
-  return runner ** 0.35 / (pitcher ** 0.5 * catcher ** 0.15);
+  const runner = s.hitters[slot].tendencies.stealOdds;
+  const catcher = s.catcherOdds;
+  const pitcher = s.pitcherOdds;
+  const runnerAdvantage = runner ** 0.35;
+  const defensiveAdvantage = pitcher ** 0.5 * catcher ** 0.15;
+  return runnerAdvantage / defensiveAdvantage;
 }
 
-function offense(r: Rates) {
-  return r.BB + r.HBP + 2 * r["1B"] + 3 * r["2B"] + 4 * r["3B"] + 5 * r.HR;
+// A one-run margin carries no penalty. Larger margins discourage bunts
+// throughout the game and discourage steals increasingly in later innings.
+function closeGameFactor(lead: number, penalty: number) {
+  const excessRuns = Math.max(0, Math.abs(lead) - 1);
+  return 1 / (1 + penalty * excessRuns ** 2);
 }
 
 // Base occupancy and outs already determine the historical play distribution.
@@ -36,46 +42,40 @@ export function stealFactor(
 ) {
   const runner = bases[from];
   if (!runner) return 0;
-  const activity = s.hitters[runner.slot].tendencies?.steal ?? 1;
+  const activity = s.hitters[runner.slot].tendencies.steal;
   const late = Math.min(1, s.inning / regulationInnings);
-  const margin = Math.abs(s.lead);
-  const close = 1 / (1 + late * Math.max(0, margin - 1) ** 2);
+  const close = closeGameFactor(s.lead, late);
   const tyingRun = s.lead === -1 && from === 0;
-  const urgency = tyingRun || s.lead === 0 ? 1 + 0.45 * late : 1;
-  const risk = outs === 2 && from === 1 ? 1 - 0.7 * late : 1;
+  let urgency = 1;
+  if (tyingRun || s.lead === 0) urgency += 0.45 * late;
+  // With two outs, a runner on second is already in scoring position.
+  let risk = 1;
+  if (outs === 2 && from === 1) risk -= 0.7 * late;
   const power = Math.max(0.55, 1 - 5 * (s.rates.HR - s.era.HR));
   // Each attempt is observed against both defenders. Blend the two rates
   // instead of applying both in full, with more weight on the pitcher.
-  const battery = Math.cbrt(
-    (s.pitcherAttempts ?? 1) ** 2 * (s.catcherAttempts ?? 1),
-  );
+  const battery = Math.cbrt(s.pitcherAttempts ** 2 * s.catcherAttempts);
   // Offset the drop in overall attempts from suppressing lopsided games.
-  return 1.4 * Math.min(6, activity) * close * urgency * risk * power * battery;
+  const baselineAttempts = 1.4 * Math.min(6, activity);
+  return baselineAttempts * close * urgency * risk * power * battery;
 }
 
 export function buntFactor(s: Situation, slot: number, outs: number) {
   if (outs >= 2) return 0;
-  const activity = s.hitters[slot].tendencies?.bunt ?? 1;
+  const activity = s.hitters[slot].tendencies.bunt;
   const late = Math.min(1, s.inning / regulationInnings);
-  const margin = Math.abs(s.lead);
-  const close = 1 / (1 + (1 + late) * Math.max(0, margin - 1) ** 2);
+  const close = closeGameFactor(s.lead, 1 + late);
   const oneRun = s.lead === 0 || s.lead === -1;
-  const urgency = oneRun ? 0.7 + 1.7 * late ** 2 : 0.85;
-  const matchup = Math.max(
-    0.15,
-    Math.min(2, 1 + 3 * (offense(s.era) - offense(s.rates))),
-  );
-  const cost = outs === 1 ? 0.65 : 1;
+  let urgency = 0.85;
+  if (oneRun) urgency = 0.7 + 1.7 * late ** 2;
+  const offensiveShortfall = offense(s.era) - offense(s.rates);
+  const matchup = Math.max(0.15, Math.min(2, 1 + 3 * offensiveShortfall));
+  const secondOutPenalty = outs === 1 ? 0.65 : 1;
   const winningRun = s.walkoff && s.lead === 0 ? 1.35 : 1;
   // The historical tables already include bunting by light hitters. Temper
   // individual usage so the matchup adjustment doesn't count that twice.
+  const baselineBunts = 1.65 * Math.sqrt(Math.min(4, activity));
   return (
-    1.65 *
-    Math.sqrt(Math.min(4, activity)) *
-    close *
-    urgency *
-    matchup *
-    cost *
-    winningRun
+    baselineBunts * close * urgency * matchup * secondOutPenalty * winningRun
   );
 }

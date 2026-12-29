@@ -60,7 +60,8 @@ test("historical steal success is pooled across clubs and smoothed for small sam
 test("catcher ratings use fielding records from the player's source decade", () => {
   const pool = windows.find((w) => w.d === 2000)!.pool;
   const defense = (name: string) =>
-    pool.find((c) => c.role === "bat" && c.name === name)!.tendencies!.catcher!;
+    pool.filter((c) => c.role === "bat").find((c) => c.name === name)!
+      .tendencies.catcher!;
   const molina = defense("Yadier Molina");
   assert.equal(molina.caught, 129);
   assert.equal(molina.attempts, 278);
@@ -68,7 +69,8 @@ test("catcher ratings use fielding records from the player's source decade", () 
   assert.ok(defense("Mike Piazza").caughtOdds < 1);
   for (const window of windows) {
     for (const card of window.pool) {
-      const catcher = card.tendencies?.catcher;
+      if (card.role !== "bat") continue;
+      const catcher = card.tendencies.catcher;
       if (!catcher) continue;
       assert.ok(
         catcher.attemptRatio &&

@@ -6,7 +6,7 @@ import {
   platoonModel,
   playerFactors,
 } from "@eras/data/node";
-import { matchup, events, type Rates } from "@eras/engine";
+import { averagePlayer, matchup, events, type Rates } from "@eras/engine";
 function loss(r: Rates, counts: number[]) {
   let total = counts[0],
     result = 0;
@@ -51,12 +51,12 @@ for (const parity of [0, 1]) {
       factors,
       ...model.profile({ id, team, role, years: stint.map((x) => x.year) }),
     };
-    const neutral = matchup(era, player, { name: "Average", factors: {} });
+    const neutral = matchup(era, player, averagePlayer);
     for (const [i, counts] of row.splits.entries()) {
       const hand = i === 0 ? "L" : "R";
       const split =
         role === "bat"
-          ? matchup(era, player, { name: "Average", hand, factors: {} })
+          ? matchup(era, player, { ...averagePlayer, hand })
           : matchup(era, model.average[hand], player);
       const out = results[role];
       out.n += counts[0];

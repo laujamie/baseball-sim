@@ -12,31 +12,86 @@ export const events = [
 ] as const;
 export type Event = (typeof events)[number];
 export type Rates = Record<Event, number>;
+
+// A multiplier of one leaves the era's event weight unchanged.
+export const neutralFactors = Object.freeze({
+  K: 1,
+  BB: 1,
+  HBP: 1,
+  "1B": 1,
+  "2B": 1,
+  "3B": 1,
+  HR: 1,
+  GO: 1,
+  FO: 1,
+  LO: 1,
+} satisfies Rates);
+
 export type Hand = "L" | "R" | "B";
+// Same order as the first seven events. Batted outs have no split adjustment.
+export type Platoon = {
+  contrast: readonly [
+    K: number,
+    BB: number,
+    HBP: number,
+    single: number,
+    double: number,
+    triple: number,
+    HR: number,
+  ];
+  share: number;
+};
+export const neutralPlatoon = Object.freeze({
+  contrast: Object.freeze([0, 0, 0, 0, 0, 0, 0] as const),
+  share: 0,
+} satisfies Platoon);
+
+export type Player = Platoon & {
+  name: string;
+  factors: Rates;
+  // Omit the hand for projections that deliberately ignore platoon effects.
+  hand?: Hand;
+};
+export const averagePlayer = Object.freeze({
+  name: "Average",
+  factors: neutralFactors,
+  ...neutralPlatoon,
+} satisfies Player);
+
 export type StealDefense = {
   caught: number;
   attempts: number;
   caughtOdds: number;
-  attemptRatio?: number;
+  attemptRatio: number;
 };
-export type Player = {
-  tendencies?: {
+export const neutralStealDefense = Object.freeze({
+  caught: 0,
+  attempts: 0,
+  caughtOdds: 1,
+  attemptRatio: 1,
+} satisfies StealDefense);
+
+export type Batter = Player & {
+  positions?: string[];
+  tendencies: {
     steal: number;
     bunt: number;
-    stolen?: number;
-    attempts?: number;
-    stealOdds?: number;
+    stolen: number;
+    attempts: number;
+    stealOdds: number;
     catcher?: StealDefense;
   };
-  hand?: Hand;
-  contrast?: number[];
-  share?: number;
-  positions?: string[];
-  name: string;
-  factors: Partial<Rates>;
 };
+export const neutralTendencies = Object.freeze({
+  steal: 1,
+  bunt: 1,
+  stolen: 0,
+  attempts: 0,
+  stealOdds: 1,
+} satisfies Batter["tendencies"]);
+
 // Pitcher factors measure outcomes allowed, so a lower HR factor is better.
-export type Pitcher = Player & { limit: number; holdRunners?: StealDefense };
+export type Pitcher = Player & { limit: number; holdRunners: StealDefense };
 export type Decision = {
   upcoming?: Player[];
   era?: Rates;
@@ -67,13 +122,13 @@ export type BattingDecision = {
 export type Team = {
   tactics?: { stealRatio: number; buntRatio: number };
   battingOrder?: number[];
-  bench?: Player[];
+  bench?: Batter[];
   positions?: string[];
   selectBatter?: (context: BattingDecision) => number;
   selectPitcher?: (context: Decision) => number;
 
   name: string;
-  lineup: Player[];
+  lineup: Batter[];
   staff: Pitcher[];
 };
 // slot indexes the actual hitter in the box, including substitutes.

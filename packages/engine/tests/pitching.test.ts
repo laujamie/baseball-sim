@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  neutralFactors,
+  neutralPlatoon,
+  neutralStealDefense,
   managerChoices,
   managers,
   manage,
@@ -11,9 +14,11 @@ import {
 
 function pitcher(id: number): Staff {
   return {
+    ...neutralPlatoon,
+    holdRunners: neutralStealDefense,
     id,
     name: String(id),
-    factors: {},
+    factors: neutralFactors,
     work: 25,
     limit: 25,
     closer: 0,
@@ -100,7 +105,7 @@ test("the next three hitters can change the choice between otherwise equal relie
     );
     const upcoming = Array(3).fill({
       name: "Slugger",
-      factors: {},
+      factors: neutralFactors,
       hand,
       share: 0.3,
       contrast: [0, 0, 0, 0, 0, 0, hand === "L" ? -1 : 1],

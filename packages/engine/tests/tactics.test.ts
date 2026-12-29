@@ -6,7 +6,7 @@ import {
   stealFactor,
   type Situation,
 } from "../src/manager/tactics.ts";
-import { runnerRules } from "@eras/engine";
+import { averagePlayer, neutralTendencies, runnerRules } from "@eras/engine";
 
 const rules = runnerRules({
   "1:run": [
@@ -61,13 +61,17 @@ test("bunt tendencies only shift sacrifice outcomes in eligible tables", () => {
 
 const tied: Situation = {
   inning: 9,
+  catcherOdds: 1,
+  pitcherOdds: 1,
+  catcherAttempts: 1,
+  pitcherAttempts: 1,
   lead: 0,
   walkoff: true,
   era,
   rates: era,
   hitters: [
-    { name: "Runner", factors: {} },
-    { name: "Hitter", factors: {} },
+    { ...averagePlayer, name: "Runner", tendencies: neutralTendencies },
+    { ...averagePlayer, name: "Hitter", tendencies: neutralTendencies },
   ],
 };
 const blowout = { ...tied, lead: 6, walkoff: false };
@@ -83,7 +87,7 @@ test("runner history, leverage and power change steal attempts for the same mana
   const fast = {
     ...tied,
     hitters: [
-      { ...tied.hitters[0], tendencies: { steal: 2, bunt: 1 } },
+      { ...tied.hitters[0], tendencies: { ...neutralTendencies, steal: 2 } },
       tied.hitters[1],
     ],
   };
@@ -112,7 +116,7 @@ test("runner success changes the steal split without changing attempt frequency"
     counts("run", 1, 1, {
       ...tied,
       hitters: [
-        { ...tied.hitters[0], tendencies: { steal: 1, bunt: 1, stealOdds } },
+        { ...tied.hitters[0], tendencies: { ...neutralTendencies, stealOdds } },
         tied.hitters[1],
       ],
     });
@@ -147,9 +151,9 @@ test("a strikeout steal of third uses the runner on second, including in a doubl
       {
         ...tied,
         hitters: [0, 1, 2].map((i) => ({
+          ...averagePlayer,
           name: String(i),
-          factors: {},
-          tendencies: { steal: 1, bunt: 1, stealOdds: i === slot ? 2 : 1 },
+          tendencies: { ...neutralTendencies, stealOdds: i === slot ? 2 : 1 },
         })),
       },
     );
@@ -174,7 +178,10 @@ test("equal changes in relative odds have the largest effect for pitchers, then 
   const runner = counts("run", 1, 1, {
     ...tied,
     hitters: [
-      { ...tied.hitters[0], tendencies: { steal: 1, bunt: 1, stealOdds: 0.5 } },
+      {
+        ...tied.hitters[0],
+        tendencies: { ...neutralTendencies, stealOdds: 0.5 },
+      },
       tied.hitters[1],
     ],
   });

@@ -1,5 +1,11 @@
 import type { SplitCounts } from "./ratings/inputs.ts";
-import type { RunningProfile, Staff, Player, Rates } from "@eras/engine";
+import type {
+  RunningProfile,
+  Staff,
+  Batter,
+  Player,
+  Rates,
+} from "@eras/engine";
 export { teams, cardTeam } from "./teams.ts";
 export { playerSearchText, normalizeSearch } from "./search.ts";
 export type Scorebook = {
@@ -29,14 +35,15 @@ type BaseCard = Player & {
   factors: Rates;
 };
 
-export type HitterCard = BaseCard & { role: "bat"; positions: string[] };
+export type HitterCard = BaseCard &
+  Batter & { role: "bat"; positions: string[] };
 export type PitcherCard = BaseCard & Staff & { role: "sp" | "rp" };
 export type Card = HitterCard | PitcherCard;
 
 export type Club = {
-  bench: Player[];
+  bench: Batter[];
   positions: string[];
-  lineup: Player[];
+  lineup: Batter[];
   rotation: Staff[];
   bullpen: Staff[];
 };
@@ -62,7 +69,7 @@ export type Era = {
 };
 
 export type SeasonClub = {
-  hitters: (Player & { id: number; pa: number })[];
+  hitters: (Batter & { id: number; pa: number })[];
   starters: (Staff & { games: number })[];
   relievers: (Staff & { games: number })[];
   // Each game indexes the starting pitcher followed by the nine hitters in order.

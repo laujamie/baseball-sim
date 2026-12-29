@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { codes } from "../teams.ts";
 import { yearDraws } from "./schedule.ts";
 import { createFranchise } from "./legends.ts";
-import type { AnnualLine, Profile } from "../ratings/inputs.ts";
+import type { AnnualLine, RawProfile } from "../ratings/inputs.ts";
 
 import type { Scorebook } from "../index.ts";
 type Season = {
@@ -20,7 +20,7 @@ type Season = {
   games: number;
   runs: number;
 };
-type RetroCard = Profile & { retro: string };
+type RetroCard = RawProfile & { retro: string };
 export const decades = [2020, 2010, 2000] as const;
 function readDecade(decade: number) {
   const input: {
@@ -43,24 +43,33 @@ function readDecade(decade: number) {
   );
   return input;
 }
-const inputs = new Map(decades.map((d) => [Number(d), readDecade(d)]));
+const rawInputs = new Map(decades.map((d) => [Number(d), readDecade(d)]));
+export const annualRates = Object.assign(
+  {},
+  ...Array.from(rawInputs.values(), (input) => input.annual),
+) as Record<number, Season>;
+const platoons = platoonModel(
+  Array.from(rawInputs.values()).flatMap((x) => x.history),
+);
+// Add estimated platoon ratings before any card or roster enters the simulation.
+const inputs = new Map(
+  Array.from(rawInputs, ([decade, input]) => {
+    const cards = input.cards.map((card) =>
+      Object.assign(card, platoons.profile(card)),
+    );
+    const history = input.history.map((row) => {
+      const { contrast, share } = platoons.profile({
+        ...row,
+        years: [row.year],
+      });
+      return Object.assign(row, { contrast, share });
+    });
+    return [decade, { ...input, cards, history }] as const;
+  }),
+);
 export const history = Array.from(inputs.values()).flatMap((input) =>
   input.history.filter((row) => row.pa),
 );
-export const annualRates = Object.assign(
-  {},
-  ...Array.from(inputs.values(), (input) => input.annual),
-) as Record<number, Season>;
-const platoons = platoonModel(
-  Array.from(inputs.values()).flatMap((x) => x.history),
-);
-for (const input of inputs.values()) {
-  for (const c of input.cards) Object.assign(c, platoons.profile(c));
-  for (const row of input.history) {
-    const { contrast, share } = platoons.profile({ ...row, years: [row.year] });
-    Object.assign(row, { contrast, share });
-  }
-}
 const project = ratingModel(history, annualRates);
 const annualProject = ratingModel(
   Array.from(inputs.values()).flatMap((input) => input.history),

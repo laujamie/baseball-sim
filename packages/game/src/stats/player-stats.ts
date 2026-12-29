@@ -1,4 +1,4 @@
-import { matchup } from "@eras/engine";
+import { averagePlayer, matchup } from "@eras/engine";
 import type { Card, Era } from "@eras/data";
 import { fieldingIndependentRuns } from "./reports.ts";
 
@@ -11,7 +11,7 @@ export function slashLine({ H, AB, BB, HBP, SF, TB }: Record<string, number>) {
 
 export type Split = "L" | "R" | undefined;
 export function projection(c: Card, era: Era, side?: Split) {
-  const neutral = { name: "Average", factors: {}, hand: side };
+  const neutral = { ...averagePlayer, hand: side };
   const r =
     c.role === "bat"
       ? matchup(era.era, c, neutral)

@@ -56,7 +56,8 @@ export function PlayerDialog({
       " IP · " +
       formatStat("ERA", historical.ERA) +
       " ERA";
-  const running = activeCard?.tendencies;
+  const running =
+    activeCard?.role === "bat" ? activeCard.tendencies : undefined;
   const catcher = running?.catcher;
   const pitching =
     activeCard && activeCard.role !== "bat"
@@ -86,16 +87,14 @@ export function PlayerDialog({
                 : detail}{" "}
               in {activeCard.years.join(", ")}
             </p>
-            {bat &&
-              running?.attempts !== undefined &&
-              running.stolen !== undefined && (
-                <p>
-                  Steals across all clubs, {period(activeCard.source)} ·{" "}
-                  {running.attempts
-                    ? `${running.stolen} of ${running.attempts} (${((100 * running.stolen) / running.attempts).toFixed(1)}%)`
-                    : "No attempts"}
-                </p>
-              )}
+            {running && (
+              <p>
+                Steals across all clubs, {period(activeCard.source)} ·{" "}
+                {running.attempts
+                  ? `${running.stolen} of ${running.attempts} (${((100 * running.stolen) / running.attempts).toFixed(1)}%)`
+                  : "No attempts"}
+              </p>
+            )}
             {bat && catcher && (
               <p>
                 Caught stealing as catcher, all clubs,{" "}
@@ -103,13 +102,9 @@ export function PlayerDialog({
                 {catcher.attempts
                   ? `${catcher.caught} of ${catcher.attempts} (${((100 * catcher.caught) / catcher.attempts).toFixed(1)}%)`
                   : "No attempts"}
-                {catcher.attemptRatio !== undefined && (
-                  <>
-                    <br />
-                    Steal attempts against ·{" "}
-                    {Math.round(catcher.attemptRatio * 100)}% of expected
-                  </>
-                )}
+                <br />
+                Steal attempts against ·{" "}
+                {Math.round(catcher.attemptRatio * 100)}% of expected
               </p>
             )}
             {pitching && (
@@ -119,13 +114,9 @@ export function PlayerDialog({
                 {pitching.attempts
                   ? `${pitching.caught} of ${pitching.attempts} (${((100 * pitching.caught) / pitching.attempts).toFixed(1)}%)`
                   : "No attempts"}
-                {pitching.attemptRatio !== undefined && (
-                  <>
-                    <br />
-                    Steal attempts against ·{" "}
-                    {Math.round(pitching.attemptRatio * 100)}% of expected
-                  </>
-                )}
+                <br />
+                Steal attempts against ·{" "}
+                {Math.round(pitching.attemptRatio * 100)}% of expected
               </p>
             )}
             <table>

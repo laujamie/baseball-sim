@@ -120,7 +120,8 @@ export function roster(picks: Pick[]): Club {
   if (
     !validPositions(picks) ||
     picks.some((p) => !fits(p.c, p.pos)) ||
-    lineup.some((p) => p.role !== "bat") ||
+    !lineup.every((p) => p.role === "bat") ||
+    !bench.every((p) => p.role === "bat") ||
     rotation.some((p) => p.role !== "sp") ||
     pen.some((p) => p.role !== "rp") ||
     new Set([...lineup, ...bench].map((c) => c.id)).size !==

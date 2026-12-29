@@ -1,4 +1,4 @@
-import type { Player, Team } from "../model.ts";
+import type { Batter, Team } from "../model.ts";
 import { managers, type Manager } from "./profiles.ts";
 import { selectBatter } from "./batting.ts";
 import { preparePitching, type History, type Staff } from "./pitching.ts";
@@ -7,8 +7,8 @@ export type { Staff, History } from "./pitching.ts";
 export function manage(
   card: {
     name: string;
-    lineup: Player[];
-    bench?: Player[];
+    lineup: Batter[];
+    bench?: Batter[];
     positions?: string[];
     starter: Staff;
     bullpen: Staff[];

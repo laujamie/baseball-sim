@@ -8,6 +8,40 @@ const fallbackChances = {
   groundBallDoublePlay: 0.32,
   sacrificeFly: 0.55,
 };
+
+const hitDistances: Partial<Record<Event, number>> = {
+  "1B": 1,
+  "2B": 2,
+  "3B": 3,
+  HR: 4,
+};
+
+export function basesOnHit(event: Event) {
+  return hitDistances[event] ?? 0;
+}
+
+// Only draw a random number when an extra base is possible. Replays depend
+// on the next play receiving the same random draw.
+function takesExtraBase(
+  event: Event,
+  from: number,
+  bases: Bases,
+  outs: number,
+  random: Random,
+) {
+  if (event === "1B" && from === 1) {
+    if (outs === 2) return random() < fallbackChances.secondToHomeWithTwoOuts;
+    return random() < fallbackChances.secondToHomeOnSingle;
+  }
+  if (event === "1B" && from === 0 && !bases[2])
+    return random() < fallbackChances.firstToThirdOnSingle;
+  if (event === "2B" && from === 0) {
+    if (outs === 2) return random() < fallbackChances.firstToHomeWithTwoOuts;
+    return random() < fallbackChances.firstToHomeOnDouble;
+  }
+  return false;
+}
+
 export function resolve(
   event: Event,
   before: Bases,
@@ -16,6 +50,7 @@ export function resolve(
   random: Random,
   needed = Infinity,
 ) {
+  const distance = basesOnHit(event);
   const bases: Bases = [...before];
   const scored: Runner[] = [];
   let dp = false,
@@ -28,38 +63,13 @@ export function resolve(
       forced = previous;
     }
     if (forced) scored.push(forced);
-  } else if (["1B", "2B", "3B", "HR"].includes(event)) {
-    const distance = event === "HR" ? 4 : Number(event[0]);
+  } else if (distance) {
     for (let i = 2; i >= 0; i--) {
       const runner = bases[i];
       if (!runner) continue;
       bases[i] = null;
       let dest = i + distance;
-      if (
-        event === "1B" &&
-        i === 1 &&
-        random() <
-          (outs === 2
-            ? fallbackChances.secondToHomeWithTwoOuts
-            : fallbackChances.secondToHomeOnSingle)
-      )
-        dest++;
-      if (
-        event === "1B" &&
-        i === 0 &&
-        !bases[2] &&
-        random() < fallbackChances.firstToThirdOnSingle
-      )
-        dest++;
-      if (
-        event === "2B" &&
-        i === 0 &&
-        random() <
-          (outs === 2
-            ? fallbackChances.firstToHomeWithTwoOuts
-            : fallbackChances.firstToHomeOnDouble)
-      )
-        dest++;
+      if (takesExtraBase(event, i, bases, outs, random)) dest++;
       if (dest >= 3) scored.push(runner);
       else bases[dest] = runner;
     }

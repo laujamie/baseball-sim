@@ -5,7 +5,13 @@ import {
   pitchingProfile,
   type Code,
 } from "@eras/data/node";
-import type { Event, Rates } from "@eras/engine";
+import {
+  neutralPlatoon,
+  neutralStealDefense,
+  neutralTendencies,
+  type Event,
+  type Rates,
+} from "@eras/engine";
 import { baseFactors, opportunities } from "./factors.ts";
 type Slot = {
   name: string;
@@ -50,6 +56,9 @@ export function blendedOpponents(decade: number, era: Rates) {
                 id: role === "rp" ? i + 10 : i,
                 name,
                 factors,
+                ...neutralPlatoon,
+                tendencies: neutralTendencies,
+                holdRunners: neutralStealDefense,
                 work,
                 ...pitchingProfile(factors, work, line),
               };

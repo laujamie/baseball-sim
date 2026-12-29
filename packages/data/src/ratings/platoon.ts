@@ -1,4 +1,9 @@
-import type { Hand, Player } from "@eras/engine";
+import {
+  neutralFactors,
+  type Hand,
+  type Platoon,
+  type Player,
+} from "@eras/engine";
 import type { AnnualLine, SplitCounts } from "./inputs.ts";
 type Pair = [SplitCounts, SplitCounts];
 function empty(): Pair {
@@ -37,20 +42,26 @@ export function platoonModel(history: AnnualLine[]) {
       (stint[0][0] + stint[1][0] + 100);
     // Effective opportunities are limited by the smaller of the two samples.
     const n = (l[0] * r[0]) / Math.max(1, l[0] + r[0]);
-    const contrast = Array.from({ length: 7 }, (_, i) => {
-      const j = i + 1,
-        a = rate(prior[0], j),
-        b = rate(prior[1], j);
+    function contrastFor(j: number, priorWeight: number) {
+      const a = rate(prior[0], j);
+      const b = rate(prior[1], j);
       const league = Math.log(a / b);
       const observed = Math.log(
         (l[j] + 100 * a) / (l[0] + 100) / ((r[j] + 100 * b) / (r[0] + 100)),
       );
-      const strength =
-        [500, 850, 1800, 1200, 1600, 2400, 1200][i] *
-        (bat && hand === "R" ? 2 : 1);
+      const strength = priorWeight * (bat && hand === "R" ? 2 : 1);
       // The hitter carries the league contrast. Pitchers contribute only deviations.
       return (bat ? league : 0) + ((observed - league) * n) / (n + strength);
-    });
+    }
+    const contrast: Platoon["contrast"] = [
+      contrastFor(1, 500), // K
+      contrastFor(2, 850), // BB
+      contrastFor(3, 1800), // HBP
+      contrastFor(4, 1200), // 1B
+      contrastFor(5, 1600), // 2B
+      contrastFor(6, 2400), // 3B
+      contrastFor(7, 1200), // HR
+    ];
     return { hand, contrast, share };
   }
   function profile(c: Stint) {
@@ -72,7 +83,7 @@ export function platoonModel(history: AnnualLine[]) {
   }
   const average = (hand: "L" | "R"): Player => ({
     name: "Average",
-    factors: {},
+    factors: neutralFactors,
     ...estimate(true, hand, empty(), empty()),
   });
   return { profile, average: { L: average("L"), R: average("R") } };
