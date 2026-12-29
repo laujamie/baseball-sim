@@ -56,3 +56,46 @@ test("historical steal success is pooled across clubs and smoothed for small sam
     }
   }
 });
+
+test("catcher ratings use fielding records from the player's source decade", () => {
+  const pool = windows.find((w) => w.d === 2000)!.pool;
+  const defense = (name: string) =>
+    pool.find((c) => c.role === "bat" && c.name === name)!.tendencies!.catcher!;
+  const molina = defense("Yadier Molina");
+  assert.equal(molina.caught, 129);
+  assert.equal(molina.attempts, 278);
+  assert.ok(molina.caughtOdds > 1);
+  assert.ok(defense("Mike Piazza").caughtOdds < 1);
+  for (const window of windows) {
+    for (const card of window.pool) {
+      const catcher = card.tendencies?.catcher;
+      if (!catcher) continue;
+      assert.ok(
+        catcher.attemptRatio &&
+          catcher.attemptRatio > 0 &&
+          Number.isFinite(catcher.attemptRatio),
+      );
+      assert.ok(catcher.caught >= 0 && catcher.attempts >= catcher.caught);
+      assert.ok(Number.isFinite(catcher.caughtOdds) && catcher.caughtOdds > 0);
+      if (!catcher.attempts) assert.equal(catcher.caughtOdds, 1);
+    }
+  }
+});
+
+test("starter and reliever cards share hold ratings across clubs within a decade", () => {
+  for (const w of windows) {
+    const profiles = new Map();
+    for (const c of w.pool) {
+      if (c.role === "bat") continue;
+      const p = c.holdRunners;
+      assert.ok(p && p.caught <= p.attempts && p.caught >= 0);
+      assert.ok(
+        p.attemptRatio && p.attemptRatio > 0 && Number.isFinite(p.attemptRatio),
+      );
+      assert.ok(p.caughtOdds > 0 && Number.isFinite(p.caughtOdds));
+      if (!p.attempts) assert.equal(p.caughtOdds, 1);
+      if (profiles.has(c.id)) assert.deepEqual(p, profiles.get(c.id));
+      profiles.set(c.id, p);
+    }
+  }
+});

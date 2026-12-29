@@ -177,3 +177,106 @@ test("switch hitters change sides against a new arm and neutral projections stay
   assert.ok(matchup(era, hitter, { ...arm, hand: "L" }).HR < era.HR);
   assert.equal(matchup(era, hitter, arm).HR, matchup(era, hitter, hitter).HR);
 });
+
+test("the active catcher supplies defense after a batting substitution", () => {
+  function catcher(name: string, caughtOdds: number) {
+    return {
+      name,
+      factors: {},
+      positions: ["C"],
+      tendencies: {
+        steal: 1,
+        bunt: 1,
+        catcher: {
+          caught: 1,
+          attempts: 3,
+          caughtOdds,
+          attemptRatio: 1 / caughtOdds,
+        },
+      },
+    };
+  }
+  const home = {
+    ...teams[1],
+    lineup: [
+      catcher("Starter", 2),
+      catcher("DH", 3),
+      ...teams[1].lineup.slice(2),
+    ],
+    positions: ["C", "DH"],
+    bench: [catcher("Reserve", 0.5)],
+    selectBatter: ({ current }: { current: number }) =>
+      current === 0 ? 9 : current,
+  };
+  const observed = new Map<number, Set<number>>();
+  simulate([teams[0], home], era, 42, true, {
+    automaticRunner: false,
+    transition(
+      _event,
+      _bases,
+      _outs,
+      _batter,
+      _random,
+      _needed,
+      _tactics,
+      situation,
+    ) {
+      if (situation?.catcherOdds !== undefined) {
+        const values = observed.get(situation.inning) ?? new Set<number>();
+        assert.equal(situation.catcherAttempts, 1 / situation.catcherOdds);
+        values.add(situation.catcherOdds);
+        observed.set(situation.inning, values);
+      }
+      return undefined;
+    },
+  });
+  assert.deepEqual(observed.get(1), new Set([2]));
+  assert.ok(observed.size > 1);
+  for (const [inning, values] of observed)
+    if (inning > 1) assert.deepEqual(values, new Set([0.5]));
+});
+
+test("a reliever's hold rating applies immediately to inherited runners", () => {
+  const home = {
+    ...teams[1],
+    staff: teams[1].staff.map((p, i) => ({
+      ...p,
+      limit: i === 0 ? 1 : 30,
+      holdRunners: {
+        caught: i,
+        attempts: 5,
+        caughtOdds: i + 1,
+        attemptRatio: 1 / (i + 1),
+      },
+    })),
+  };
+  let inherited = false;
+  for (let seed = 1; seed <= 40 && !inherited; seed++) {
+    simulate([teams[0], home], era, seed, false, {
+      automaticRunner: false,
+      transition(
+        event,
+        bases,
+        _outs,
+        batter,
+        _random,
+        _needed,
+        _tactics,
+        situation,
+      ) {
+        if (
+          event === "run" &&
+          situation?.pitcherOdds &&
+          batter.owner === 1 &&
+          bases.some((r) => r?.owner === 0)
+        ) {
+          inherited = true;
+          assert.equal(situation.pitcherOdds, 2);
+          assert.equal(situation.pitcherAttempts, 0.5);
+        }
+        return undefined;
+      },
+    });
+  }
+  assert.ok(inherited);
+});

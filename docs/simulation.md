@@ -22,7 +22,7 @@ A fresh browser starts in Sandbox. Switch modes in the header. Each mode has one
 
 Once all 26 slots are filled, select **vs RHP** or **vs LHP** to set the order and bench for that opposing starter. Both orders initially match. Use **Start** to promote a reserve and use the arrows to reorder hitters. **Optimize** maximizes combined projected OPS while filling every position and orders the nine by projected OPS. **Copy from** replaces the selected order with the other one. The rotation and bullpen are shared.
 
-A roster replacement applies to both orders. If the new player cannot cover the other order’s position, that order is optimized again. Removing a card in Sandbox returns the roster to a single draft based on the visible order. Replace the player directly to keep separate orders. Older saves use one order against both hands until edited.
+A roster replacement applies to both orders. If the new player cannot cover the other order’s position, that order is optimized again. Removing a card in Sandbox returns the roster to a single draft based on the visible order. Replace the player directly to keep separate orders.
 
 In the explorer and franchise picker, choose Overall or a split. LHP and RHP identify opposing pitchers. LHB and RHB identify opposing batters. Pitching split percentages use batters faced (BF), including K-BB% for strikeout rate minus walk rate. Historical stats show recorded outcomes. Projected stats account for sample size and the selected era. The starting order stays in place after a pitching change. Pinch hitters and switch hitters respond to the new pitcher.
 
@@ -34,11 +34,13 @@ Each manager has one career record across all teams and eras, including seasons 
 
 Starter workloads and pinch-hitter use are compared with the league in the same seasons under the same DH rules. A quick hook gives relievers more work and can leave them tired the next day. A pinch-hitter usage rating of 120% means the manager historically used 20% more pinch hitters than expected. Frequent bench users accept a smaller projected advantage. These settings approximate career tendencies. Wins and losses do not boost player ratings.
 
-The picker shows steal attempts and sacrifice bunts as percentages of league average. A manager at 125% for steal attempts sends runners more often. Managers weigh each runner’s steal history, the score, inning, outs and the hitter’s power against the current pitcher. A frequent base stealer in a tie gets more chances than a cautious runner protecting a large lead. Stealing third with two outs is discouraged. The manager influences how often runners go. Once a runner goes, his success rate across all clubs in his source decade adjusts the odds for that base and situation. Small samples lean toward league average. Runners without attempts use the situation’s usual odds. The Sandbox player details show actual steals and attempts before this adjustment.
+The picker shows steal attempts and sacrifice bunts as percentages of league average. A manager at 125% for steal attempts sends runners more often. Managers weigh each runner’s steal history, the score, inning, outs and the hitter’s power against the current pitcher. A frequent base stealer in a tie gets more chances than a cautious runner protecting a large lead. Stealing third with two outs is discouraged. The manager influences how often runners go. The current pitcher and catcher also affect whether runners go. Sandbox player details show steal attempts against each defender as a percentage of expected attempts. For example, 80% means runners attempted 20% fewer steals than expected for the same seasons, occupied bases and outs. The pitcher carries twice the weight of the catcher in this decision.
+
+Once a runner goes, the pitcher on the mound has the most influence on success, followed by the runner and then the active catcher. The game weights their relative odds at 50%, 35% and 15% respectively. These weights are simulation settings. Each rating pools all clubs in the player’s source decade and leans toward league average for small samples. The current pitcher’s rating applies even if someone else allowed the runner to reach. Sandbox player details show the historical totals before adjustment.
 
 Sacrifices are more likely when a single run matters, particularly in a late tie with nobody out and a weak hitter at the plate. Strong matchups, large margins and an out already recorded discourage bunting. Managers never sacrifice with two outs. Recorded sacrifice hits approximate bunt use because team totals omit failed attempts. These tendencies apply to your team during the regular season and playoffs.
 
-Choose League average for neutral tendencies. Existing saves retain their original strategy.
+Choose League average for neutral tendencies.
 
 ## Bench and pinch hitting
 
@@ -60,7 +62,7 @@ The inning tracks outs and occupied bases. Three out counts and eight possible a
 
 ## Local saves
 
-The browser stores the roster, seed and progress for each mode. Reloading replays the season with the current data and rules. During development, changes can alter results or make existing saves unreadable. Older 22-slot rosters keep their selections and gain four bench slots. Complete rosters receive automatic bench picks. Replayed results may change.
+The browser stores the roster, seed and progress for each mode. Reloading replays the season with the current data and rules. During development, changes can alter results or make existing saves unreadable.
 
 If a save cannot be read, autosave pauses for that mode. You can reset the save or switch modes. If another tab has changed the save, reload its progress before continuing.
 

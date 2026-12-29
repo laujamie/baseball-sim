@@ -47,6 +47,7 @@ export function createWindow(
         ...base,
         role: c.role,
         work,
+        holdRunners: c.holdRunners,
         ...pitchingProfile(factors, work, c),
       };
     });

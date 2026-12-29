@@ -39,4 +39,18 @@ Player tendencies pool the source decade across clubs. Steal attempts are compar
 
 ## Individual steal success
 
-The import pools SB and CS across all teams in a player's source decade. The success estimate is `(SB + 20 × league success rate) / (SB + CS + 20)`. The engine divides the resulting odds by that decade’s league odds and applies the ratio to the target era's steal outcomes for the same base, outs and event. It rescales successful and unsuccessful plays together to preserve total attempt probability. A table with only one recorded outcome keeps that outcome. Rules version 4 enables individual success for new seasons.
+The import pools SB and CS across all teams in a player's source decade. The success estimate is `(SB + 20 × league success rate) / (SB + CS + 20)`. The engine divides the resulting odds by that decade’s league odds and applies the ratio to the target era's steal outcomes for the same base, outs and event. It rescales successful and unsuccessful plays together to preserve total attempt probability. A table with only one recorded outcome keeps that outcome.
+
+## Catcher defense
+
+The importer pools Retrosheet fielding rows at catcher (position 2) across clubs in each source decade. The historical rate is caught stealing divided by stolen bases allowed plus caught stealing. The engine adds 60 league-average attempts to moderate small samples because pitchers also influence these outcomes. Missing catcher assignments and zero attempts give a neutral multiplier for success.
+
+## Three-factor steal success
+
+The engine uses the active pitcher’s Retrosheet `p_cs` and `p_sb` across all clubs and pitching roles in the source decade. It adds 20 league-average attempts before calculating relative caught-stealing odds. For each base and game situation the engine multiplies historical steal odds by `runnerOdds^0.35 / (pitcherCaughtOdds^0.50 × catcherCaughtOdds^0.15)`. The exponents are design weights on log odds. They rank equally sized changes in each rating and do not represent estimated shares of responsibility. Missing ratings contribute a multiplier of one. These caught-stealing ratings only affect success.
+
+## Steal attempts against the defense
+
+The importer compares the number of steal attempts against each pitcher and catcher with the expected count for the same opportunities. The importer counts regular-season plays with runners on base that finish a plate appearance or include a steal attempt. It counts each stolen base or caught stealing, including multiple runners on a play. For each season, it groups plays by occupied bases and outs, then credits the active pitcher and catcher with the league average attempts for each opportunity. Ratings pool all clubs in a source decade and use `(actual + 20) / (expected + 20)` to stabilize small samples.
+
+Because the same play counts for both defenders, the simulation blends their ratings using `(pitcherRatio² × catcherRatio)^(1/3)`. This gives the pitcher twice the weight on the log scale. The result multiplies the existing attempt weights for both steals and caught stealing. Missing ratings are neutral. These historical rates also reflect teammates and opponents.

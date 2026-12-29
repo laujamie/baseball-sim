@@ -65,7 +65,6 @@ export type Transition = ReturnType<typeof resolve> & {
 };
 export type Rules = {
   automaticRunner: boolean;
-  situationalRunning?: boolean;
   situations?: Rates[];
   transition: (
     event: Event | "run",
@@ -108,6 +107,7 @@ export function simulate(
     arm = [0, 0];
   const order = teams.map((t) => t.lineup.map((_, i) => i));
   const hitters = teams.map((t) => [...t.lineup, ...(t.bench ?? [])]);
+  const catcherSlots = teams.map((t) => t.positions?.indexOf("C") ?? -1);
   const tables = teams.map((team) => {
     if (
       team.lineup.length !== lineupSize ||
@@ -133,6 +133,12 @@ export function simulate(
       offense.runs > defense.runs
     )
       break;
+    // The fielding slot stays fixed when a reserve takes over behind the plate.
+    const catcherSlot = catcherSlots[field];
+    const catcher =
+      catcherSlot >= 0
+        ? hitters[field][order[field][catcherSlot]].tendencies?.catcher
+        : undefined;
     const reachedOnError = new Set<Runner>();
     let missedOuts = 0;
     let outs = 0,
@@ -225,6 +231,10 @@ export function simulate(
           inning,
           lead: offense.runs - defense.runs,
           hitters: hitters[side],
+          catcherOdds: catcher?.caughtOdds,
+          catcherAttempts: catcher?.attemptRatio,
+          pitcherAttempts: staff[owner].holdRunners?.attemptRatio,
+          pitcherOdds: staff[owner].holdRunners?.caughtOdds,
           rates,
           era,
           walkoff: Number.isFinite(needed),
@@ -239,9 +249,7 @@ export function simulate(
           random,
           needed,
           teams[side].tactics,
-          rules.situationalRunning
-            ? situationFor(ratesFor(runner.slot))
-            : undefined,
+          situationFor(ratesFor(runner.slot)),
         );
         if (move) {
           pitch.outs += move.outs - outs;
@@ -320,9 +328,7 @@ export function simulate(
           random,
           needed,
           teams[side].tactics,
-          rules.situationalRunning && (event === "GO" || event === "K")
-            ? situationFor(rates)
-            : undefined,
+          event === "GO" || event === "K" ? situationFor(rates) : undefined,
         ) ?? resolve(event, bases, outs, runner, random, needed);
       bat.PA++;
       pitch.BF++;

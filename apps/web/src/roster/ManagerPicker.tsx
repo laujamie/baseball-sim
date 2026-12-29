@@ -36,10 +36,6 @@ export function ManagerPicker({
   const [sort, rank] = useState("name");
   const selected = game.manager ?? "balanced";
   const manager = managers[selected];
-  const fallback =
-    selected === "balanced"
-      ? "Standard starter workload · "
-      : "Saved strategy · ";
   const term = normalizeSearch(query.trim());
   const list = open
     ? managerChoices
@@ -144,7 +140,7 @@ export function ManagerPicker({
             {manager.style} ·{" "}
           </>
         ) : (
-          fallback
+          "Standard starter workload · "
         )}
         {benchUse(manager.benchRatio)}
       </p>

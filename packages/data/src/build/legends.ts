@@ -50,6 +50,7 @@ export function createFranchise(
           share: c.share,
           factors,
           work,
+          holdRunners: c.holdRunners,
           ...pitchingProfile(factors, work, c),
         };
       });

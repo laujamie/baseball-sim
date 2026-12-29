@@ -1,4 +1,8 @@
-import { stealFactor, buntFactor } from "./manager/tactics.ts";
+import {
+  stealFactor,
+  buntFactor,
+  stealSuccessOdds,
+} from "./manager/tactics.ts";
 import type { Bases } from "./model.ts";
 import { baseOutState, type Rules } from "./simulate.ts";
 type Entry =
@@ -35,19 +39,13 @@ export type RunningProfile = {
   tables: TransitionData;
   situations: NonNullable<Rules["situations"]>;
 };
-export function eraRules(
-  profile: RunningProfile,
-  individualSteals = true,
-): Rules {
+export function eraRules(profile: RunningProfile): Rules {
   return {
-    ...runnerRules(profile.tables, individualSteals),
+    ...runnerRules(profile.tables),
     situations: profile.situations,
   };
 }
-export function runnerRules(
-  data: TransitionData,
-  individualSteals = true,
-): Rules {
+export function runnerRules(data: TransitionData): Rules {
   const tables = new Map<
     string,
     {
@@ -89,7 +87,6 @@ export function runnerRules(
   }
   return {
     automaticRunner: true,
-    situationalRunning: true,
     transition(event, bases, outs, batter, random, needed, tactics, situation) {
       const state = baseOutState(bases, outs);
       const table = tables.get(state + ":" + event);
@@ -124,9 +121,8 @@ export function runnerRules(
             if (from !== undefined) {
               weight *= attempts?.[from] ?? steal;
               const runner = bases[from];
-              if (individualSteals && runner && situation) {
-                const odds =
-                  situation.hitters[runner.slot].tendencies?.stealOdds ?? 1;
+              if (runner && situation) {
+                const odds = stealSuccessOdds(situation, runner.slot);
                 const all = table.byBase[from];
                 const safe = table.successful[from];
                 // Keep the total weight for this base constant. A sparse table

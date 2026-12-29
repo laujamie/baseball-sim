@@ -121,7 +121,7 @@ test("runner success changes the steal split without changing attempt frequency"
   for (const odds of [0.5, 2]) {
     const rolls = outcomes(odds);
     assert.equal(rolls.none, normal.none);
-    const expected = (6 * odds) / (6 * odds + 2);
+    const expected = (6 * odds ** 0.35) / (6 * odds ** 0.35 + 2);
     assert.ok(Math.abs(rolls.sb2 / (rolls.sb2 + rolls.cs2) - expected) < 0.005);
   }
 });
@@ -141,7 +141,7 @@ test("a strikeout steal of third uses the runner on second, including in a doubl
       [runner, { slot: 1, owner: 0 }, null],
       0,
       hitter,
-      () => 0.6,
+      () => 0.54,
       Infinity,
       undefined,
       {
@@ -156,4 +156,66 @@ test("a strikeout steal of third uses the runner on second, including in a doubl
   assert.equal(result(1)?.tag, "sb3");
   assert.equal(result(0)?.tag, "cs3");
   assert.equal(result(2)?.tag, "cs3");
+});
+
+test("catcher defense changes steal success without affecting attempts", () => {
+  const normal = counts("run", 1, 1, tied);
+  const strong = counts("run", 1, 1, { ...tied, catcherOdds: 2 });
+  const weak = counts("run", 1, 1, { ...tied, catcherOdds: 0.5 });
+  assert.equal(strong.none, normal.none);
+  assert.equal(weak.none, normal.none);
+  assert.ok(strong.cs2 > normal.cs2 && normal.cs2 > weak.cs2);
+});
+
+test("equal changes in relative odds have the largest effect for pitchers, then runners, then catchers", () => {
+  const normal = counts("run", 1, 1, tied);
+  const pitcher = counts("run", 1, 1, { ...tied, pitcherOdds: 2 });
+  const catcher = counts("run", 1, 1, { ...tied, catcherOdds: 2 });
+  const runner = counts("run", 1, 1, {
+    ...tied,
+    hitters: [
+      { ...tied.hitters[0], tendencies: { steal: 1, bunt: 1, stealOdds: 0.5 } },
+      tied.hitters[1],
+    ],
+  });
+  for (const outcome of [pitcher, runner, catcher])
+    assert.equal(outcome.none, normal.none);
+  assert.ok(
+    pitcher.cs2 > runner.cs2 &&
+      runner.cs2 > catcher.cs2 &&
+      catcher.cs2 > normal.cs2,
+  );
+});
+
+test("pitchers deter more attempts than catchers without changing success on an attempt", () => {
+  const normal = counts("run", 1, 1, tied);
+  const pitcher = counts("run", 1, 1, { ...tied, pitcherAttempts: 0.5 });
+  const catcher = counts("run", 1, 1, { ...tied, catcherAttempts: 0.5 });
+  const both = counts("run", 1, 1, {
+    ...tied,
+    pitcherAttempts: 0.5,
+    catcherAttempts: 0.5,
+  });
+  const permissive = counts("run", 1, 1, {
+    ...tied,
+    pitcherAttempts: 1.5,
+    catcherAttempts: 1.5,
+  });
+  assert.ok(
+    both.none > pitcher.none &&
+      pitcher.none > catcher.none &&
+      catcher.none > normal.none &&
+      normal.none > permissive.none,
+  );
+  for (const trial of [normal, pitcher, catcher, both, permissive]) {
+    assert.ok(Math.abs(trial.sb2 / (trial.sb2 + trial.cs2) - 0.75) < 0.01);
+  }
+  assert.deepEqual(
+    counts("run", 1, 1, { ...tied, pitcherAttempts: 1, catcherAttempts: 1 }),
+    normal,
+  );
+  assert.deepEqual(
+    counts("GO", 1, 1, { ...tied, pitcherAttempts: 2, catcherAttempts: 2 }),
+    counts("GO", 1, 1, tied),
+  );
 });

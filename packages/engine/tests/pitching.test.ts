@@ -21,11 +21,7 @@ function pitcher(id: number): Staff {
     quality: 0,
   };
 }
-function manager(
-  history: History = new Map(),
-  profile?: Manager,
-  legacy = false,
-) {
+function manager(history: History = new Map(), profile?: Manager) {
   const closer = { ...pitcher(2), closer: 1 };
   return manage(
     {
@@ -38,7 +34,6 @@ function manager(
     10,
     42,
     profile,
-    legacy,
   );
 }
 const unused = { BF: 0, outs: 0, R: 0, BB: 0, H: 0 };
@@ -122,48 +117,19 @@ test("the next three hitters can change the choice between otherwise equal relie
   assert.equal(choice("L"), "L");
 });
 
-test("legacy saves retain starter targets and first pinch-hit opportunities", async () => {
-  const { era } = await import("./fixtures.ts");
-  function thresholds(profile?: Manager) {
-    const { team } = manager(new Map(), profile, true);
-    const hook = Array.from({ length: 40 }, (_, BF) => BF).find(
+test("the selected manager shifts the starter workload target", () => {
+  function hook(profile?: Manager) {
+    const { team } = manager(new Map(), profile);
+    return Array.from({ length: 40 }, (_, BF) => BF).find(
       (BF) =>
         team.selectPitcher!({
           ...ninth,
           lines: [{ ...unused, BF }, unused, unused],
         }) !== 0,
     )!;
-    const pinchHit = [5, 6, 7, 8, 9].find(
-      (inning) =>
-        team.selectBatter!({
-          inning,
-          lead: 0,
-          outs: 1,
-          bases: [null, null, null],
-          current: 0,
-          candidates: [1],
-          reserves: 4,
-          neutralRates: () => era,
-          rates: (i) =>
-            i ? { ...era, HR: era.HR + 0.05, K: era.K - 0.05 } : era,
-        }) === 1,
-    );
-    return { hook, pinchHit };
   }
-  const baseline = thresholds();
-  assert.deepEqual(thresholds("balanced"), baseline);
-  assert.equal(baseline.pinchHit, 7);
-  assert.ok(thresholds("cashk001").hook < baseline.hook);
-  assert.equal(thresholds("cashk001").pinchHit, 6);
-  assert.equal(thresholds("baked002").pinchHit, 8);
-  assert.deepEqual(thresholds("aggressive"), {
-    hook: baseline.hook - 3,
-    pinchHit: 6,
-  });
-  assert.deepEqual(thresholds("patient"), {
-    hook: baseline.hook + 3,
-    pinchHit: 8,
-  });
+  assert.equal(hook("balanced"), hook());
+  assert.ok(hook("cashk001") < hook());
 });
 
 test("manager choices pool full careers and exclude short stints", () => {

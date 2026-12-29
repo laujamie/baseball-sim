@@ -110,7 +110,12 @@ def read_year(year):
             schedules[team].append([starter, *order])
         assert sum(map(len, schedules.values())) == 2 * len(games)
         positions = defaultdict(set)
+        catchers = defaultdict(Counter)
         for r in rows("fielding"):
+            if r["d_pos"] == "2" and r["stattype"] == "value":
+                catchers[player_id(r["id"])].update(
+                    caught=int(r["d_cs"]), allowed=int(r["d_sb"])
+                )
             if r["d_pos"] in POSITIONS:
                 positions[r["team"], r["id"]].add(POSITIONS[r["d_pos"]])
         lead_at_pitcher_entry = {}
@@ -131,9 +136,33 @@ def read_year(year):
         fields = list(
             map(header.index, "k walk hbp single double triple hr ab sf".split())
         )
+        catcher, first, second, third = map(
+            header.index, "f2 br1_pre br2_pre br3_pre".split()
+        )
+        steals = [header.index(k) for k in "sb2 sb3 sbh cs2 cs3 csh".split()]
+        chances = Counter()
+        tries = Counter()
+        exposure = defaultdict(Counter)
+        observed = Counter()
         for play in reader:
             if play[gid] not in games:
                 continue
+            # Compare the active battery with the same season and base-out state.
+            if play[first] or play[second] or play[third]:
+                attempts = sum(play[i] == "1" for i in steals)
+                if attempts or play[pa] == "1":
+                    state = (
+                        play[before],
+                        bool(play[first]),
+                        bool(play[second]),
+                        bool(play[third]),
+                    )
+                    chances[state] += 1
+                    tries[state] += attempts
+                    for position, code in (("P", play[arm]), ("C", play[catcher])):
+                        if code:
+                            exposure[position, code][state] += 1
+                            observed[position, code] += attempts
             key = play[gid], play[arm]
             if play[pa] == "1":
                 throws = play[ph]
@@ -183,6 +212,8 @@ def read_year(year):
                     s["attempts"] += int(r["b_sb"]) + int(r["b_cs"])
                     s["sacrifices"] += int(r["b_sh"])
                 else:
+                    s["caught"] += int(r["p_cs"])
+                    s["allowed"] += int(r["p_sb"])
                     s["battersFaced"] += int(r["p_bfp"])
                     s["outs"] += int(r["p_ipouts"])
                     s["er"] += int(r["p_er"])
@@ -244,6 +275,12 @@ def read_year(year):
                     positions=sorted(positions[team, code]),
                 )
             )
+        attempt_rates = {}
+        for (pos, code), states in exposure.items():
+            expected = sum(
+                n * tries[state] / chances[state] for state, n in states.items()
+            )
+            attempt_rates[pos, player_id(code)] = (observed[pos, code], expected)
         assert len(clubs) == 30
         print(year, len(games), n, round(share, 4), flush=True)
         return (
@@ -259,6 +296,8 @@ def read_year(year):
             ),
             clubs,
             dict(schedules=schedules, wins=wins),
+            catchers,
+            attempt_rates,
         )
 
 
@@ -270,8 +309,16 @@ def build_decade(decade):
     positions = defaultdict(set)
     ids = {}
     lines = []
+    catching = defaultdict(Counter)
+    attempt_totals = defaultdict(Counter)
     with ProcessPoolExecutor(4) as pool:
-        for year, (league, clubs, roster) in zip(years, pool.map(read_year, years)):
+        for year, (league, clubs, roster, catchers, rates) in zip(
+            years, pool.map(read_year, years)
+        ):
+            for key, (actual, expected) in rates.items():
+                attempt_totals[key].update(actual=actual, expected=expected)
+            for pid, counts in catchers.items():
+                catching[pid].update(counts)
             rosters[year] = roster
             annual[year] = league
             for team, rows in clubs.items():
@@ -284,6 +331,7 @@ def build_decade(decade):
                     positions[f"{decade}/{team}/{pid}"].update(row["positions"])
     # Pool across clubs in this decade. Shrink short stints toward league rates.
     runners = defaultdict(Counter)
+    pitching = defaultdict(Counter)
     for (_, pid, role), stat in totals.items():
         if role == "bat":
             runners[pid].update(
@@ -296,11 +344,34 @@ def build_decade(decade):
                 sacrifices=stat["sacrifices"],
                 pa=stat["plateAppearances"],
             )
+        else:
+            pitching[pid].update(caught=stat["caught"], allowed=stat["allowed"])
     league = Counter()
     for counts in runners.values():
         league.update(counts)
 
     league_success = league["stolen"] / league["attempts"]
+
+    def defense_profiles(records, prior, position):
+        total = sum(records.values(), Counter())
+        baseline = total["caught"] / (total["caught"] + total["allowed"])
+        profiles = {}
+        for pid, counts in records.items():
+            attempts = counts["caught"] + counts["allowed"]
+            rate = (counts["caught"] + prior * baseline) / (attempts + prior)
+            volume = attempt_totals[position, pid]
+            profiles[pid] = dict(
+                attemptRatio=round(
+                    (volume["actual"] + 20) / (volume["expected"] + 20), 4
+                ),
+                caught=counts["caught"],
+                attempts=attempts,
+                caughtOdds=round((rate / (1 - rate)) / (baseline / (1 - baseline)), 4),
+            )
+        return profiles
+
+    catchers = defense_profiles(catching, 60, "C")
+    pitchers = defense_profiles(pitching, 20, "P")
 
     def tendencies(pid):
         line = runners[pid]
@@ -312,6 +383,7 @@ def build_decade(decade):
             league_success / (1 - league_success)
         )
         return dict(
+            **({"catcher": catchers[pid]} if pid in catching else {}),
             stolen=line["stolen"],
             attempts=line["attempts"],
             stealOdds=round(relative_odds, 4),
@@ -325,6 +397,8 @@ def build_decade(decade):
         c["retro"] = ids[c["id"]]
         if c["role"] == "bat":
             c["tendencies"] = tendencies(c["id"])
+        else:
+            c["holdRunners"] = pitchers[c["id"]]
         stat = totals[c["team"], c["id"], c["role"]]
         c["totals"] = [
             stat["hits"],
@@ -351,7 +425,7 @@ def build_decade(decade):
                     **(
                         {"tendencies": tendencies(row["player"]["id"])}
                         if role == "bat"
-                        else {}
+                        else {"holdRunners": pitchers[row["player"]["id"]]}
                     ),
                     year=year,
                     name=row["player"]["fullName"],

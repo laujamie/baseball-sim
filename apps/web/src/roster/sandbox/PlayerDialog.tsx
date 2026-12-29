@@ -57,6 +57,11 @@ export function PlayerDialog({
       formatStat("ERA", historical.ERA) +
       " ERA";
   const running = activeCard?.tendencies;
+  const catcher = running?.catcher;
+  const pitching =
+    activeCard && activeCard.role !== "bat"
+      ? activeCard.holdRunners
+      : undefined;
   const fields = columns(bat, false, side).slice(1);
   const comparable = pinned && (pinned.role === "bat") === bat;
   const pinnedStats = comparable ? cardStats(pinned, era, false, side) : {};
@@ -91,6 +96,38 @@ export function PlayerDialog({
                     : "No attempts"}
                 </p>
               )}
+            {bat && catcher && (
+              <p>
+                Caught stealing as catcher, all clubs,{" "}
+                {period(activeCard.source)} ·{" "}
+                {catcher.attempts
+                  ? `${catcher.caught} of ${catcher.attempts} (${((100 * catcher.caught) / catcher.attempts).toFixed(1)}%)`
+                  : "No attempts"}
+                {catcher.attemptRatio !== undefined && (
+                  <>
+                    <br />
+                    Steal attempts against ·{" "}
+                    {Math.round(catcher.attemptRatio * 100)}% of expected
+                  </>
+                )}
+              </p>
+            )}
+            {pitching && (
+              <p>
+                Caught stealing while pitching, all clubs,{" "}
+                {period(activeCard.source)} ·{" "}
+                {pitching.attempts
+                  ? `${pitching.caught} of ${pitching.attempts} (${((100 * pitching.caught) / pitching.attempts).toFixed(1)}%)`
+                  : "No attempts"}
+                {pitching.attemptRatio !== undefined && (
+                  <>
+                    <br />
+                    Steal attempts against ·{" "}
+                    {Math.round(pitching.attemptRatio * 100)}% of expected
+                  </>
+                )}
+              </p>
+            )}
             <table>
               <thead>
                 <tr>

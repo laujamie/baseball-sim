@@ -26,11 +26,8 @@ export function season(
   hard = false,
   vsLeft?: Order,
   managerId?: Manager,
-  managerRules: 0 | 1 | 2 | 3 | 4 = 4,
 ) {
-  const rules = eraRules(eraWindow.running, managerRules >= 4);
-  rules.situationalRunning = managerRules >= 3;
-  const legacyPinchHitting = managerRules < 2;
+  const rules = eraRules(eraWindow.running);
   const random = seeded(seed);
   const year = eraWindow.draws[Math.floor(random() * eraWindow.draws.length)];
   const field = {
@@ -86,14 +83,7 @@ export function season(
       const opponent = managers.get(name);
       if (opponent) {
         const card = opponent.prepare(day, club.history, postseason);
-        return manage(
-          { ...card, name },
-          club.history,
-          day,
-          drawSeed(random),
-          undefined,
-          legacyPinchHitting,
-        );
+        return manage({ ...card, name }, club.history, day, drawSeed(random));
       }
       let starter = club.next++ % rotationSize;
       if (postseason) {
@@ -113,7 +103,6 @@ export function season(
         day,
         drawSeed(random),
         name === team ? managerId : undefined,
-        legacyPinchHitting,
       );
     });
     const userSide = [away, home].indexOf(team);
@@ -129,8 +118,6 @@ export function season(
         battingOrder,
       });
     }
-    if (managerRules === 0 && userSide >= 0)
-      sides[userSide].team.tactics = undefined;
     const game = simulate(
       [sides[0].team, sides[1].team],
       eraWindow.era,
@@ -300,7 +287,6 @@ export function season(
   return {
     stages,
     hard,
-    managerRules,
     nextSeries,
     races: () => races(standings()),
     activeRound,

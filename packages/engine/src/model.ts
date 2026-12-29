@@ -13,6 +13,12 @@ export const events = [
 export type Event = (typeof events)[number];
 export type Rates = Record<Event, number>;
 export type Hand = "L" | "R" | "B";
+export type StealDefense = {
+  caught: number;
+  attempts: number;
+  caughtOdds: number;
+  attemptRatio?: number;
+};
 export type Player = {
   tendencies?: {
     steal: number;
@@ -20,6 +26,7 @@ export type Player = {
     stolen?: number;
     attempts?: number;
     stealOdds?: number;
+    catcher?: StealDefense;
   };
   hand?: Hand;
   contrast?: number[];
@@ -29,7 +36,7 @@ export type Player = {
   factors: Partial<Rates>;
 };
 // Pitcher factors measure outcomes allowed, so a lower HR factor is better.
-export type Pitcher = Player & { limit: number };
+export type Pitcher = Player & { limit: number; holdRunners?: StealDefense };
 export type Decision = {
   upcoming?: Player[];
   era?: Rates;

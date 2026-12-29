@@ -17,7 +17,6 @@ export function manage(
   day: number,
   seed: number,
   manager: Manager = "balanced",
-  legacyPinchHitting = false,
 ) {
   const profile = managers[manager];
   const { staff, selectPitcher, finish } = preparePitching(
@@ -33,8 +32,7 @@ export function manage(
     lineup: card.lineup,
     bench: card.bench,
     positions: card.positions,
-    selectBatter: (decision) =>
-      selectBatter(decision, profile.benchRatio, legacyPinchHitting),
+    selectBatter: (decision) => selectBatter(decision, profile.benchRatio),
     staff,
     selectPitcher,
   };

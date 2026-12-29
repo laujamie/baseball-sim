@@ -5,10 +5,22 @@ export type Situation = {
   inning: number;
   lead: number;
   hitters: Player[];
+  catcherOdds?: number;
+  pitcherOdds?: number;
+  pitcherAttempts?: number;
+  catcherAttempts?: number;
   rates: Rates;
   era: Rates;
   walkoff: boolean;
 };
+
+// Relative log-odds weights. Defensive ratings measure the odds of an out.
+export function stealSuccessOdds(s: Situation, slot: number) {
+  const runner = s.hitters[slot].tendencies?.stealOdds ?? 1;
+  const catcher = s.catcherOdds ?? 1;
+  const pitcher = s.pitcherOdds ?? 1;
+  return runner ** 0.35 / (pitcher ** 0.5 * catcher ** 0.15);
+}
 
 function offense(r: Rates) {
   return r.BB + r.HBP + 2 * r["1B"] + 3 * r["2B"] + 4 * r["3B"] + 5 * r.HR;
@@ -32,8 +44,13 @@ export function stealFactor(
   const urgency = tyingRun || s.lead === 0 ? 1 + 0.45 * late : 1;
   const risk = outs === 2 && from === 1 ? 1 - 0.7 * late : 1;
   const power = Math.max(0.55, 1 - 5 * (s.rates.HR - s.era.HR));
+  // Each attempt is observed against both defenders. Blend the two rates
+  // instead of applying both in full, with more weight on the pitcher.
+  const battery = Math.cbrt(
+    (s.pitcherAttempts ?? 1) ** 2 * (s.catcherAttempts ?? 1),
+  );
   // Offset the drop in overall attempts from suppressing lopsided games.
-  return 1.4 * Math.min(6, activity) * close * urgency * risk * power;
+  return 1.4 * Math.min(6, activity) * close * urgency * risk * power * battery;
 }
 
 export function buntFactor(s: Situation, slot: number, outs: number) {

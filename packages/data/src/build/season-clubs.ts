@@ -54,6 +54,7 @@ export function seasonClubs(
               ...p,
               work,
               games: line.games,
+              holdRunners: line.holdRunners,
               ...pitchingProfile(p.factors, work, usage),
             };
           });

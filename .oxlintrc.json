@@ -1,8 +1,16 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "oxc", "unicorn"],
-  "jsPlugins": ["./apps/web/react-lint.js"],
+  "jsPlugins": ["./apps/web/react-lint.js", "./scripts/season-lint.js"],
   "overrides": [
+    {
+      "files": [
+        "packages/game/src/**/*.{ts,js}",
+        "packages/engine/src/**/*.{ts,js}",
+        "apps/web/src/app/**/*.{ts,tsx,js,jsx}"
+      ],
+      "rules": { "eras/no-season-compat": "error" }
+    },
     {
       "files": ["apps/web/src/**/*.{js,jsx,ts,tsx}"],
       "rules": { "web/require-memoization": "error" }
