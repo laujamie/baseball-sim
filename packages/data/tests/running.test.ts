@@ -103,7 +103,7 @@ test("starter and reliever cards share hold ratings across clubs within a decade
   }
 });
 
-test("game data import rejects incomplete ratings across roster types", () => {
+test("game data import rejects invalid rosters and ratings", () => {
   const era = windows[0];
   const card = era.pool.find((c) => c.role === "bat")!;
   const club = era.legends.LAD;
@@ -111,6 +111,8 @@ test("game data import rejects incomplete ratings across roster types", () => {
   const season = era.seasons[year].LAD;
   function sample() {
     return structuredClone({
+      d: era.d,
+      era: era.era,
       average: era.average,
       pool: [card],
       legends: { LAD: club },
@@ -121,6 +123,30 @@ test("game data import rejects incomplete ratings across roster types", () => {
   let window = sample();
   assert.doesNotThrow(load);
 
+  window.seasons[year].LAD.starts[0].pop();
+  assert.throws(load, /Incomplete lineup/);
+
+  window = sample();
+  window.seasons[year].LAD.starts[0][0] = -1;
+  assert.throws(load, /Incomplete lineup/);
+
+  window = sample();
+  window.legends.LAD.rotation.pop();
+  assert.throws(load, /Invalid roster/);
+
+  window = sample();
+  window.era.HR = -0.01;
+  assert.throws(load, { message: "Invalid HR rate for " + era.d + "s" });
+
+  window = sample();
+  Reflect.deleteProperty(window.era, "K");
+  assert.throws(load, /Invalid K rate/);
+
+  window = sample();
+  window.era.BB = NaN;
+  assert.throws(load, /Invalid BB rate/);
+
+  window = sample();
   Reflect.deleteProperty(window.pool[0].tendencies, "stealOdds");
   assert.throws(load, { message: "Invalid tendencies for " + card.name });
 

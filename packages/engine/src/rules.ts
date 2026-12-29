@@ -1,3 +1,5 @@
+import type { Team } from "./model.ts";
+
 export const battingPositions = [
   "C",
   "1B",
@@ -23,6 +25,17 @@ export const automaticRunnerFrom = 2020;
 export const gamesPerSeason = 162;
 export const playoffTeams = 12;
 export const playoffRounds = 4;
+
+// Standalone simulations can build a team here. Season rosters are checked
+// when their lineups and rotations are assembled.
+export function createTeam(team: Team): Team {
+  if (team.lineup.length !== lineupSize)
+    throw Error("Invalid lineup for " + team.name);
+  if (team.bench && team.bench.length > benchSize)
+    throw Error("Oversized bench for " + team.name);
+  if (!team.staff.length) throw Error("Missing pitcher for " + team.name);
+  return team;
+}
 
 // Historical orders lack fielding assignments. Match as many fielders as possible
 // before assigning the DH. Leave unmatched all-decade slots ineligible for swaps.

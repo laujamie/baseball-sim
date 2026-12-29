@@ -1,4 +1,4 @@
-import { checkSourceRatings } from "../ratings/validate.ts";
+import { checkRates, checkSourceRatings } from "../ratings/validate.ts";
 import { type TransitionData, events, type Rates } from "@eras/engine";
 import { seasonClubs, type TeamRecords } from "./season-clubs.ts";
 import { platoonModel } from "../ratings/platoon.ts";
@@ -39,6 +39,8 @@ function readDecade(decade: number) {
   );
   if (!input.cards[0]?.totals)
     throw Error("Missing card totals. Run pnpm data:retro.");
+  for (const [year, season] of Object.entries(input.annual))
+    checkRates(season.era, "rate for " + year);
   input.history = input.history.filter(
     (row) => row.role !== "rp" || row.pa > 0,
   );
@@ -97,6 +99,7 @@ export function loadDecade(decade: number) {
       seasons.reduce((n, s) => n + s.pa * s.era[e], 0) / volume,
     ]),
   ) as Rates;
+  checkRates(era, "rate for " + decade + "s");
   const total = (field: "ab" | "sf" | "outs" | "er") =>
     seasons.reduce((sum, s) => sum + s[field], 0);
   const outs = total("outs");

@@ -1,10 +1,5 @@
 import type { Situation } from "./manager/tactics.ts";
-import {
-  benchSize,
-  lineupSize,
-  regulationInnings,
-  outsPerInning,
-} from "./rules.ts";
+import { lineupSize, regulationInnings, outsPerInning } from "./rules.ts";
 import { seeded } from "./random.ts";
 import { matchup, sample } from "./matchup.ts";
 import {
@@ -131,15 +126,6 @@ function recordPlateAppearance(
   bat.RBI += result.rbi ?? result.scored.length;
 }
 
-function checkTeam(team: Team) {
-  if (
-    team.lineup.length !== lineupSize ||
-    (team.bench?.length ?? 0) > benchSize ||
-    !team.staff.length
-  )
-    throw Error("Invalid team");
-}
-
 const maxGameEvents = 100_000;
 const maxInnings = 500;
 const maxHalfInningRuns = 10_000;
@@ -159,16 +145,15 @@ export function simulate(
   const order = teams.map((t) => t.lineup.map((_, i) => i));
   const hitters = teams.map((t) => [...t.lineup, ...(t.bench ?? [])]);
   const catcherSlots = teams.map((t) => t.positions?.indexOf("C") ?? -1);
-  const tables = teams.map((team, side) => {
-    checkTeam(team);
-    return hitters[side].map(() => [] as Rates[]);
-  });
+  const tables = hitters.map((lineup) => lineup.map(() => [] as Rates[]));
   const neutral = teams.map(() => [] as Rates[]);
   let gameEvents = 0;
   for (let half = 0; ; half++) {
     const inning = Math.floor(half / 2) + 1,
       side = half % 2,
       field = 1 - side;
+    if (inning > maxInnings)
+      throw Error("Non-terminating game. Inning limit exceeded.");
     const offense = boxes[side],
       defense = boxes[field];
     const canWalkOff = side === 1 && inning >= regulationInnings;
@@ -191,12 +176,8 @@ export function simulate(
       };
     offense.innings.push(0);
     while (outs < outsPerInning) {
-      if (
-        ++gameEvents > maxGameEvents ||
-        inning > maxInnings ||
-        offense.innings[inning - 1] > maxHalfInningRuns
-      )
-        throw Error("Non-terminating game. Check event factors.");
+      if (++gameEvents > maxGameEvents)
+        throw Error("Non-terminating game. Event limit exceeded.");
       const staff = teams[field].staff;
       const current = arm[field],
         select = teams[field].selectPitcher;
@@ -252,6 +233,10 @@ export function simulate(
             responsible.ER++;
           offense.runs++;
           offense.innings[inning - 1]++;
+          if (offense.innings[inning - 1] > maxHalfInningRuns)
+            throw Error(
+              "Non-terminating game. Half-inning run limit exceeded.",
+            );
         }
       }
       const situation = rules?.situations?.[baseOutState(bases, outs)];

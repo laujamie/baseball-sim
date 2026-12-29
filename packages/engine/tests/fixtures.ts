@@ -1,4 +1,5 @@
 import {
+  createTeam,
   neutralFactors,
   neutralPlatoon,
   neutralStealDefense,
@@ -20,7 +21,7 @@ export const era: Rates = {
   LO: 0.05,
 };
 export function club(name: string): Team {
-  return {
+  return createTeam({
     name,
     lineup: [1.1, 1.14, 1.2, 1.24, 1.08, 0.98, 0.93, 0.88, 0.85].map(
       (power, i) => ({
@@ -66,6 +67,6 @@ export function club(name: string): Team {
         factors: neutralFactors,
       },
     ],
-  };
+  });
 }
 export const teams: [Team, Team] = [club("Hawks"), club("Bears")];

@@ -6,6 +6,8 @@ import {
   type Code,
 } from "@eras/data/node";
 import {
+  lineupSize,
+  rotationSize,
   neutralPlatoon,
   neutralStealDefense,
   neutralTendencies,
@@ -40,6 +42,8 @@ export function blendedOpponents(decade: number, era: Rates) {
       const teams = new Map(
         codes.map((code) => {
           const team = data[year][code];
+          if (team.bat.length !== lineupSize || team.sp.length !== rotationSize)
+            throw Error("Invalid opponent roster for " + year + " " + code);
           function players(role: "sp" | "rp" | "bat") {
             return team[role].map((line, i) => {
               const ratios: Partial<Rates> = {};

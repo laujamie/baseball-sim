@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  createTeam,
   neutralFactors,
   averagePlayer,
   neutralTendencies,
@@ -11,6 +12,7 @@ import {
   events,
   type Bases,
   type Player,
+  type Rules,
 } from "@eras/engine";
 import { teams, era } from "./fixtures.ts";
 
@@ -18,6 +20,64 @@ const runner = (slot: number) => ({ slot, owner: 0 });
 const full: Bases = [runner(1), runner(2), runner(3)];
 const batter = runner(0),
   low = () => 0;
+test("standalone teams reject invalid roster sizes at construction", () => {
+  const team = teams[0];
+  assert.throws(
+    () => createTeam({ ...team, lineup: team.lineup.slice(1) }),
+    /Invalid lineup/,
+  );
+  assert.throws(
+    () => createTeam({ ...team, bench: team.lineup }),
+    /Oversized bench/,
+  );
+  assert.throws(() => createTeam({ ...team, staff: [] }), /Missing pitcher/);
+});
+
+test("a scoreless tie stops at the inning limit", () => {
+  let plays = 0;
+  const rules: Rules = {
+    automaticRunner: false,
+    transition(_event, bases, outs) {
+      plays++;
+      return { bases, outs: outs + 1, scored: [], dp: false, sf: false };
+    },
+  };
+  assert.throws(() => simulate(teams, era, 42, false, rules), /Inning limit/);
+  assert.equal(plays, 500 * 2 * 3);
+});
+
+test("a play that never advances the game stops at the event limit", () => {
+  let plays = 0;
+  const rules: Rules = {
+    automaticRunner: false,
+    transition(_event, bases, outs) {
+      plays++;
+      return { bases, outs, scored: [], dp: false, sf: false };
+    },
+  };
+  assert.throws(() => simulate(teams, era, 42, false, rules), /Event limit/);
+  assert.equal(plays, 100_000);
+});
+
+test("the half-inning run limit applies immediately even on the third out", () => {
+  const rules: Rules = {
+    automaticRunner: false,
+    transition(_event, bases, _outs, batter) {
+      return {
+        bases,
+        outs: 3,
+        scored: Array(10_001).fill(batter),
+        dp: false,
+        sf: false,
+      };
+    },
+  };
+  assert.throws(
+    () => simulate(teams, era, 42, false, rules),
+    /Half-inning run limit/,
+  );
+});
+
 test("neutral matchup reproduces input and replay is deterministic", () => {
   const rates = matchup(era, averagePlayer, averagePlayer);
   for (const e of events) assert.ok(Math.abs(rates[e] - era[e]) < 1e-12);
@@ -27,18 +87,32 @@ test("neutral matchup reproduces input and replay is deterministic", () => {
     simulate(teams, era, 42).boxes,
   );
 });
-test("missing player factors are rejected on either side of a matchup", () => {
-  // @ts-expect-error Simulate incomplete data from an untyped caller.
-  const incomplete: Player = { ...averagePlayer, factors: { HR: 1.5 } };
+test("finite factors can overflow when combined", () => {
+  const extreme = {
+    ...averagePlayer,
+    factors: { ...neutralFactors, HR: Number.MAX_VALUE },
+  };
   assert.throws(
-    () => matchup(era, incomplete, averagePlayer),
-    /Invalid event factor/,
-  );
-  assert.throws(
-    () => matchup(era, averagePlayer, incomplete),
-    /Invalid event factor/,
+    () => matchup(era, extreme, extreme),
+    /Invalid matchup weights/,
   );
 });
+
+test("a matchup needs at least one possible out", () => {
+  const batter = {
+    ...averagePlayer,
+    factors: { ...neutralFactors, K: 0, GO: 0 },
+  };
+  const pitcher = {
+    ...averagePlayer,
+    factors: { ...neutralFactors, FO: 0, LO: 0 },
+  };
+  assert.throws(
+    () => matchup(era, batter, pitcher),
+    /Matchup cannot produce an out/,
+  );
+});
+
 test("sampling follows each matchup probability interval", () => {
   const rates = matchup(era, teams[0].lineup[0], teams[1].staff[0]);
   let start = 0;

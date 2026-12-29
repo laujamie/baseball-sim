@@ -1,3 +1,4 @@
+import { checkStarts } from "../ratings/validate.ts";
 import type { Rates, Platoon } from "@eras/engine";
 import type { SeasonClub } from "../index.ts";
 import { codes } from "../teams.ts";
@@ -72,16 +73,13 @@ export function seasonClubs(
           tendencies: line.tendencies,
           positions: positions[[decade, team, line.id].join("/")] ?? [],
         }));
-      const starts = schedule.map(([pitcher, ...order]) => {
-        const game = [
-          starters.findIndex((p) => p.id === pitcher),
-          ...order.map((id) => hitters.findIndex((h) => h.id === id)),
-        ];
-        if (game.includes(-1))
-          throw Error("Incomplete lineup for " + year + team);
-        return game;
-      });
-      clubs[team] = { hitters, starters, relievers, starts };
+      const starts = schedule.map(([pitcher, ...order]) => [
+        starters.findIndex((p) => p.id === pitcher),
+        ...order.map((id) => hitters.findIndex((h) => h.id === id)),
+      ]);
+      const club = { hitters, starters, relievers, starts };
+      checkStarts(club, year + " " + team);
+      clubs[team] = club;
     }
   }
   return seasons;

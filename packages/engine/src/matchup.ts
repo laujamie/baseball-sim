@@ -18,8 +18,6 @@ export function matchup(era: Rates, batter: Player, pitcher: Player): Rates {
     const event = events[index];
     const batterFactor = batter.factors[event];
     const pitcherFactor = pitcher.factors[event];
-    if (!(era[event] >= 0 && batterFactor >= 0 && pitcherFactor >= 0))
-      throw Error("Invalid event factor");
     let weight = era[event] * batterFactor * pitcherFactor;
     if (hasSplits && index < splitEvents) {
       const battingSplit = batter.contrast[index] * batterExposure;
@@ -29,8 +27,10 @@ export function matchup(era: Rates, batter: Player, pitcher: Player): Rates {
     rates[event] = weight;
     sum += weight;
   }
-  if (!Number.isFinite(sum) || !(rates.K + rates.GO + rates.FO + rates.LO > 0))
-    throw Error("Matchup needs finite weights and possible outs");
+  const outWeight = rates.K + rates.GO + rates.FO + rates.LO;
+  if (!Number.isFinite(sum)) throw Error("Invalid matchup weights");
+  if (outWeight <= 0) throw Error("Matchup cannot produce an out");
+
   for (const e of events) rates[e] /= sum;
   return rates;
 }

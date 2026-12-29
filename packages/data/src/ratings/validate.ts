@@ -1,13 +1,17 @@
 import {
   events,
+  lineupSize,
+  benchSize,
+  rotationSize,
   neutralPlatoon,
   type Batter,
   type Player,
+  type Rates,
   type Platoon,
   type Staff,
   type StealDefense,
 } from "@eras/engine";
-import type { Era } from "../index.ts";
+import type { Era, SeasonClub } from "../index.ts";
 import type { Code } from "../teams.ts";
 import type { AnnualLine, Profile } from "./inputs.ts";
 
@@ -64,13 +68,17 @@ export function checkSourceRatings(row: Profile | (AnnualLine & Platoon)) {
   else checkStealDefense(row.name, row.holdRunners);
 }
 
+export function checkRates(rates: Rates, description: string) {
+  for (const event of events) {
+    const value = rates?.[event];
+    if (!Number.isFinite(value) || value < 0)
+      throw Error("Invalid " + event + " " + description);
+  }
+}
+
 function checkPlayer(player: Player) {
   checkPlatoon(player);
-  for (const event of events) {
-    const factor = player.factors?.[event];
-    if (!Number.isFinite(factor) || factor < 0)
-      throw Error("Invalid " + event + " factor for " + player.name);
-  }
+  checkRates(player.factors, "factor for " + player.name);
 }
 
 function checkBatter(batter: Batter) {
@@ -92,21 +100,42 @@ function checkPitcher(pitcher: Staff) {
     throw Error("Invalid pitching ratings for " + pitcher.name);
 }
 
+// Historical starts store a pitcher index followed by the batting order.
+export function checkStarts(club: SeasonClub, name: string) {
+  if (!club.starts.length) throw Error("Missing starts for " + name);
+  for (const [starter, ...order] of club.starts) {
+    if (
+      !club.starters[starter] ||
+      order.length !== lineupSize ||
+      order.some((index) => !club.hitters[index])
+    )
+      throw Error("Incomplete lineup for " + name);
+  }
+}
+
 function checkWindow(era: Era) {
+  checkRates(era.era, "rate for " + era.d + "s");
   checkPlayer(era.average.L);
   checkPlayer(era.average.R);
   for (const card of era.pool) {
     if (card.role === "bat") checkBatter(card);
     else checkPitcher(card);
   }
-  for (const club of Object.values(era.legends)) {
+  for (const [name, club] of Object.entries(era.legends)) {
+    if (
+      club.lineup.length !== lineupSize ||
+      club.bench.length > benchSize ||
+      club.rotation.length !== rotationSize
+    )
+      throw Error("Invalid roster for " + name);
     club.lineup.forEach(checkBatter);
     club.bench.forEach(checkBatter);
     club.rotation.forEach(checkPitcher);
     club.bullpen.forEach(checkPitcher);
   }
-  for (const season of Object.values(era.seasons)) {
-    for (const club of Object.values(season)) {
+  for (const [year, season] of Object.entries(era.seasons)) {
+    for (const [name, club] of Object.entries(season)) {
+      checkStarts(club, year + " " + name);
       club.hitters.forEach(checkBatter);
       club.starters.forEach(checkPitcher);
       club.relievers.forEach(checkPitcher);
