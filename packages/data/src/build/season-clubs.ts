@@ -65,6 +65,7 @@ export function seasonClubs(
         .map((line) => ({
           ...player(line),
           pa: line.pa,
+          tendencies: line.tendencies,
           positions: positions[[decade, team, line.id].join("/")] ?? [],
         }));
       const starts = schedule.map(([pitcher, ...order]) => {

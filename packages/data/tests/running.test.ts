@@ -33,3 +33,26 @@ test("each decade has valid transitions and situational weights in all 24 states
     }
   }
 });
+
+test("historical steal success is pooled across clubs and smoothed for small samples", () => {
+  for (const era of windows) {
+    const players = new Map();
+    for (const c of era.pool) {
+      if (c.role !== "bat") continue;
+      const t = c.tendencies;
+      assert.ok(
+        t &&
+          t.attempts !== undefined &&
+          t.stolen !== undefined &&
+          t.stealOdds !== undefined,
+      );
+      assert.ok(t.stolen >= 0 && t.attempts >= t.stolen);
+      assert.ok(Number.isFinite(t.stealOdds) && t.stealOdds > 0);
+      if (!t.attempts) assert.equal(t.stealOdds, 1);
+      if (t.attempts === 1 && t.stolen === 1)
+        assert.ok(t.stealOdds > 1 && t.stealOdds < 1.1);
+      if (players.has(c.id)) assert.deepEqual(t, players.get(c.id));
+      players.set(c.id, t);
+    }
+  }
+});

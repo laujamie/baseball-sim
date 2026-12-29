@@ -120,3 +120,62 @@
     padding-inline: 6px;
   }
 }
+
+.managerPicker {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+}
+.managerPicker::before {
+  content: "Manager";
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.managerTrigger {
+  background: var(--ice);
+  color: var(--blue);
+}
+.managerFilters {
+  margin: 14px 0;
+}
+.managerFilters > * {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.managerList {
+  max-height: 51dvh;
+  overflow: auto;
+}
+.managerList button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  background: white;
+  color: var(--ink);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+}
+.managerList small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.managerList button:hover,
+.managerList button[aria-pressed="true"] {
+  background: var(--ice);
+  color: var(--blue);
+}
+.managerPicker p {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--muted);
+}

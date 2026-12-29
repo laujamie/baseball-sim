@@ -68,9 +68,19 @@ function replayRepresentativeLeague(d: number, variant: string) {
   const counts: Record<string, number> = {};
   const rules: Rules = {
     situations: base.situations,
+    situationalRunning: base.situationalRunning,
     automaticRunner: d >= automaticRunnerFrom,
-    transition(event, bases, outs, batter, random, needed) {
-      const move = base.transition(event, bases, outs, batter, random, needed);
+    transition(event, bases, outs, batter, random, needed, tactics, situation) {
+      const move = base.transition(
+        event,
+        bases,
+        outs,
+        batter,
+        random,
+        needed,
+        tactics,
+        situation,
+      );
       if (event !== "run") {
         totals.pa++;
         counts[event] = (counts[event] ?? 0) + 1;

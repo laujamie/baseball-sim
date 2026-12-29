@@ -26,11 +26,25 @@ A roster replacement applies to both orders. If the new player cannot cover the 
 
 In the explorer and franchise picker, choose Overall or a split. LHP and RHP identify opposing pitchers. LHB and RHB identify opposing batters. Pitching split percentages use batters faced (BF), including K-BB% for strikeout rate minus walk rate. Historical stats show recorded outcomes. Projected stats account for sample size and the selected era. The starting order stays in place after a pitching change. Pinch hitters and switch hitters respond to the new pitcher.
 
+## Choose a manager
+
+In Sandbox or Franchise, choose a manager before starting the season. Search by name or sort by games, wins, quickest hook or bench use relative to the league. The selection stays in effect through the playoffs.
+
+Each manager has one career record across all teams and eras, including seasons before 2000. To qualify, a manager must have managed a regular-season game in 2000–2026 and at least 162 regular-season games overall. Retrosheet credits the person managing each game, including acting managers. This can differ from official career records. Records show wins and losses, followed by ties when applicable.
+
+Starter workloads and pinch-hitter use are compared with the league in the same seasons under the same DH rules. A quick hook gives relievers more work and can leave them tired the next day. A pinch-hitter usage rating of 120% means the manager historically used 20% more pinch hitters than expected. Frequent bench users accept a smaller projected advantage. These settings approximate career tendencies. Wins and losses do not boost player ratings.
+
+The picker shows steal attempts and sacrifice bunts as percentages of league average. A manager at 125% for steal attempts sends runners more often. Managers weigh each runner’s steal history, the score, inning, outs and the hitter’s power against the current pitcher. A frequent base stealer in a tie gets more chances than a cautious runner protecting a large lead. Stealing third with two outs is discouraged. The manager influences how often runners go. Once a runner goes, his success rate across all clubs in his source decade adjusts the odds for that base and situation. Small samples lean toward league average. Runners without attempts use the situation’s usual odds. The Sandbox player details show actual steals and attempts before this adjustment.
+
+Sacrifices are more likely when a single run matters, particularly in a late tie with nobody out and a weak hitter at the plate. Strong matchups, large margins and an out already recorded discourage bunting. Managers never sacrifice with two outs. Recorded sacrifice hits approximate bunt use because team totals omit failed attempts. These tendencies apply to your team during the regular season and playoffs.
+
+Choose League average for neutral tendencies. Existing saves retain their original strategy.
+
 ## Bench and pinch hitting
 
 All eras use 26 slots throughout the season and playoffs, including September. Choose nine starters, four bench hitters, five starting pitchers and eight relievers. Any hitter can take a bench slot. Autofill prefers your franchise, then catcher coverage and versatility. Use Start on a bench row to swap with an eligible starter before the season.
 
-From the seventh inning, both managers can pinch-hit in close games. They compare projected outcomes against the current pitcher and favor hits with a runner in scoring position in a tie. A reserve must cover the starter’s position or replace the DH. The substitute keeps that batting spot for the rest of the game. Box scores list pinch hitters (PH) below the players they replaced. Season totals include all four reserves (BN).
+Managers can pinch-hit in any inning. A bases-loaded rally in the fifth can justify a switch that a routine eighth-inning at-bat would not. The score, outs, runners, reserves left and cost of losing a strong hitter for later at-bats all affect the decision. They compare projected outcomes against the current pitcher and favor hits with a runner in scoring position in a tie. A reserve must cover the starter’s position or replace the DH. The substitute keeps that batting spot for the rest of the game. Box scores list pinch hitters (PH) below the players they replaced. Season totals include all four reserves (BN).
 
 ## Single-season opponents
 

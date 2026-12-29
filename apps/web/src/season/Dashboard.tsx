@@ -1,4 +1,10 @@
-import { gamesPerSeason, type SeasonSnapshot, type Pick } from "@eras/game";
+import {
+  managers,
+  type Manager,
+  gamesPerSeason,
+  type SeasonSnapshot,
+  type Pick,
+} from "@eras/game";
 import { useState } from "react";
 import {
   Tabs,
@@ -22,6 +28,7 @@ const tabs = ["Standings", "Batting", "Pitching", "Game log", "Playoffs"];
 export function Dashboard({
   run,
   picks,
+  manager = "balanced",
   advance,
   playoffs,
   replay,
@@ -29,6 +36,7 @@ export function Dashboard({
 }: {
   run: SeasonSnapshot;
   picks: Pick[];
+  manager?: Manager;
   advance: (games: number) => number;
   playoffs: (singleGame?: boolean) => void;
   replay: () => void;
@@ -184,6 +192,9 @@ export function Dashboard({
           <h3>
             {n} / {gamesPerSeason} games{n ? " / Rank " + (place + 1) : ""}
           </h3>
+          <span className="seasonManager">
+            Manager · {managers[manager].name}
+          </span>
           <b>
             {us.rs} scored / {us.ra} allowed
           </b>

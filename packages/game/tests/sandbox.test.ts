@@ -159,3 +159,82 @@ test("lineup edits preserve the other batting order while sharing players and pi
   assert.equal(result.right[9].c.id, base[10].c.id);
   assert.deepEqual(base[9], edit[10]);
 });
+
+test("manager choices persist and replay the same season", () => {
+  const initial = restore(data, null);
+  const game = begin(data, { ...initial, manager: "cashk001" });
+  game.run.advance(5);
+  const saved = serialize(game);
+  const resumed = restore(data, saved);
+  assert.equal(resumed.manager, "cashk001");
+  assert.deepEqual(resumed.run!.boxes, game.run.boxes);
+  const legacy = begin(data, restore(data, serialize(initial)));
+  legacy.run.advance(5);
+  assert.notDeepEqual(legacy.run.boxes, game.run.boxes);
+  assert.throws(
+    () =>
+      restore(
+        data,
+        JSON.stringify({ ...JSON.parse(saved), manager: "constructor" }),
+      ),
+    /Invalid manager/,
+  );
+});
+
+test("seasons saved before manager running tactics retain their original results", () => {
+  const setup = { ...restore(data, null), manager: "cashk001" as const };
+  const old = begin(data, setup, 42, 0);
+  old.run.advance(14);
+  const saved = JSON.parse(serialize(old));
+  delete saved.managerRules;
+  const resumed = restore(data, JSON.stringify(saved));
+  assert.deepEqual(resumed.run!.boxes, old.run.boxes);
+  const fresh = begin(data, resumed);
+  fresh.run.advance(14);
+  assert.notDeepEqual(fresh.run.boxes, old.run.boxes);
+});
+
+test("pre-update seasons retain fixed pinch-hit rules until a fresh start", () => {
+  const setup = { ...restore(data, null), manager: "cashk001" as const };
+  const old = begin(data, setup, 42, 1);
+  old.run.advance(10);
+  const saved = JSON.parse(serialize(old));
+  delete saved.managerRules;
+  saved.useTactics = true;
+  const resumed = restore(data, JSON.stringify(saved));
+  assert.deepEqual(resumed.run!.boxes, old.run.boxes);
+  assert.equal(resumed.run!.managerRules, 1);
+  const fresh = begin(data, resumed);
+  fresh.run.advance(10);
+  assert.equal(fresh.run.managerRules, 4);
+  assert.notDeepEqual(fresh.run.boxes, old.run.boxes);
+});
+
+test("saves with situational pinch hitting keep the previous running rules", () => {
+  const setup = { ...restore(data, null), manager: "cashk001" as const };
+  const before = begin(data, setup, 42, 2);
+  before.run.advance(14);
+  const saved = JSON.parse(serialize(before));
+  delete saved.managerRules;
+  saved.useTactics = true;
+  saved.situationalBench = true;
+  const resumed = restore(data, JSON.stringify(saved));
+  assert.equal(resumed.run!.managerRules, 2);
+  assert.deepEqual(resumed.run!.boxes, before.run.boxes);
+  const fresh = begin(data, resumed);
+  fresh.run.advance(14);
+  assert.notDeepEqual(fresh.run.boxes, before.run.boxes);
+});
+
+test("old situational seasons retain era-only steal outcomes when restored", () => {
+  const setup = { ...restore(data, null), manager: "cashk001" as const };
+  const old = begin(data, setup, 42, 3);
+  old.run.advance(14);
+  const resumed = restore(data, serialize(old));
+  assert.equal(resumed.run!.managerRules, 3);
+  assert.deepEqual(resumed.run!.boxes, old.run.boxes);
+  const fresh = begin(data, resumed);
+  assert.equal(fresh.run.managerRules, 4);
+  fresh.run.advance(14);
+  assert.deepEqual(restore(data, serialize(fresh)).run!.boxes, fresh.run.boxes);
+});

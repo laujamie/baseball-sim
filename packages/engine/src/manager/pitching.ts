@@ -119,6 +119,7 @@ export function preparePitching(
   history: History,
   day: number,
   seed: number,
+  starterAdjustment: number,
 ) {
   const random = seeded(seed);
   const limit = Math.max(
@@ -126,6 +127,7 @@ export function preparePitching(
     Math.round(
       card.starter.work +
         starter.workloadAdjustment +
+        starterAdjustment +
         starter.variation * (random() + random() - 1),
     ),
   );

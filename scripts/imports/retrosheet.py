@@ -179,6 +179,9 @@ def read_year(year):
                     s["plateAppearances"] += int(r["b_pa"])
                     s["atBats"] += int(r["b_ab"])
                     s["sf"] += int(r["b_sf"])
+                    s["stolen"] += int(r["b_sb"])
+                    s["attempts"] += int(r["b_sb"]) + int(r["b_cs"])
+                    s["sacrifices"] += int(r["b_sh"])
                 else:
                     s["battersFaced"] += int(r["p_bfp"])
                     s["outs"] += int(r["p_ipouts"])
@@ -279,10 +282,49 @@ def build_decade(decade):
                     role = row["split"]["code"]
                     totals[team, pid, role].update(row["stat"])
                     positions[f"{decade}/{team}/{pid}"].update(row["positions"])
+    # Pool across clubs in this decade. Shrink short stints toward league rates.
+    runners = defaultdict(Counter)
+    for (_, pid, role), stat in totals.items():
+        if role == "bat":
+            runners[pid].update(
+                attempts=stat["attempts"],
+                stolen=stat["stolen"],
+                reaches=stat["hits"]
+                - stat["homeRuns"]
+                + stat["baseOnBalls"]
+                + stat["hitByPitch"],
+                sacrifices=stat["sacrifices"],
+                pa=stat["plateAppearances"],
+            )
+    league = Counter()
+    for counts in runners.values():
+        league.update(counts)
+
+    league_success = league["stolen"] / league["attempts"]
+
+    def tendencies(pid):
+        line = runners[pid]
+        expected = line["reaches"] * league["attempts"] / league["reaches"]
+        bunts = line["pa"] * league["sacrifices"] / league["pa"]
+        # Add 20 league-average attempts before comparing success odds.
+        success = (line["stolen"] + 20 * league_success) / (line["attempts"] + 20)
+        relative_odds = (success / (1 - success)) / (
+            league_success / (1 - league_success)
+        )
+        return dict(
+            stolen=line["stolen"],
+            attempts=line["attempts"],
+            stealOdds=round(relative_odds, 4),
+            steal=round((line["attempts"] + 5) / (expected + 5), 3),
+            bunt=round((line["sacrifices"] + 3) / (bunts + 3), 3),
+        )
+
     cards = list(compile_cards(lines))
     scorebook = {}
     for c in cards:
         c["retro"] = ids[c["id"]]
+        if c["role"] == "bat":
+            c["tendencies"] = tendencies(c["id"])
         stat = totals[c["team"], c["id"], c["role"]]
         c["totals"] = [
             stat["hits"],
@@ -306,6 +348,11 @@ def build_decade(decade):
             n = stat["plateAppearances" if role == "bat" else "battersFaced"]
             history.append(
                 dict(
+                    **(
+                        {"tendencies": tendencies(row["player"]["id"])}
+                        if role == "bat"
+                        else {}
+                    ),
                     year=year,
                     name=row["player"]["fullName"],
                     games=stat["gamesPlayed"],

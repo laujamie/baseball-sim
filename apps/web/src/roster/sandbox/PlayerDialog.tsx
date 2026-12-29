@@ -56,6 +56,7 @@ export function PlayerDialog({
       " IP · " +
       formatStat("ERA", historical.ERA) +
       " ERA";
+  const running = activeCard?.tendencies;
   const fields = columns(bat, false, side).slice(1);
   const comparable = pinned && (pinned.role === "bat") === bat;
   const pinnedStats = comparable ? cardStats(pinned, era, false, side) : {};
@@ -80,6 +81,16 @@ export function PlayerDialog({
                 : detail}{" "}
               in {activeCard.years.join(", ")}
             </p>
+            {bat &&
+              running?.attempts !== undefined &&
+              running.stolen !== undefined && (
+                <p>
+                  Steals across all clubs, {period(activeCard.source)} ·{" "}
+                  {running.attempts
+                    ? `${running.stolen} of ${running.attempts} (${((100 * running.stolen) / running.attempts).toFixed(1)}%)`
+                    : "No attempts"}
+                </p>
+              )}
             <table>
               <thead>
                 <tr>

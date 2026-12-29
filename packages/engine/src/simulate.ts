@@ -1,3 +1,4 @@
+import type { Situation } from "./manager/tactics.ts";
 import {
   benchSize,
   lineupSize,
@@ -64,6 +65,7 @@ export type Transition = ReturnType<typeof resolve> & {
 };
 export type Rules = {
   automaticRunner: boolean;
+  situationalRunning?: boolean;
   situations?: Rates[];
   transition: (
     event: Event | "run",
@@ -72,6 +74,8 @@ export type Rules = {
     batter: Runner,
     random: Random,
     needed: number,
+    tactics?: Team["tactics"],
+    situation?: Situation,
   ) => Transition | undefined;
 };
 export type Play = {
@@ -114,6 +118,8 @@ export function simulate(
       throw Error("Invalid team");
     return [...team.lineup, ...(team.bench ?? [])].map(() => [] as Rates[]);
   });
+  const neutral = teams.map(() => [] as Rates[]);
+  const averagePitcher = { name: "League average", factors: {} };
   let gameEvents = 0;
   for (let half = 0; ; half++) {
     const inning = Math.floor(half / 2) + 1,
@@ -205,6 +211,25 @@ export function simulate(
           offense.innings[inning - 1]++;
         }
       }
+      const situation = rules?.situations?.[baseOutState(bases, outs)];
+      function ratesFor(index: number) {
+        const projected = (tables[side][index][owner] ??= matchup(
+          era,
+          hitters[side][index],
+          staff[owner],
+        ));
+        return situation ? contextualRates(projected, situation) : projected;
+      }
+      function situationFor(rates: Rates) {
+        return {
+          inning,
+          lead: offense.runs - defense.runs,
+          hitters: hitters[side],
+          rates,
+          era,
+          walkoff: Number.isFinite(needed),
+        };
+      }
       if (rules && (bases[0] || bases[1] || bases[2])) {
         const move = rules.transition(
           "run",
@@ -213,6 +238,10 @@ export function simulate(
           runner,
           random,
           needed,
+          teams[side].tactics,
+          rules.situationalRunning
+            ? situationFor(ratesFor(runner.slot))
+            : undefined,
         );
         if (move) {
           pitch.outs += move.outs - outs;
@@ -233,26 +262,19 @@ export function simulate(
           continue;
         }
       }
-      const situation = rules?.situations?.[baseOutState(bases, outs)];
-      function ratesFor(index: number) {
-        const neutral = (tables[side][index][owner] ??= matchup(
-          era,
-          hitters[side][index],
-          staff[owner],
-        ));
-        return situation ? contextualRates(neutral, situation) : neutral;
-      }
       // Decide only once a plate appearance will occur, after standalone runner events.
       const { selectBatter, positions } = teams[side];
       const position = positions?.[slot];
       const currentHitter = runner.slot;
       if (selectBatter && position) {
         const candidates: number[] = [];
+        let reserves = 0;
         for (let i = lineupSize; i < hitters[side].length; i++) {
+          if (offense.hitters[i].PA) continue;
+          reserves++;
           if (
-            !offense.hitters[i].PA &&
-            (position === "DH" ||
-              hitters[side][i].positions?.includes(position))
+            position === "DH" ||
+            hitters[side][i].positions?.includes(position)
           )
             candidates.push(i);
         }
@@ -264,6 +286,13 @@ export function simulate(
             bases,
             current: currentHitter,
             candidates,
+            reserves,
+            neutralRates: (index) =>
+              (neutral[side][index] ??= matchup(
+                era,
+                hitters[side][index],
+                averagePitcher,
+              )),
             rates: ratesFor,
           });
           if (choice !== currentHitter) {
@@ -283,8 +312,18 @@ export function simulate(
       const rates = ratesFor(runner.slot);
       const event = sample(rates, random());
       const result: Transition =
-        rules?.transition(event, bases, outs, runner, random, needed) ??
-        resolve(event, bases, outs, runner, random, needed);
+        rules?.transition(
+          event,
+          bases,
+          outs,
+          runner,
+          random,
+          needed,
+          teams[side].tactics,
+          rules.situationalRunning && (event === "GO" || event === "K")
+            ? situationFor(rates)
+            : undefined,
+        ) ?? resolve(event, bases, outs, runner, random, needed);
       bat.PA++;
       pitch.BF++;
       pitch.outs += result.outs - outs;

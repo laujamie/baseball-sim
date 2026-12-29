@@ -45,6 +45,7 @@ export function App({ data }: { data: Data }) {
           key={mode + game.seed}
           run={run}
           picks={game.picks}
+          manager={game.manager}
           advance={controller.advance}
           playoffs={controller.playoffs}
           replay={() => {

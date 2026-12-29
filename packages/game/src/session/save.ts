@@ -1,4 +1,10 @@
-import { benchStart, gamesPerSeason, playoffRounds } from "@eras/engine";
+import {
+  managers,
+  type Manager,
+  benchStart,
+  gamesPerSeason,
+  playoffRounds,
+} from "@eras/engine";
 import { season } from "../season/run.ts";
 import {
   autofill,
@@ -23,6 +29,7 @@ export type Game = {
   era: Era;
   team: string;
   hard: boolean;
+  manager?: Manager;
   seed: number;
   picks: Pick[];
   vsLeft?: Order;
@@ -34,13 +41,28 @@ export function blank(data: Data): Game {
   return { ...restore(data, null), picks: [], draft: empty(), nickname: "" };
 }
 
-export function begin(data: Data, g: Game, seed = g.seed) {
+export function begin(
+  data: Data,
+  g: Game,
+  seed = g.seed,
+  managerRules: Run["managerRules"] = 4,
+) {
   const picks = g.draft ? complete(g.draft) : g.picks;
   return {
     ...g,
     picks,
     seed,
-    run: season(g.era, data.games, g.team, picks, seed, g.hard, g.vsLeft),
+    run: season(
+      g.era,
+      data.games,
+      g.team,
+      picks,
+      seed,
+      g.hard,
+      g.vsLeft,
+      g.manager,
+      managerRules,
+    ),
   };
 }
 
@@ -50,6 +72,8 @@ export function serialize(g: Game) {
     vsLeft: g.vsLeft,
     team: g.team,
     hard: g.hard,
+    manager: g.manager,
+    managerRules: g.run?.managerRules,
     seed: g.seed,
     nickname: g.nickname,
     sandbox: !!g.draft,
@@ -105,6 +129,14 @@ export function restore(data: Data, raw: string | null): Game {
     }
   }
   const g: Game = { era, team, seed, hard, picks: [] };
+  if (saved.manager !== undefined) {
+    if (
+      typeof saved.manager !== "string" ||
+      !Object.hasOwn(managers, saved.manager)
+    )
+      throw Error("Invalid manager");
+    g.manager = saved.manager;
+  }
   if (sandbox) {
     if (typeof saved.nickname !== "string") throw Error("Invalid nickname");
     validate(slots);
@@ -135,7 +167,15 @@ export function restore(data: Data, raw: string | null): Game {
     (rounds > 0 && games !== gamesPerSeason)
   )
     throw Error("Invalid progress");
-  const next = begin(data, g);
+  // Saves replay from the seed. Keep already-started seasons on their original rules.
+  let managerRules = saved.managerRules;
+  if (managerRules === undefined) {
+    managerRules = saved.useTactics === true ? 1 : 0;
+    if (saved.situationalBench === true) managerRules = 2;
+  }
+  if (![0, 1, 2, 3, 4].includes(managerRules))
+    throw Error("Invalid manager rules");
+  const next = begin(data, g, seed, managerRules);
   next.run.advance(games);
   for (let i = 0; i < rounds; i++) next.run.playoffs();
   for (let i = 0; i < day; i++) {

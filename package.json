@@ -6,6 +6,7 @@
     "dev": "pnpm --filter @eras/web run dev",
     "build": "pnpm --filter @eras/web run build",
     "data:retro": "python3 scripts/imports/retrosheet.py && pnpm run data:running",
+    "data:managers": "python3 scripts/imports/managers.py",
     "data:running": "python3 scripts/imports/era_running.py",
     "audit:eras": "pnpm --filter @eras/research run audit:eras",
     "audit:opponents": "pnpm --filter @eras/research run audit:opponents",

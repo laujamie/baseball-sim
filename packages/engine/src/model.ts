@@ -14,6 +14,13 @@ export type Event = (typeof events)[number];
 export type Rates = Record<Event, number>;
 export type Hand = "L" | "R" | "B";
 export type Player = {
+  tendencies?: {
+    steal: number;
+    bunt: number;
+    stolen?: number;
+    attempts?: number;
+    stealOdds?: number;
+  };
   hand?: Hand;
   contrast?: number[];
   share?: number;
@@ -46,9 +53,12 @@ export type BattingDecision = {
   bases: Bases;
   current: number;
   candidates: readonly number[];
+  reserves: number;
+  neutralRates: (index: number) => Rates;
   rates: (index: number) => Rates;
 };
 export type Team = {
+  tactics?: { stealRatio: number; buntRatio: number };
   battingOrder?: number[];
   bench?: Player[];
   positions?: string[];

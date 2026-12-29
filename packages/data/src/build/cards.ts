@@ -39,6 +39,7 @@ export function createWindow(
         return {
           ...base,
           role: c.role,
+          tendencies: c.tendencies,
           positions: positions[[d, c.team, c.id].join("/")] ?? [],
         };
       const work = c.pa / c.g;

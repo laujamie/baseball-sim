@@ -65,7 +65,9 @@ test("default league replaces one historical team, 162 games and 12-team postsea
     const boxes = s.boxes.map((pair) =>
       pair.find((b) => (b.name === "LAD") === (name === "LAD"))!,
     );
-    assert.ok(boxes.some((box) => box.substitutions.length > 0));
+    const substitutions = boxes.flatMap((box) => box.substitutions);
+    assert.ok(substitutions.some((sub) => sub.inning < 7));
+    assert.ok(substitutions.some((sub) => sub.inning >= 7));
     for (const box of boxes) {
       assert.equal(box.hitters.length, 13);
       assert.equal(
@@ -73,7 +75,7 @@ test("default league replaces one historical team, 162 games and 12-team postsea
         box.hitters.slice(9).filter((h) => h.PA > 0).length,
       );
       for (const sub of box.substitutions) {
-        assert.ok(sub.inning >= 7);
+        assert.ok(sub.inning >= 1 && sub.inning <= box.innings.length);
         if (name === "LAD") {
           const card = p[22 + sub.to - 9].c;
           const pos = p[sub.slot].pos;

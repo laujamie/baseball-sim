@@ -1,3 +1,4 @@
+import { ManagerPicker } from "../ManagerPicker";
 import { rosterSize, period, type Setup, type Data } from "@eras/game";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,6 +81,7 @@ export function SeasonSettings({
       </label>
 
       {button}
+      <ManagerPicker game={game} setGame={setGame} />
     </div>
   );
 }

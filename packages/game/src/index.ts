@@ -5,6 +5,9 @@ export { season } from "./season/run.ts";
 export * from "./session/save.ts";
 export * from "./session/controller.ts";
 export {
+  managers,
+  managerChoices,
+  type Manager,
   lineupSize,
   bullpenStart,
   benchStart,

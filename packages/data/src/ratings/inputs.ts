@@ -1,4 +1,4 @@
-import type { Hand } from "@eras/engine";
+import type { Hand, Player } from "@eras/engine";
 import type { Code } from "../teams.ts";
 // PA/BF, K, BB, HBP, singles, doubles, triples, HR, AB, SF
 export type SplitCounts = [
@@ -14,6 +14,7 @@ export type SplitCounts = [
   number,
 ];
 export type Profile = {
+  tendencies?: Player["tendencies"];
   hand?: Hand;
   contrast?: number[];
   share?: number;
@@ -50,6 +51,7 @@ export type SeasonLine = {
 };
 
 export type AnnualLine = SeasonLine & {
+  tendencies?: Player["tendencies"];
   hand: Hand;
   splits: [SplitCounts, SplitCounts];
   contrast?: number[];

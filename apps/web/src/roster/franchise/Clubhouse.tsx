@@ -1,3 +1,4 @@
+import { ManagerPicker } from "../ManagerPicker";
 import { RowActions } from "../RowActions";
 import { LineupControls } from "../LineupControls";
 import { formatStat } from "@/lib/playerStats";
@@ -173,6 +174,7 @@ export function Clubhouse({ game, data, setGame, start }: Props) {
         <Button className="primary" id="start" onClick={start}>
           Start season
         </Button>
+        <ManagerPicker game={game} setGame={setGame} />
       </div>
       <div className="between row tools">
         <p>Select a player to make a swap. Use the arrows to set the order.</p>

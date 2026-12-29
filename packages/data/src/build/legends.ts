@@ -29,6 +29,7 @@ export function createFranchise(
       contrast: c.contrast,
       share: c.share,
       factors: rate(c, era),
+      tendencies: c.tendencies,
       positions: positions[[decade, team, c.id].join("/")] ?? [],
     }));
   const lineup = hitters.slice(0, lineupSize),
