@@ -1,4 +1,10 @@
 import type { Event, Bases, Runner, Random } from "./model.ts";
+
+export function runnersOnBase(bases: Bases) {
+  const [first, second, third] = bases;
+  return (first ? 1 : 0) + (second ? 1 : 0) + (third ? 1 : 0);
+}
+
 const fallbackChances = {
   secondToHomeOnSingle: 0.58,
   secondToHomeWithTwoOuts: 0.8,

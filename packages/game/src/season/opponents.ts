@@ -72,9 +72,17 @@ export function opponentManager(
       lineup,
       year < universalDH ? pitcherSlot : -1,
     );
-    const bench = byUsage
-      .filter((h) => !lineup.includes(h) && h.id !== starter.id && h.pa > 0)
-      .slice(0, benchSize);
+    const bench = [];
+    for (const hitter of byUsage) {
+      if (
+        hitter.pa > 0 &&
+        hitter.id !== starter.id &&
+        !lineup.includes(hitter)
+      ) {
+        bench.push(hitter);
+        if (bench.length === benchSize) break;
+      }
+    }
     return { lineup, positions, bench, starter, bullpen };
   }
 

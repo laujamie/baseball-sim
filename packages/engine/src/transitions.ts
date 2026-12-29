@@ -4,18 +4,17 @@ import {
   buntFactor,
   stealSuccessOdds,
 } from "./manager/tactics.ts";
-import type { Bases, Team } from "./model.ts";
-import { baseOutState, type Rules } from "./simulate.ts";
-type Entry =
-  | [count: number]
-  | [
-      count: number,
-      outs: number,
-      destinations: number[],
-      scorers: number[],
-      rbi: number,
-      tag: string,
-    ];
+import type { Bases, Runner, Team } from "./model.ts";
+import { baseOutState, type Rules, type Transition } from "./simulate.ts";
+type Entry = [count: number] | RunnerPlay;
+type RunnerPlay = [
+  count: number,
+  outs: number,
+  destinations: number[],
+  scorers: number[],
+  rbi: number,
+  tag: string,
+];
 const stealFrom = new Map([
   ["sb2", 0],
   ["cs2", 0],
@@ -76,7 +75,8 @@ function attemptWeights(
   if (situation && table.steals) {
     stealByBase = [1, 1, 1];
     extraSteals = 0;
-    for (const [from, count] of table.byBase.entries()) {
+    for (let from = 0; from < table.byBase.length; from++) {
+      const count = table.byBase[from];
       if (!count) continue;
       const factor = steal * stealFactor(situation, bases, outs, from);
       stealByBase[from] = factor;
@@ -121,7 +121,7 @@ function entryWeight(
 }
 
 export function runnerRules(data: TransitionData): Rules {
-  const tables = new Map<string, Table>();
+  const tables = new Map<string, Table[]>();
   for (const [key, raw] of Object.entries(data)) {
     const entries = raw.slice();
     // Keep single and double outcomes in stable advancement order for seeded games.
@@ -142,47 +142,65 @@ export function runnerRules(data: TransitionData): Rules {
       }
       if (tag === "sh") bunts += count;
     }
-    tables.set(key, {
+    // Parse the state once instead of building a string key for every play.
+    const [state, event] = key.split(":");
+    const byState = tables.get(event) ?? [];
+    tables.set(event, byState);
+    byState[Number(state)] = {
       entries,
       steals,
       byBase,
       successful,
       bunts,
       total: entries.reduce((s, e) => s + e[0], 0),
-    });
+    };
   }
   return {
     automaticRunner: true,
     transition(event, bases, outs, batter, random, needed, tactics, situation) {
       const state = baseOutState(bases, outs);
-      const table = tables.get(state + ":" + event);
+      const table = tables.get(event)?.[state];
       if (!table) return;
-      const weights = attemptWeights(
-        table,
-        bases,
-        outs,
-        batter.slot,
-        tactics,
-        situation,
-      );
-      let roll = random() * weights.total;
+      const weights =
+        table.steals || table.bunts
+          ? attemptWeights(table, bases, outs, batter.slot, tactics, situation)
+          : undefined;
+      let roll = random() * (weights?.total ?? table.total);
       for (const row of table.entries) {
-        roll -= entryWeight(row, table, weights, bases, situation);
+        roll -= weights
+          ? entryWeight(row, table, weights, bases, situation)
+          : row[0];
         if (roll >= 0) continue;
         if (row.length === 1) return;
-        const [, added, dest, scorers, rbi, tag] = row;
-        const players = [batter, ...bases];
-        const scored = scorers.slice(0, needed).map((i) => players[i]!);
-        return {
-          bases: dest.map((i) => players[i] ?? null) as Bases,
-          outs: outs + added,
-          scored,
-          dp: tag === "gdp",
-          sf: tag === "sf",
-          tag,
-          rbi: Math.min(scored.length, rbi),
-        };
+        return applyTransition(row, bases, batter, outs, needed);
       }
     },
+  };
+}
+
+function applyTransition(
+  row: RunnerPlay,
+  bases: Bases,
+  batter: Runner,
+  outs: number,
+  needed: number,
+): Transition {
+  const [, added, [first, second, third], scorers, rbi, tag] = row;
+  // Table indices use 0 for the batter, 1–3 for runners and -1 for empty.
+  function player(index: number) {
+    if (index === 0) return batter;
+    return index < 0 ? null : bases[index - 1];
+  }
+  const scored = [];
+  for (let i = 0; i < scorers.length && i < needed; i++)
+    scored.push(player(scorers[i])!);
+  return {
+    bases: [player(first), player(second), player(third)],
+    outs: outs + added,
+    scored,
+    dp: tag === "gdp",
+    sf: tag === "sf",
+    tag,
+    rbi: Math.min(scored.length, rbi),
   };
 }

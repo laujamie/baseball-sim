@@ -14,7 +14,7 @@ import {
   type Runner,
 } from "./model.ts";
 import { box, recordPlateAppearance, halfInningScorer } from "./boxScore.ts";
-import { resolve } from "./baserunning.ts";
+import { resolve, runnersOnBase } from "./baserunning.ts";
 
 export type Transition = ReturnType<typeof resolve> & {
   tag?: string;
@@ -109,18 +109,19 @@ export function simulate(
       const current = arm[field],
         select = teams[field].selectPitcher;
       if (select && defense.pitchers[current].BF) {
+        function upcomingHitter(offset: number) {
+          const slot = (next[side] + offset) % lineupSize;
+          return hitters[side][order[side][slot]];
+        }
         const choice = select({
           inning,
           outs,
           lead: defense.runs - offense.runs,
-          runners: bases.filter(Boolean).length,
+          runners: runnersOnBase(bases),
           current,
           lines: defense.pitchers,
           era,
-          upcoming: [0, 1, 2].map((offset) => {
-            const slot = (next[side] + offset) % lineupSize;
-            return hitters[side][order[side][slot]];
-          }),
+          upcoming: [upcomingHitter(0), upcomingHitter(1), upcomingHitter(2)],
         });
         if (
           !staff[choice] ||

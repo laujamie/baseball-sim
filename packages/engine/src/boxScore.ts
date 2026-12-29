@@ -87,7 +87,7 @@ export function recordPlateAppearance(
 const maxHalfInningRuns = 10_000;
 
 export function halfInningScorer(offense: Box, defense: Box, inning: number) {
-  const reachedOnError = new Set<Runner>();
+  let reachedOnError: Set<Runner> | undefined;
   let missedOuts = 0;
   return function scoreRuns(
     { scored, tag }: Transition,
@@ -96,7 +96,7 @@ export function halfInningScorer(offense: Box, defense: Box, inning: number) {
   ) {
     const missedOut = tag === "roe" || tag === "xi";
     if (missedOut) {
-      reachedOnError.add(runner);
+      (reachedOnError ??= new Set()).add(runner);
       missedOuts++;
     }
     // Reconstruct the inning without errors before charging earned runs.
@@ -108,7 +108,7 @@ export function halfInningScorer(offense: Box, defense: Box, inning: number) {
       const responsible =
         defense.pitchers[automaticRunner ? runner.owner : scorer.owner];
       responsible.R++;
-      if (canEarnRun && !automaticRunner && !reachedOnError.has(scorer))
+      if (canEarnRun && !automaticRunner && !reachedOnError?.has(scorer))
         responsible.ER++;
       offense.runs++;
       offense.innings[inning - 1]++;

@@ -1,3 +1,4 @@
+import { runnersOnBase } from "../baserunning.ts";
 import type { BattingDecision, Rates } from "../model.ts";
 import { regulationInnings, benchSize } from "../rules.ts";
 
@@ -13,29 +14,52 @@ function value(r: Rates, contact = false, sacrifice = false) {
   return reach + hit + extraBases;
 }
 
+// A pinch hitter must clear a higher threshold while the starter still
+// has several trips through the lineup left. Extra innings use zero remaining.
+const pinchHitCost = {
+  minimum: 0.045,
+  perInningSquared: 0.004,
+  earlyGame: 0.0001,
+  perRunSquared: 0.07,
+  perMissingReserve: 0.15,
+};
+const urgencyBonus = {
+  perRunner: 0.18,
+  inScoringPosition: 0.35,
+  tyingRunInReach: 0.25,
+  twoOuts: 0.2,
+};
+const inningsPerLineupTurn = 2.3;
+const inningCosts = Array.from(
+  { length: regulationInnings },
+  (_, remaining) =>
+    pinchHitCost.minimum +
+    pinchHitCost.perInningSquared * remaining ** 2 +
+    pinchHitCost.earlyGame * remaining ** 4,
+);
+
 function requiredGain(
   decision: BattingDecision,
   benchRatio: number,
   remaining: number,
 ) {
   const { bases, lead, outs, reserves } = decision;
-  const runners = bases.filter(Boolean).length;
-  const inScoringPosition = bases.slice(1).filter(Boolean).length;
+  const runners = runnersOnBase(bases);
+  const inScoringPosition = runners - (bases[0] ? 1 : 0);
 
   // A single plate appearance can erase a deficit of runners + 1.
   const deficitAfterHomeRun = -lead - runners - 1;
   const gap = Math.max(0, lead, deficitAfterHomeRun);
-  let urgency = 1 + 0.18 * runners + 0.35 * inScoringPosition;
-  if (lead < 0 && gap === 0) urgency += 0.25;
-  if (outs === 2 && gap === 0) urgency += 0.2;
+  let urgency =
+    1 +
+    urgencyBonus.perRunner * runners +
+    urgencyBonus.inScoringPosition * inScoringPosition;
+  if (lead < 0 && gap === 0) urgency += urgencyBonus.tyingRunInReach;
+  if (outs === 2 && gap === 0) urgency += urgencyBonus.twoOuts;
 
   // Spend reserves less freely early in games and when the bench is thin.
-  const baseCost = 0.045;
-  const inningsCost = 0.004 * remaining ** 2;
-  const earlyGamePenalty = 0.0001 * remaining ** 4;
-  const marginPenalty = 0.07 * gap ** 2;
-  const cost = baseCost + inningsCost + earlyGamePenalty + marginPenalty;
-  const scarcity = 1 + (benchSize - reserves) * 0.15;
+  const cost = inningCosts[remaining] + pinchHitCost.perRunSquared * gap ** 2;
+  const scarcity = 1 + (benchSize - reserves) * pinchHitCost.perMissingReserve;
   return (cost * scarcity) / (urgency * benchRatio);
 }
 
@@ -60,12 +84,11 @@ export function selectBatter(decision: BattingDecision, benchRatio: number) {
     let score = value(rates(i), contact, sacrifice);
     if (score <= best) continue;
     if (remaining) {
-      // Roughly one more trip through the order every 2.3 innings.
       const downgrade = Math.max(
         0,
         value(neutralRates(current)) - value(neutralRates(i)),
       );
-      score -= (downgrade * remaining) / 2.3;
+      score -= (downgrade * remaining) / inningsPerLineupTurn;
     }
     if (score > best) {
       choice = i;

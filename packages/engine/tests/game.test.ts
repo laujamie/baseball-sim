@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createTeam,
+  inferPositions,
   neutralFactors,
   averagePlayer,
   neutralTendencies,
@@ -20,6 +21,31 @@ const runner = (slot: number) => ({ slot, owner: 0 });
 const full: Bases = [runner(1), runner(2), runner(3)];
 const batter = runner(0),
   low = () => 0;
+test("position searches can reassign a versatile catcher and preserve the DH", () => {
+  const lineup = [
+    ["C", "1B"],
+    ["C"],
+    ["2B"],
+    ["3B"],
+    ["SS"],
+    ["OF"],
+    ["OF"],
+    ["OF"],
+    ["1B", "OF"],
+  ].map((positions) => ({ positions }));
+  assert.deepEqual(inferPositions(lineup, 8), [
+    "1B",
+    "C",
+    "2B",
+    "3B",
+    "SS",
+    "OF",
+    "OF",
+    "OF",
+    "DH",
+  ]);
+});
+
 test("standalone teams reject invalid roster sizes at construction", () => {
   const team = teams[0];
   assert.throws(

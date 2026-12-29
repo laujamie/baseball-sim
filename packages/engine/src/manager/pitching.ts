@@ -4,10 +4,9 @@ import {
   longOutingPitches,
   pitchesPerBatter,
 } from "../workload.ts";
-import { offense } from "./offense.ts";
 import { regulationInnings, outsPerInning, bullpenSize } from "../rules.ts";
 import { seeded } from "../random.ts";
-import { matchup } from "../matchup.ts";
+import { platoonAdvantage } from "../matchup.ts";
 import type { Pitcher, Decision } from "../model.ts";
 export type Staff = Pitcher & {
   id: number;
@@ -137,15 +136,11 @@ function roleScore(p: Staff, save: boolean, pressure: boolean, inning: number) {
 }
 
 // Estimate how much the pitcher's handedness reduces the next hitters' offense.
-function platoonAdvantage(pitcher: Staff, { era, upcoming }: Decision) {
+function lineupAdvantage(pitcher: Staff, { era, upcoming }: Decision) {
   if (!era || !upcoming || !pitcher.hand) return 0;
-  const withoutSplits = { ...pitcher, hand: undefined };
   let advantage = 0;
-  for (const hitter of upcoming) {
-    const neutral = offense(matchup(era, hitter, withoutSplits));
-    const projected = offense(matchup(era, hitter, pitcher));
-    advantage += neutral - projected;
-  }
+  for (const hitter of upcoming)
+    advantage += platoonAdvantage(era, hitter, pitcher);
   return advantage;
 }
 
@@ -202,7 +197,7 @@ export function preparePitching(
     for (let i = 1; i < staff.length; i++) {
       if (lines[i].BF || i === current) continue;
       const p = staff[i];
-      const platoon = weights.platoon * platoonAdvantage(p, decision);
+      const platoon = weights.platoon * lineupAdvantage(p, decision);
       const role = roleScore(p, save, pressure, inning);
       const quality = weights.quality * p.quality;
       const fatigue = pool[i - 1].fatigue;

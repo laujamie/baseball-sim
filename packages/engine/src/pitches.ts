@@ -8,6 +8,17 @@ export type PitchProfile = Omit<PitchCounts, "H"> & {
   line: number;
 };
 
+const ballsForWalk = 4;
+const strikesForOut = 3;
+const maxPitchesPerAppearance = 100;
+
+// The table groups counts by balls, with strikes varying fastest.
+function countIndex(balls: number, strikes: number) {
+  return balls * strikesForOut + strikes;
+}
+const countStates = ballsForWalk * strikesForOut;
+const firstThreeBallCount = countIndex(ballsForWalk - 1, 0);
+
 // A count can eventually end in a walk, strikeout, hit batter or contact.
 type Endings = { BB: number; K: number; HBP: number; contact: number };
 const walk = { BB: 1, K: 0, HBP: 0, contact: 0 };
@@ -24,15 +35,12 @@ function pitchMix(
   batter?: PitchProfile,
   pitcher?: PitchProfile,
 ): PitchCounts {
-  function weight(pitch: keyof Omit<PitchCounts, "H">) {
-    return row[pitch] * (batter?.[pitch] ?? 1) * (pitcher?.[pitch] ?? 1);
-  }
   return {
-    B: weight("B"),
-    C: weight("C"),
-    S: weight("S"),
-    F: weight("F"),
-    X: weight("X"),
+    B: row.B * (batter?.B ?? 1) * (pitcher?.B ?? 1),
+    C: row.C * (batter?.C ?? 1) * (pitcher?.C ?? 1),
+    S: row.S * (batter?.S ?? 1) * (pitcher?.S ?? 1),
+    F: row.F * (batter?.F ?? 1) * (pitcher?.F ?? 1),
+    X: row.X * (batter?.X ?? 1) * (pitcher?.X ?? 1),
     H: row.H,
   };
 }
@@ -44,10 +52,14 @@ export function pitchMatchup(
   batter: Player,
   pitcher: Player,
 ) {
-  const counts: Count[] = [];
-  for (let state = 11; state >= 0; state--) {
-    const twoStrikes = state % 3 === 2;
-    const afterBall = state >= 9 ? walk : counts[state + 3].endings;
+  const counts = Array<Count>(countStates);
+  for (let state = countStates - 1; state >= 0; state--) {
+    // A ball advances one group of counts. A strike advances one slot.
+    const twoStrikes = state % strikesForOut === strikesForOut - 1;
+    const afterBall =
+      state >= firstThreeBallCount
+        ? walk
+        : counts[state + strikesForOut].endings;
     const afterStrike = twoStrikes ? strikeout : counts[state + 1].endings;
     const pitches = pitchMix(
       rows[state],
@@ -55,19 +67,16 @@ export function pitchMatchup(
       pitcher.pitchProfile,
     );
     const { B, C, S, F, X, H } = pitches;
-    const strikes = C + S + (twoStrikes ? 0 : F);
-    const advancing = B + strikes + X + H;
+    const strikeWeight = C + S + (twoStrikes ? 0 : F);
+    const advancing = B + strikeWeight + X + H;
 
-    function probability(event: keyof Endings, immediate = 0) {
-      const viaBall = B * afterBall[event];
-      const viaStrike = strikes * afterStrike[event];
-      return (viaBall + viaStrike + immediate) / advancing;
-    }
     const endings = {
-      BB: probability("BB"),
-      K: probability("K"),
-      HBP: probability("HBP", H),
-      contact: probability("contact", X),
+      BB: (B * afterBall.BB + strikeWeight * afterStrike.BB) / advancing,
+      K: (B * afterBall.K + strikeWeight * afterStrike.K) / advancing,
+      HBP: (B * afterBall.HBP + strikeWeight * afterStrike.HBP + H) / advancing,
+      contact:
+        (B * afterBall.contact + strikeWeight * afterStrike.contact + X) /
+        advancing,
     };
     counts[state] = { pitches, afterBall, afterStrike, endings };
   }
@@ -111,11 +120,16 @@ function drawPitch(
 
 const contactEvents = ["1B", "2B", "3B", "HR", "GO", "FO", "LO"] as const;
 
+// Direct field access keeps this frequent draw cheap. Preserve contactEvents
+// order so a seeded roll always selects the same outcome.
 function resolveContact(rates: Rates, roll: number): Event {
-  for (const event of contactEvents) {
-    roll -= rates[event];
-    if (roll < 0) return event;
-  }
+  if ((roll -= rates["1B"]) < 0) return "1B";
+  if ((roll -= rates["2B"]) < 0) return "2B";
+  if ((roll -= rates["3B"]) < 0) return "3B";
+  if ((roll -= rates.HR) < 0) return "HR";
+  if ((roll -= rates.GO) < 0) return "GO";
+  if ((roll -= rates.FO) < 0) return "FO";
+  if ((roll -= rates.LO) < 0) return "LO";
   return contactEvents.findLast((event) => rates[event] > 0)!;
 }
 
@@ -143,21 +157,22 @@ export function pitchAppearance(
   let balls = 0;
   let strikes = 0;
   let sequence = "";
-  for (let number = 1; number <= 100; number++) {
-    const count = counts[balls * 3 + strikes];
-    const pitch = drawPitch(count, scale, strikes === 2, random);
+  for (let number = 1; number <= maxPitchesPerAppearance; number++) {
+    const count = counts[countIndex(balls, strikes)];
+    const twoStrikes = strikes === strikesForOut - 1;
+    const pitch = drawPitch(count, scale, twoStrikes, random);
     if (record) sequence += pitch;
     let event: Event;
     if (pitch === "X") event = resolveContact(rates, random() * contact);
     else if (pitch === "H") event = "HBP";
     else if (pitch === "B") {
       balls++;
-      if (balls < 4) continue;
+      if (balls < ballsForWalk) continue;
       event = "BB";
     } else {
-      if (pitch === "F" && strikes === 2) continue;
+      if (pitch === "F" && twoStrikes) continue;
       strikes++;
-      if (strikes < 3) continue;
+      if (strikes < strikesForOut) continue;
       event = "K";
     }
     return { event, sequence, pitches: number };

@@ -12,6 +12,7 @@ export const battingPositions = [
   "DH",
 ] as const;
 export const lineupSize = battingPositions.length;
+const fieldingPositions = battingPositions.indexOf("DH");
 export const rotationSize = 5;
 export const bullpenSize = 8;
 export const bullpenStart = lineupSize + rotationSize;
@@ -41,23 +42,28 @@ export function createTeam(team: Team): Team {
 // before assigning the DH. Leave unmatched all-decade slots ineligible for swaps.
 export function inferPositions(lineup: { positions?: string[] }[], dh = -1) {
   const assignments = Array<number>(lineup.length).fill(-1);
-  function assign(field: number, seen: Set<number>): boolean {
-    for (const [i, h] of lineup.entries()) {
+  const visited = Array<boolean>(lineup.length);
+  function assign(field: number): boolean {
+    for (let i = 0; i < lineup.length; i++) {
       if (
         i === dh ||
-        seen.has(i) ||
-        !h.positions?.includes(battingPositions[field])
+        visited[i] ||
+        !lineup[i].positions?.includes(battingPositions[field])
       )
         continue;
-      seen.add(i);
-      if (assignments[i] === -1 || assign(assignments[i], seen)) {
+      visited[i] = true;
+      if (assignments[i] === -1 || assign(assignments[i])) {
         assignments[i] = field;
         return true;
       }
     }
     return false;
   }
-  for (let field = 0; field < lineupSize - 1; field++) assign(field, new Set());
+  for (let field = 0; field < fieldingPositions; field++) {
+    // Only the recursive search for this position shares the visited players.
+    visited.fill(false);
+    assign(field);
+  }
   const designated = dh >= 0 ? dh : assignments.indexOf(-1);
   return assignments.map((field, i) =>
     i === designated ? "DH" : (battingPositions[field] ?? ""),

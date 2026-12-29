@@ -1,3 +1,4 @@
+import { offense } from "./manager/offense.ts";
 import {
   familiarityEffect,
   workloadEffect,
@@ -7,14 +8,12 @@ import { pitchAppearance, pitchMatchup, type PitchCounts } from "./pitches.ts";
 import {
   type Random,
   averagePlayer,
+  neutralFactors,
   events,
   type Rates,
   type Player,
   type Event,
 } from "./model.ts";
-
-// Contrast arrays cover strikeouts through home runs, excluding batted outs.
-const splitEvents = events.indexOf("GO");
 
 function platoonExposure(batter: Player, pitcher: Player) {
   let throws = pitcher.hand;
@@ -28,40 +27,99 @@ function platoonExposure(batter: Player, pitcher: Player) {
   return { batterExposure, pitcherExposure };
 }
 
-function platoonMultiplier(
-  index: number,
-  batter: Player,
-  pitcher: Player,
-  exposure: ReturnType<typeof platoonExposure>,
-) {
-  if (!exposure || index >= splitEvents) return 1;
-  const battingSplit = batter.contrast[index] * exposure.batterExposure;
-  const pitchingSplit = pitcher.contrast[index] * exposure.pitcherExposure;
-  // Contrasts are on a log scale. Zero means a multiplier of one.
-  return Math.exp(battingSplit + pitchingSplit);
+// Use direct field access throughout these frequent calculations. Keep the
+// sum in event order to preserve floating-point rounding in seeded replays.
+function weightTotal(w: Rates) {
+  return (
+    w.K + w.BB + w.HBP + w["1B"] + w["2B"] + w["3B"] + w.HR + w.GO + w.FO + w.LO
+  );
 }
 
-// Both callers supply fresh weights. Never normalize a cached projection in place.
+// Callers supply fresh weights. Never normalize a cached projection in place.
 function normalize(weights: Rates, total: number): Rates {
-  for (const event of events) weights[event] /= total;
+  weights.K /= total;
+  weights.BB /= total;
+  weights.HBP /= total;
+  weights["1B"] /= total;
+  weights["2B"] /= total;
+  weights["3B"] /= total;
+  weights.HR /= total;
+  weights.GO /= total;
+  weights.FO /= total;
+  weights.LO /= total;
   return weights;
 }
 
-export function matchup(era: Rates, batter: Player, pitcher: Player): Rates {
+// Apply the same event-wise product to player factors and situation modifiers.
+// Direct field access avoids dynamic lookups in the simulation loop.
+function multiplyRates(
+  base: Rates,
+  factors: Rates,
+  opponent: Rates = neutralFactors,
+): Rates {
+  return {
+    K: base.K * factors.K * opponent.K,
+    BB: base.BB * factors.BB * opponent.BB,
+    HBP: base.HBP * factors.HBP * opponent.HBP,
+    "1B": base["1B"] * factors["1B"] * opponent["1B"],
+    "2B": base["2B"] * factors["2B"] * opponent["2B"],
+    "3B": base["3B"] * factors["3B"] * opponent["3B"],
+    HR: base.HR * factors.HR * opponent.HR,
+    GO: base.GO * factors.GO * opponent.GO,
+    FO: base.FO * factors.FO * opponent.FO,
+    LO: base.LO * factors.LO * opponent.LO,
+  };
+}
+
+// Contrast tuples follow the event order. Batted outs have no split.
+const splitIndex = {
+  K: events.indexOf("K"),
+  BB: events.indexOf("BB"),
+  HBP: events.indexOf("HBP"),
+  single: events.indexOf("1B"),
+  double: events.indexOf("2B"),
+  triple: events.indexOf("3B"),
+  HR: events.indexOf("HR"),
+};
+
+function applySplits(weights: Rates, batter: Player, pitcher: Player) {
   const exposure = platoonExposure(batter, pitcher);
-  const weights = {} as Rates;
-  let total = 0;
-  for (let index = 0; index < events.length; index++) {
-    const event = events[index];
-    const battingWeight = era[event] * batter.factors[event];
-    const matchupWeight = battingWeight * pitcher.factors[event];
-    weights[event] =
-      matchupWeight * platoonMultiplier(index, batter, pitcher, exposure);
-    total += weights[event];
-  }
+  if (!exposure) return;
+  const split = (index: number) => {
+    const battingSplit = batter.contrast[index] * exposure.batterExposure;
+    const pitchingSplit = pitcher.contrast[index] * exposure.pitcherExposure;
+    return Math.exp(battingSplit + pitchingSplit);
+  };
+  weights.K *= split(splitIndex.K);
+  weights.BB *= split(splitIndex.BB);
+  weights.HBP *= split(splitIndex.HBP);
+  weights["1B"] *= split(splitIndex.single);
+  weights["2B"] *= split(splitIndex.double);
+  weights["3B"] *= split(splitIndex.triple);
+  weights.HR *= split(splitIndex.HR);
+}
+
+function checkedTotal(weights: Rates) {
+  const total = weightTotal(weights);
   if (!Number.isFinite(total)) throw Error("Invalid matchup weights");
   const outWeight = weights.K + weights.GO + weights.FO + weights.LO;
   if (outWeight <= 0) throw Error("Matchup cannot produce an out");
+  return total;
+}
+
+// Bullpen comparisons need only on-base and hit probabilities. Reuse the
+// neutral weights and skip redistributing batted outs for both scores.
+export function platoonAdvantage(era: Rates, batter: Player, pitcher: Player) {
+  const weights = multiplyRates(era, batter.factors, pitcher.factors);
+  const neutral = offense(weights, checkedTotal(weights));
+  applySplits(weights, batter, pitcher);
+  return neutral - offense(weights, checkedTotal(weights));
+}
+
+export function matchup(era: Rates, batter: Player, pitcher: Player): Rates {
+  const weights = multiplyRates(era, batter.factors, pitcher.factors);
+  applySplits(weights, batter, pitcher);
+  const total = checkedTotal(weights);
   if (batter.pitchProfile || pitcher.pitchProfile)
     distributeBattedOuts(weights, batter, pitcher);
   return normalize(weights, total);
@@ -85,14 +143,8 @@ function distributeBattedOuts(weights: Rates, batter: Player, pitcher: Player) {
 
 export function contextualRates(projected: Rates, adjustments?: Rates): Rates {
   if (!adjustments) return projected;
-  const weights = {} as Rates;
-  // Preserve event order for floating-point rounding in seeded replays.
-  let total = 0;
-  for (const event of events) {
-    weights[event] = projected[event] * adjustments[event];
-    total += weights[event];
-  }
-  return normalize(weights, total);
+  const weights = multiplyRates(projected, adjustments);
+  return normalize(weights, weightTotal(weights));
 }
 
 // Cache only the part that stays fixed when runners move or outs change.
@@ -102,9 +154,17 @@ export function gameMatchups(
   staff: Player[],
   pitchCounts?: PitchCounts[],
 ) {
-  const counts = hitters.map(() => [] as ReturnType<typeof pitchMatchup>[]);
-  const meetings = hitters.map(() => new Uint32Array(staff.length));
-  const projections = hitters.map(() => [] as Rates[]);
+  // Each pitcher owns one row of hitter slots in all three caches.
+  const stride = hitters.length;
+  const size = stride * staff.length;
+  function matchupIndex(pitcher: number, hitter: number) {
+    return pitcher * stride + hitter;
+  }
+  const counts = pitchCounts
+    ? Array<ReturnType<typeof pitchMatchup>>(size)
+    : undefined;
+  const meetings = new Uint32Array(size);
+  const projections = Array<Rates>(size);
   const neutral: Rates[] = [];
   return {
     play(
@@ -115,14 +175,15 @@ export function gameMatchups(
       record: boolean,
     ) {
       // Only a plate appearance consumes a meeting. Projections and runner plays do not.
-      meetings[hitter][pitcher]++;
-      if (!pitchCounts)
+      const index = matchupIndex(pitcher, hitter);
+      meetings[index]++;
+      if (!pitchCounts || !counts)
         return {
           event: sample(rates, random()),
           pitches: 0,
           sequence: undefined,
         };
-      const matchupCounts = (counts[hitter][pitcher] ??= pitchMatchup(
+      const matchupCounts = (counts[index] ??= pitchMatchup(
         pitchCounts,
         hitters[hitter],
         staff[pitcher],
@@ -136,16 +197,14 @@ export function gameMatchups(
       const starter = pitcher === 0;
       const workload = workloadEffect(starter, pitches);
       return (hitter: number) => {
-        const projected = (projections[hitter][pitcher] ??= matchup(
+        const index = matchupIndex(pitcher, hitter);
+        const projected = (projections[index] ??= matchup(
           era,
           hitters[hitter],
           staff[pitcher],
         ));
         const rates = contextualRates(projected, adjustments);
-        const familiarity = familiarityEffect(
-          starter,
-          meetings[hitter][pitcher],
-        );
+        const familiarity = familiarityEffect(starter, meetings[index]);
         return liveRates(rates, workload, familiarity);
       };
     },
