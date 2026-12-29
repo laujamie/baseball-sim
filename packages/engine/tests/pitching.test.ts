@@ -72,3 +72,39 @@ test("finishing an inning releases a reliever from the three-batter minimum", ()
   assert.equal(choose(2), 1);
   assert.equal(choose(0), 2);
 });
+
+test("the next three hitters can change the choice between otherwise equal relievers", async () => {
+  const { era } = await import("./fixtures.ts");
+  function choice(hand: "L" | "R") {
+    const { team, staff } = manage(
+      {
+        name: "Test",
+        lineup: [],
+        starter: pitcher(1),
+        bullpen: [
+          { ...pitcher(2), hand: "R" },
+          { ...pitcher(3), hand: "L" },
+        ],
+      },
+      new Map(),
+      1,
+      42,
+    );
+    const upcoming = Array(3).fill({
+      name: "Slugger",
+      factors: {},
+      hand,
+      share: 0.3,
+      contrast: [0, 0, 0, 0, 0, 0, hand === "L" ? -1 : 1],
+    });
+    const index = team.selectPitcher!({
+      ...ninth,
+      era,
+      upcoming,
+      lines: [{ ...unused, BF: 40 }, unused, unused],
+    });
+    return staff[index].hand;
+  }
+  assert.equal(choice("R"), "R");
+  assert.equal(choice("L"), "L");
+});

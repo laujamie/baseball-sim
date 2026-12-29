@@ -1,0 +1,75 @@
+import {
+  lineupSize,
+  benchSize,
+  inferPositions,
+  rotationSize,
+  bullpenSize,
+  type Rates,
+} from "@eras/engine";
+import type { Code } from "../teams.ts";
+import type { Profile } from "../ratings/inputs.ts";
+import { pitchingProfile } from "../ratings/pitching.ts";
+export function createFranchise(
+  cards: Profile[],
+  team: Code,
+  decade: number,
+  era: Rates,
+  rate: (card: Profile, era: Rates) => Rates,
+  positions: Record<string, string[]>,
+) {
+  const pool = cards
+    .filter((c) => c.team === team && c.decade === decade)
+    .sort((a, b) => b.pa - a.pa || a.id - b.id);
+  const hitters = pool
+    .filter((c) => c.role === "bat")
+    .slice(0, lineupSize + benchSize)
+    .map((c) => ({
+      name: c.name,
+      hand: c.hand,
+      contrast: c.contrast,
+      share: c.share,
+      factors: rate(c, era),
+      positions: positions[[decade, team, c.id].join("/")] ?? [],
+    }));
+  const lineup = hitters.slice(0, lineupSize),
+    bench = hitters.slice(lineupSize);
+  function staff(role: "sp" | "rp", count: number, skip: number[]) {
+    return pool
+      .filter((c) => c.role === role && !skip.includes(c.id))
+      .slice(0, count)
+      .map((c) => {
+        if (c.role === "bat") throw Error("Expected pitcher");
+        const factors = rate(c, era),
+          work = c.pa / c.g;
+        return {
+          id: c.id,
+          name: c.name,
+          hand: c.hand,
+          contrast: c.contrast,
+          share: c.share,
+          factors,
+          work,
+          ...pitchingProfile(factors, work, c),
+        };
+      });
+  }
+  const rotation = staff("sp", rotationSize, []);
+  const bullpen = staff(
+    "rp",
+    bullpenSize,
+    rotation.map((c) => c.id),
+  );
+  if (
+    lineup.length !== lineupSize ||
+    rotation.length !== rotationSize ||
+    bullpen.length !== bullpenSize
+  )
+    throw Error("Incomplete roster " + team);
+  return {
+    lineup,
+    bench,
+    positions: inferPositions(lineup),
+    rotation,
+    bullpen,
+  };
+}

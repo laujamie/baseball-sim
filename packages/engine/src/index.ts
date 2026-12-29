@@ -1,9 +1,13 @@
 export * from "./rules.ts";
+export * from "./model.ts";
+export * from "./random.ts";
+export * from "./matchup.ts";
+export { resolve } from "./baserunning.ts";
 export * from "./simulate.ts";
-export { manage, type Staff, type History } from "./manage.ts";
+export { manage, type Staff, type History } from "./manager/index.ts";
 export {
   runnerRules,
   eraRules,
   type RunningProfile,
   type TransitionData,
-} from "./modern.ts";
+} from "./transitions.ts";

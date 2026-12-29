@@ -1,4 +1,4 @@
-export const teams: Record<string, string> = {
+const namesByCode = {
   ARI: "Arizona Diamondbacks",
   ATH: "Athletics",
   ATL: "Atlanta Braves",
@@ -30,6 +30,11 @@ export const teams: Record<string, string> = {
   TOR: "Toronto Blue Jays",
   WSN: "Washington Nationals",
 };
+
+export type Code = keyof typeof namesByCode;
+export const teams: Record<string, string> = namesByCode;
+// Preserve insertion order for seeded schedules.
+export const codes: readonly Code[] = Object.keys(namesByCode) as Code[];
 
 export function cardTeam({ team, years }: { team: string; years: number[] }) {
   const names = years.map((year) => {

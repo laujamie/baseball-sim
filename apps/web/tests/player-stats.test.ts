@@ -5,7 +5,7 @@ import {
   inningsPitched,
   columns,
   direction,
-} from "../src/playerStats.ts";
+} from "../src/lib/playerStats.ts";
 test("innings show complete innings and remaining outs", () => {
   assert.deepEqual([0, 1, 2, 3, 17, 27].map(inningsPitched), [
     "0.0",

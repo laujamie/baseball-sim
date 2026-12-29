@@ -1,0 +1,83 @@
+import type { Rates } from "@eras/engine";
+import type { SeasonClub } from "../index.ts";
+import { codes } from "../teams.ts";
+import { pitchingProfile } from "../ratings/pitching.ts";
+import type { ratingModel } from "../ratings/regression.ts";
+import type { AnnualLine } from "../ratings/inputs.ts";
+export type TeamRecords = {
+  schedules: Record<string, number[][]>;
+  wins: Record<string, number>;
+};
+
+export function seasonClubs(
+  lines: AnnualLine[],
+  records: Record<number, TeamRecords>,
+  era: Rates,
+  project: ReturnType<typeof ratingModel>,
+  positions: Record<string, string[]>,
+  decade: number,
+) {
+  const groups = new Map<string, AnnualLine[]>();
+  for (const line of lines) {
+    const key = line.year + line.team;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(line);
+  }
+  const seasons: Record<number, Record<string, SeasonClub>> = {};
+  for (const [year, record] of Object.entries(records)) {
+    const clubs: Record<string, SeasonClub> = {};
+    seasons[+year] = clubs;
+    for (const team of codes) {
+      const schedule = record.schedules[team];
+      const rows = groups.get(year + team)!;
+      const batting = new Set(schedule.flatMap((game) => game.slice(1)));
+      function player(line: AnnualLine) {
+        const factors = project({ ...line, years: [line.year] }, era);
+        return {
+          id: line.id,
+          name: line.name,
+          hand: line.hand,
+          contrast: line.contrast,
+          share: line.share,
+          factors,
+        };
+      }
+      function staff(role: "sp" | "rp") {
+        return rows
+          .filter((r) => r.role === role)
+          .sort((a, b) => b.games - a.games)
+          .map((line) => {
+            const p = player(line);
+            const work = line.pa / line.games;
+            const usage = { g: line.games, sv: line.saves, holds: line.holds };
+            return {
+              ...p,
+              work,
+              games: line.games,
+              ...pitchingProfile(p.factors, work, usage),
+            };
+          });
+      }
+      const starters = staff("sp");
+      const relievers = staff("rp");
+      const hitters = rows
+        .filter((r) => r.role === "bat" && batting.has(r.id))
+        .map((line) => ({
+          ...player(line),
+          pa: line.pa,
+          positions: positions[[decade, team, line.id].join("/")] ?? [],
+        }));
+      const starts = schedule.map(([pitcher, ...order]) => {
+        const game = [
+          starters.findIndex((p) => p.id === pitcher),
+          ...order.map((id) => hitters.findIndex((h) => h.id === id)),
+        ];
+        if (game.includes(-1))
+          throw Error("Incomplete lineup for " + year + team);
+        return game;
+      });
+      clubs[team] = { hitters, starters, relievers, starts };
+    }
+  }
+  return seasons;
+}

@@ -116,16 +116,41 @@ def read_year(year):
         lead_at_pitcher_entry = {}
         ground = air = 0
         interference = Counter()
+        players = {r["id"]: r for r in rows("allplayers")}
+        starts = {(r["gid"], r["id"]) for r in rows("pitching") if r["p_gs"] == "1"}
+        splits = defaultdict(lambda: [0] * 10)
         reader = play_rows(z, year)
         header = next(reader)
         gid, arm, side, v, h, go, fly, line, before, after, xi = map(
             header.index,
             "gid pitcher top_bot score_v score_h ground fly line outs_pre outs_post xi".split(),
         )
+        bat_id, bt, pt, bh, ph, pa = map(
+            header.index, "batter batteam pitteam bathand pithand pa".split()
+        )
+        fields = list(
+            map(header.index, "k walk hbp single double triple hr ab sf".split())
+        )
         for play in reader:
             if play[gid] not in games:
                 continue
             key = play[gid], play[arm]
+            if play[pa] == "1":
+                throws = play[ph]
+                side_at_bat = play[bh]
+                if side_at_bat == "B":
+                    side_at_bat = "R" if throws == "L" else "L"
+                assert throws in ("L", "R") and side_at_bat in ("L", "R")
+                hitter = splits[play[bt], play[bat_id], "bat", throws]
+                pitcher = splits[
+                    play[pt], play[arm], "sp" if key in starts else "rp", side_at_bat
+                ]
+                hitter[0] += 1
+                pitcher[0] += 1
+                for i, j in enumerate(fields, 1):
+                    if play[j] == "1":
+                        hitter[i] += 1
+                        pitcher[i] += 1
             if key not in lead_at_pitcher_entry:
                 lead_at_pitcher_entry[key] = (int(play[h]) - int(play[v])) * (
                     1 if play[side] == "0" else -1
@@ -211,6 +236,8 @@ def read_year(year):
                     player=dict(id=player_id(code), fullName=names[code], retro=code),
                     split=dict(code=role),
                     stat=s,
+                    hand=players[code]["bat" if role == "bat" else "throw"],
+                    splits=[splits[team, code, role, h] for h in ("L", "R")],
                     positions=sorted(positions[team, code]),
                 )
             )
@@ -288,6 +315,8 @@ def build_decade(decade):
                     id=row["player"]["id"],
                     role=role,
                     pa=n,
+                    hand=row["hand"],
+                    splits=row["splits"],
                     K=stat["strikeOuts"],
                     BB=stat["baseOnBalls"],
                     HBP=stat["hitByPitch"],

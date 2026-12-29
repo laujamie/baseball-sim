@@ -1,4 +1,4 @@
-import { inningsPitched } from "../playerStats";
+import { inningsPitched } from "../lib/playerStats";
 import { boxScorePitchers } from "./pitchers.ts";
 import { Fragment } from "react";
 import { lineupSize, type SeasonSnapshot } from "@eras/game";
@@ -50,7 +50,9 @@ export function Lines({ b }: { b: SeasonSnapshot["boxes"][number] }) {
       />
       {b.map((t) => (
         <Fragment key={t.name}>
-          <h3 className="wide">{t.name}</h3>
+          <h3 className="wide">
+            {t.name} {t.starterHand && " · " + t.starterHand + "HP starter"}
+          </h3>
           <Stats
             head={["Batter", "AB", "R", "H", "HR", "RBI", "BB", "K"]}
             rows={t.hitters

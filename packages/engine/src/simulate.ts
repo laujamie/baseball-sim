@@ -4,25 +4,23 @@ import {
   regulationInnings,
   outsPerInning,
 } from "./rules.ts";
+import { seeded } from "./random.ts";
+import { matchup, sample } from "./matchup.ts";
 import {
-  seeded,
-  matchup,
-  sample,
   type Team,
   type Rates,
   type Event,
   type Bases,
   type Random,
   type Runner,
-} from "./matchup.ts";
+} from "./model.ts";
 import { resolve } from "./baserunning.ts";
-
-export * from "./matchup.ts";
-export { resolve } from "./baserunning.ts";
 
 function box(team: Team) {
   return {
     name: team.name,
+    starterHand: team.staff[0]?.hand,
+    battingOrder: team.battingOrder,
     runs: 0,
     innings: [] as number[],
     substitutions: [] as {
@@ -157,6 +155,10 @@ export function simulate(
           runners: Number(!!bases[0]) + Number(!!bases[1]) + Number(!!bases[2]),
           current,
           lines: defense.pitchers,
+          era,
+          upcoming: [0, 1, 2].map(
+            (i) => hitters[side][order[side][(next[side] + i) % lineupSize]],
+          ),
         });
         if (
           !staff[choice] ||

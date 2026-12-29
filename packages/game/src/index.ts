@@ -1,7 +1,9 @@
-export * from "./selection.ts";
-export * from "./roster.ts";
-export { season } from "./season.ts";
-export * from "./session.ts";
+export * from "./roster/selection.ts";
+export * from "./roster/lineups.ts";
+export * from "./roster/rules.ts";
+export { season } from "./season/run.ts";
+export * from "./session/save.ts";
+export * from "./session/controller.ts";
 export {
   lineupSize,
   bullpenStart,
@@ -12,6 +14,6 @@ export {
   playoffRounds,
   playoffTeams,
 } from "@eras/engine";
-export * from "./controller.ts";
-export { pitchingRates, fipOffset } from "./reports.ts";
-export { cardStats, slashLine } from "./player-stats.ts";
+export { pitchingRates, fipOffset } from "./stats/reports.ts";
+export type { Split } from "./stats/player-stats.ts";
+export { cardStats, slashLine } from "./stats/player-stats.ts";

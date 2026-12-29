@@ -14,7 +14,7 @@ export default defineConfig({
         ) + "?raw",
     },
   },
-  plugins: [react(), tailwindcss(), viteSingleFile()],
+  plugins: [react({ compiler: true }), tailwindcss(), viteSingleFile()],
   build: {
     outDir: "../../../dist",
     emptyOutDir: true,

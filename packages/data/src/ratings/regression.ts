@@ -1,21 +1,5 @@
 import type { Rates } from "@eras/engine";
-import type { Card, Code } from "./profiles.ts";
-
-export type SeasonLine = {
-  year: number;
-  id: number;
-  team: Code;
-  role: Card["role"];
-  pa: number;
-  K: number;
-  BB: number;
-  HBP: number;
-  HR: number;
-  hits: number;
-  doubles: number;
-  triples: number;
-};
-
+import type { Profile, SeasonLine } from "./inputs.ts";
 const annualRetention = 0.75;
 const career = {
   strength: 3,
@@ -152,7 +136,7 @@ export function ratingModel(
     players.get(line.id)!.push(line);
   }
   return (
-    card: Pick<Card, "id" | "name" | "team" | "years" | "role" | "pa">,
+    card: Pick<Profile, "id" | "name" | "team" | "years" | "role" | "pa">,
     era: Rates,
   ) => {
     const stint: SeasonLine[] = [],

@@ -18,6 +18,14 @@ A fresh browser starts in Sandbox. Switch modes in the header. Each mode has one
 5. Play one game per active series or finish the round. Select a series and score to review scoring plays, play-by-play and box scores. Each league seeds its division winners 1–3 and its Wild Cards 4–6. Seeds 4 and 5 play for a meeting with seed 1, and seeds 3 and 6 play for a meeting with seed 2. The higher seed hosts the entire best-of-three Wild Card Series. The Division Series uses 2–2–1, followed by 2–3–2 for the League Championship Series and World Series. The better regular-season record hosts World Series Game 1. The manager prioritizes the first rested starter in rotation order. There is no automatic runner. Only revealed games count toward playoff totals. Play another season keeps your roster and uses the 12-team format.
 6. Each browser-local mode save stores your roster and progress when storage is available. Reopening the same file in the same browser reconstructs the season. Resetting the roster or changing the window or franchise replaces those selections.
 
+## Platoon lineups
+
+Once all 26 slots are filled, select **vs RHP** or **vs LHP** to set the order and bench for that opposing starter. Both orders initially match. Use **Start** to promote a reserve and use the arrows to reorder hitters. **Optimize** maximizes combined projected OPS while filling every position and orders the nine by projected OPS. **Copy from** replaces the selected order with the other one. The rotation and bullpen are shared.
+
+A roster replacement applies to both orders. If the new player cannot cover the other order’s position, that order is optimized again. Removing a card in Sandbox returns the roster to a single draft based on the visible order. Replace the player directly to keep separate orders. Older saves use one order against both hands until edited.
+
+In the explorer and franchise picker, choose Overall or a split. LHP and RHP identify opposing pitchers. LHB and RHB identify opposing batters. Pitching split percentages use batters faced (BF), including K-BB% for strikeout rate minus walk rate. Historical stats show recorded outcomes. Projected stats account for sample size and the selected era. The starting order stays in place after a pitching change. Pinch hitters and switch hitters respond to the new pitcher.
+
 ## Bench and pinch hitting
 
 All eras use 26 slots throughout the season and playoffs, including September. Choose nine starters, four bench hitters, five starting pitchers and eight relievers. Any hitter can take a bench slot. Autofill prefers your franchise, then catcher coverage and versatility. Use Start on a bench row to swap with an eligible starter before the season.
@@ -28,7 +36,7 @@ From the seventh inning, both managers can pinch-hit in close games. They compar
 
 All 29 opponents draw from the same year. Each team starts at a random point in its historical schedule and cycles through its batting orders and starting pitchers. That repeats shorter seasons, including 2020, over 162 games. Before 2022, when a starter batted, the most-used available hitter takes that spot as DH. The four most-used available hitters outside the starting nine form the bench. Opponent fielding assignments are inferred from recorded franchise positions in the decade. There are no calendar-based trade restrictions.
 
-A tired starter can be replaced by a rested teammate. Playoff starts favor rested pitchers with the most historical starts. Relievers earn a share of each simulated relief appearance proportional to their historical games in relief. Each appearance costs one share of a game. The manager picks up to eight available relievers who are furthest behind their targets, reserving upcoming starters. Rest, leverage, saves and estimated holds guide pitching changes.
+A tired starter can be replaced by a rested teammate. Playoff starts favor rested pitchers with the most historical starts. Relievers earn a share of each simulated relief appearance proportional to their historical games in relief. Each appearance costs one share of a game. The manager picks up to eight available relievers who are furthest behind their targets, reserving upcoming starters. Reliever choices weigh rest, leverage, saves, estimated holds and matchups against the next three active hitters. A reliever must face three batters or finish the inning.
 
 ## How a game works
 

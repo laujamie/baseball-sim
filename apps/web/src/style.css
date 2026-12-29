@@ -1,7 +1,7 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "./components";
-@source "./franchise";
+@source "./roster/franchise";
 @theme inline {
   --color-primary: var(--blue);
   --color-popover: white;
@@ -389,7 +389,7 @@ details p,
   padding: 11px 8px;
   border-bottom: 1px solid var(--rule);
 }
-.pick span,
+.pick span:not(.playerHand),
 .stat small {
   display: block;
   color: var(--muted);
@@ -712,7 +712,6 @@ tr.mine {
   letter-spacing: 0.1em;
 }
 .series-games button[aria-pressed="true"],
-.stat-period button[aria-pressed="true"],
 .game-report button[aria-pressed="true"] {
   background: var(--ink);
   color: white;
@@ -823,17 +822,4 @@ tr.mine {
   top: 50%;
   width: 8px;
   border-top: 2px solid #a4b9d8;
-}
-
-.startHitter {
-  width: 60px;
-  padding: 6px 2px;
-  font-size: 13px;
-  color: var(--blue);
-}
-.name small {
-  display: block;
-  color: var(--muted);
-  margin-top: 3px;
-  font-size: 12px;
 }

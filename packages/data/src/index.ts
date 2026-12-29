@@ -1,3 +1,4 @@
+import type { SplitCounts } from "./ratings/inputs.ts";
 import type { RunningProfile, Staff, Player, Rates } from "@eras/engine";
 export { teams, cardTeam } from "./teams.ts";
 export { playerSearchText, normalizeSearch } from "./search.ts";
@@ -8,7 +9,8 @@ export type Scorebook = {
   outs: number;
   er: number;
 };
-type BaseCard = {
+type BaseCard = Player & {
+  splits?: [SplitCounts, SplitCounts];
   id: number;
   name: string;
   scorebook: Scorebook & { fipConstant: number };
@@ -42,6 +44,7 @@ export type Club = {
 export type Fixture = { away: string; home: string; day: number };
 
 export type Era = {
+  average: Record<"L" | "R", Player>;
   scorebook: {
     fipConstant: number;
     outScale: number;

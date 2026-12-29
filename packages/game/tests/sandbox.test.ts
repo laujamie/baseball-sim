@@ -137,3 +137,25 @@ test("auto placement fills DH before the bench and enforces the 26-slot cap", ()
     complete([...full.slice(0, 25), { pos: "BN", c: full[9].c }]),
   );
 });
+
+test("lineup edits preserve the other batting order while sharing players and pitchers", async () => {
+  const { syncLineups, withOrder } = await import("@eras/game");
+  const base = complete(autofill(empty(), now, "LAD"));
+  const left = base.slice();
+  [left[0], left[1]] = [left[1], left[0]];
+  const first = syncLineups(base, base, left, "L", now);
+  assert.deepEqual(first.right, base);
+  assert.deepEqual(withOrder(first.right, first.vsLeft), left);
+  const edit = structuredClone(left);
+  const dh = edit.findIndex((p) => p.pos === "DH");
+  const replacement = now.pool.find(
+    (c) => c.role === "bat" && !base.some((p) => p.c.id === c.id),
+  )!;
+  edit[dh].c = replacement;
+  [edit[9], edit[10]] = [edit[10], edit[9]];
+  const result = syncLineups(left, base, edit, "L", now);
+  assert.deepEqual(withOrder(result.right, result.vsLeft), edit);
+  assert.equal(result.right.find((p) => p.pos === "DH")!.c, replacement);
+  assert.equal(result.right[9].c.id, base[10].c.id);
+  assert.deepEqual(base[9], edit[10]);
+});

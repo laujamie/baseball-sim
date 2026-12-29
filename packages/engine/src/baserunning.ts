@@ -1,4 +1,4 @@
-import type { Event, Bases, Runner, Random } from "./matchup.ts";
+import type { Event, Bases, Runner, Random } from "./model.ts";
 const fallbackChances = {
   secondToHomeOnSingle: 0.58,
   secondToHomeWithTwoOuts: 0.8,

@@ -1,8 +1,7 @@
-import { inningsPitched, formatStat } from "../playerStats";
+import { inningsPitched, formatStat } from "../lib/playerStats";
 import {
   pitchingRates,
   slashLine,
-  lineupSize,
   type SeasonSnapshot,
   type Pick,
 } from "@eras/game";
@@ -25,7 +24,7 @@ export function Players({
     <>
       <p>
         {bat
-          ? "Batting order and bench"
+          ? "All roster hitters"
           : "ERA estimates earned runs. RA9 includes all runs. FIP focuses on strikeouts, walks, hit batters and home runs."}
       </p>
       <Stats
@@ -57,7 +56,7 @@ export function Players({
               : [];
             const rates = pitchingRates(a, run.fipConstant);
             return [
-              bat && i >= lineupSize ? c.name + " (BN)" : c.name,
+              c.name,
               ...(bat
                 ? [a.PA, ...slash, a.HR, a.RBI, a.R]
                 : [

@@ -1,0 +1,122 @@
+.lineupControls,
+.lineupActions,
+.statControls,
+.split {
+  display: flex;
+  align-items: center;
+}
+.lineupControls,
+.statControls {
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.lineupControls {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.lineupActions {
+  gap: 4px;
+}
+.lineupActions button,
+.split button,
+.statControls select {
+  font-size: 14px;
+  padding: 6px 10px;
+  min-height: 32px;
+  white-space: nowrap;
+}
+.split {
+  background: var(--ice);
+  gap: 2px;
+  border-radius: 7px;
+  padding: 3px;
+}
+.split button,
+.lineupActions button {
+  color: var(--muted);
+  border: 0;
+  background: transparent;
+}
+.split button[aria-pressed="true"] {
+  background: var(--blue);
+  color: white;
+}
+.lineupActions button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding-inline: 6px;
+  color: var(--blue);
+}
+.lineupActions button:hover,
+.split button[aria-pressed="false"]:hover {
+  background: #dce7f7;
+  color: var(--ink);
+}
+.statControls select {
+  height: 38px;
+}
+.playerHand {
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  min-width: 17px;
+  text-align: center;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+.name small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+  font-size: 12px;
+}
+.startHitter {
+  width: 60px;
+  padding: 6px 2px;
+  font-size: 13px;
+  color: var(--blue);
+}
+.sheet,
+.lineup,
+.explorer {
+  container-type: inline-size;
+}
+@container (max-width:410px) {
+  .lineupControls {
+    padding: 8px 10px;
+    gap: 3px;
+  }
+  .lineupControls .split,
+  .lineupActions {
+    width: 100%;
+  }
+  .lineupControls .split button {
+    flex: 1;
+  }
+  .lineupActions {
+    justify-content: space-between;
+  }
+}
+@container (max-width:620px) {
+  .switchrow .statControls {
+    order: 3;
+    width: 100%;
+  }
+  .switchrow .split button,
+  .statControls select {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 480px) {
+  .statControls .split button,
+  .statControls select {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+}

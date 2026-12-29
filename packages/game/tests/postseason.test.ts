@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { codes } from "@eras/data/node";
-import { races } from "../src/postseason.ts";
+import { races } from "../src/season/postseason.ts";
 
 function standings(wins: Record<string, number>, played: number) {
   return codes

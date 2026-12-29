@@ -1,14 +1,13 @@
-export {
-  codes,
-  schedule,
-  pitchingProfile,
-  type Code,
-} from "./ratings/profiles.ts";
+export { codes, type Code } from "./teams.ts";
+export { schedule } from "./build/schedule.ts";
 export {
   decades,
   loadDecade,
   seasonRecords,
   history,
   annualRates,
-} from "./ratings/retrosheet.ts";
-export { playerFactors, type SeasonLine } from "./ratings/regression.ts";
+} from "./build/retrosheet.ts";
+export { pitchingProfile } from "./ratings/pitching.ts";
+export type { SeasonLine } from "./ratings/inputs.ts";
+export { playerFactors } from "./ratings/regression.ts";
+export { platoonModel } from "./ratings/platoon.ts";

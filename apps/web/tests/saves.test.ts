@@ -9,7 +9,7 @@ import {
   loadSlot,
   persistSlot,
   resetBlockedSlot,
-} from "../src/saves.ts";
+} from "../src/app/saves.ts";
 
 test("modes have separate saves and remember the last selection", () => {
   const entries = new Map<string, string>();

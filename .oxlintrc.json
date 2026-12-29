@@ -1,6 +1,13 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "oxc", "unicorn"],
+  "jsPlugins": ["./apps/web/react-lint.js"],
+  "overrides": [
+    {
+      "files": ["apps/web/src/**/*.{js,jsx,ts,tsx}"],
+      "rules": { "web/require-memoization": "error" }
+    }
+  ],
   "categories": { "correctness": "error" },
   "rules": {
     "no-nested-ternary": "error",

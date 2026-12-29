@@ -164,3 +164,16 @@ test("pinch hitters stay in order, get their own runs, and cannot re-enter", () 
     );
   }
 });
+
+test("switch hitters change sides against a new arm and neutral projections stay unchanged", () => {
+  const hitter = { name: "Switch", hand: "B" as const, factors: {} };
+  const arm = {
+    name: "Arm",
+    share: 0.5,
+    contrast: [0, 0, 0, 0, 0, 0, 1],
+    factors: {},
+  };
+  assert.ok(matchup(era, hitter, { ...arm, hand: "R" }).HR > era.HR);
+  assert.ok(matchup(era, hitter, { ...arm, hand: "L" }).HR < era.HR);
+  assert.equal(matchup(era, hitter, arm).HR, matchup(era, hitter, hitter).HR);
+});

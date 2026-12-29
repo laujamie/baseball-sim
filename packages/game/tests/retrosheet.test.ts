@@ -163,3 +163,83 @@ test("individual opponents rotate reserves, spot starters and relief staff", () 
   assert.ok(starters.size > 5);
   assert.ok(relievers.size > 8);
 });
+
+test("historical splits reconcile and both projected sides remain finite", async () => {
+  const { cardStats } = await import("@eras/game");
+  for (const era of windows)
+    for (const c of era.pool) {
+      assert.ok(c.hand && c.splits);
+      const [n, k, bb, , s, d, t, hr] = c.splits[0].map(
+        (v, i) => v + c.splits![1][i],
+      );
+      assert.equal(n, c.pa);
+      assert.deepEqual(
+        [s + d + t + hr, hr, k, bb, s + 2 * d + 3 * t + 4 * hr],
+        c.totals,
+      );
+      for (const side of ["L", "R"] as const)
+        assert.ok(
+          Object.values(cardStats(c, era, false, side)).every(Number.isFinite),
+        );
+    }
+  const ruf = windows[0].pool.find(
+    (c) => c.name === "Darin Ruf" && c.team === "SFG",
+  )!;
+  assert.equal(cardStats(ruf, windows[0], true, "L").OPS.toFixed(3), "0.925");
+  assert.equal(cardStats(ruf, windows[0], true, "R").OPS.toFixed(3), "0.709");
+});
+test("optimized orders share hitters, follow the opposing starter, and preserve individual totals on replay", async () => {
+  const { optimize, hittingOrder, cardStats } = await import("@eras/game");
+  const g = restore(data, null);
+  for (const era of windows)
+    for (const code of codes) {
+      const base = fill(era.pool, code);
+      for (const side of ["L", "R"] as const) {
+        const chosen = optimize(base, era, side);
+        const total = (rows: typeof base) =>
+          rows
+            .slice(0, 9)
+            .reduce((s, p) => s + cardStats(p.c, era, false, side).OPS, 0);
+        assert.ok(total(chosen) + 1e-9 >= total(base));
+        assert.deepEqual(
+          chosen.map((p) => cardKey(p.c)).sort(),
+          base.map((p) => cardKey(p.c)).sort(),
+        );
+      }
+    }
+  const left = optimize(g.picks, g.era, "L");
+  g.vsLeft = hittingOrder(left);
+  const sim = begin(data, g);
+  sim.run.advance(162);
+  const seen = new Set();
+  const totals = Array(13).fill(0);
+  for (const pair of sim.run.boxes) {
+    const us = pair.find((b) => b.name === g.team)!,
+      opp = pair.find((b) => b.name !== g.team)!;
+    seen.add(opp.starterHand);
+    const expected = (opp.starterHand === "L" ? left : g.picks).filter(
+      (p) => p.c.role === "bat",
+    );
+    assert.deepEqual(
+      us.hitters.map((h) => h.name),
+      expected.map((p) => p.c.name),
+    );
+    us.hitters.forEach(
+      (h, i) =>
+        (totals[
+          g.picks
+            .filter((p) => p.c.role === "bat")
+            .findIndex((p) => p.c === expected[i].c)
+        ] += h.PA),
+    );
+  }
+  assert.equal(seen.size, 2);
+  assert.deepEqual(
+    sim.run.batting.map((h) => h.PA),
+    totals,
+  );
+  assert.deepEqual(restore(data, serialize(sim)).run!.boxes, sim.run.boxes);
+  const invalid = JSON.parse(serialize(sim));
+  invalid.vsLeft[0] = invalid.vsLeft[1];
+  assert.throws(() => restore(data, JSON.stringify(invalid)));
+});
