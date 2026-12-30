@@ -52,11 +52,28 @@ function profile(m: Career) {
 }
 type Profile = ReturnType<typeof profile>;
 
-const scouting = managerChoices.map(([id, manager]) => ({
-  id,
-  name: manager.name,
-  ratings: profile(manager),
-}));
+const scouting = managerChoices
+  .map(
+    ([id, manager]) =>
+      ({
+        id,
+        name: manager.name,
+        grade: manager.grade,
+        ratings: profile(manager),
+      }) as const,
+  )
+  .sort(
+    (a, b) => a.grade.localeCompare(b.grade) || a.name.localeCompare(b.name),
+  );
+
+function Grade({ grade }: { grade: Career["grade"] }) {
+  return (
+    <span className="managerGrade" data-grade={grade}>
+      <span className="sr-only">Career grade </span>
+      {grade}
+    </span>
+  );
+}
 
 function matches(ratings: Profile, style: string) {
   if (!style) return true;
@@ -121,6 +138,7 @@ export function ManagerPicker({
 
   const selected = game.manager ?? "balanced";
   const manager = managers[selected];
+  const grade = "games" in manager ? manager.grade : "C";
   const term = normalizeSearch(query.trim());
   const list = open
     ? scouting.filter(
@@ -143,10 +161,11 @@ export function ManagerPicker({
         }}
       >
         <DialogTrigger
-          aria-label={"Choose manager, " + manager.name}
+          aria-label={`Choose manager, ${manager.name}, career grade ${grade}`}
           className="managerTrigger"
         >
-          {manager.name} <ChevronDown size={16} aria-hidden />
+          <Grade grade={grade} /> {manager.name}{" "}
+          <ChevronDown size={16} aria-hidden />
         </DialogTrigger>
         <DialogContent
           className="managerDialog"
@@ -155,7 +174,11 @@ export function ManagerPicker({
           }
         >
           <DialogTitle>Choose a manager</DialogTitle>
-          <DialogDescription className="managerLegend">
+          <DialogDescription>
+            Career grades weigh roster strength, team improvement, playoff runs,
+            peak seasons and longevity. Arrows show tactical tendencies.
+          </DialogDescription>
+          <div className="managerLegend">
             <span>Less</span>
             {Object.values(levels).map(({ Icon, direction, label }) => (
               <span
@@ -170,7 +193,7 @@ export function ManagerPicker({
               </span>
             ))}
             <span>More</span>
-          </DialogDescription>
+          </div>
           <div className="managerFilters">
             <Input
               id="managerSearch"
@@ -211,7 +234,8 @@ export function ManagerPicker({
                 aria-pressed={selected === "balanced"}
                 onClick={() => choose()}
               >
-                <span>
+                <span className="managerName">
+                  <Grade grade="C" />
                   League average{" "}
                   {selected === "balanced" && <Check size={15} aria-hidden />}
                 </span>
@@ -220,14 +244,15 @@ export function ManagerPicker({
                 />
               </button>
             )}
-            {list.map(({ id, name, ratings }) => (
+            {list.map(({ id, name, grade, ratings }) => (
               <button
                 key={id}
                 className="managerChoice"
                 aria-pressed={selected === id}
                 onClick={() => choose(id as Manager)}
               >
-                <span>
+                <span className="managerName">
+                  <Grade grade={grade} />
                   {name} {selected === id && <Check size={15} aria-hidden />}
                 </span>
                 <Arrows ratings={ratings} />

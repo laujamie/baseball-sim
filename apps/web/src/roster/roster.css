@@ -148,7 +148,7 @@
   display: flex;
   flex-direction: column;
   gap: 0;
-  width: min(520px, 94vw);
+  width: min(580px, 94vw);
 }
 .managerFilters {
   display: grid;
@@ -224,7 +224,7 @@
 .managerChoice:focus-visible {
   outline-offset: -3px;
 }
-.managerChoice span:first-child svg {
+.managerName svg {
   display: inline;
   vertical-align: middle;
 }
@@ -232,4 +232,41 @@
   color: var(--blue);
   background: var(--ice);
   box-shadow: inset 3px 0 var(--blue);
+}
+.managerName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.managerName svg {
+  flex-shrink: 0;
+}
+.managerGrade {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  background: #edf0f3;
+  color: #465361;
+}
+.managerGrade[data-grade="A"] {
+  background: #176242;
+  color: white;
+}
+.managerGrade[data-grade="B"] {
+  background: #def3e7;
+  color: #176242;
+}
+.managerGrade[data-grade="D"] {
+  background: #fff0d8;
+  color: #864215;
+}
+.managerGrade[data-grade="F"] {
+  background: #fbe4e3;
+  color: #982f2d;
 }
