@@ -64,7 +64,7 @@ export function Home({
             </div>
             <p>
               {drafting
-                ? "One random team and era per pick. One reroll for the entire draft."
+                ? "Draft a manager, then 26 players. Three rerolls total, including one optional manager reroll."
                 : "Build your roster freely across all eras."}
             </p>
             <h2 id="choose">

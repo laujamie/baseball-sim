@@ -270,3 +270,12 @@
   background: #fbe4e3;
   color: #982f2d;
 }
+
+.desk:has(.draftBoard) {
+  scroll-margin-top: 96px;
+}
+@media (max-width: 680px) {
+  .desk:has(.draftBoard) {
+    scroll-margin-top: 140px;
+  }
+}

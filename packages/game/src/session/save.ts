@@ -50,6 +50,11 @@ export function blank(data: Data): SandboxGame {
 }
 
 export function begin(data: Data, g: Game, seed = g.seed) {
+  if (
+    g.draftMode?.candidates &&
+    !g.draftMode.candidates.some((id) => id === g.manager)
+  )
+    throw Error("Draft a manager before starting the season");
   const picks = g.draft ? complete(g.draft) : g.picks;
   return {
     ...g,
@@ -153,6 +158,12 @@ export function restore(data: Data, raw: string | null): Game {
     validate(slots);
     if (saved.draftMode !== undefined)
       g.draftMode = restoreDraft(data, slots, saved.draftMode);
+    if (
+      g.manager &&
+      g.draftMode?.candidates &&
+      !g.draftMode.candidates.some((id) => id === g.manager)
+    )
+      throw Error("Manager outside draft");
     g.draft = slots;
     g.nickname = saved.nickname;
   } else g.picks = complete(slots);

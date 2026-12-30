@@ -5,10 +5,19 @@ import {
   Check,
   ChevronDown,
   Minus,
+  RotateCw,
 } from "lucide-react";
 import { useState } from "react";
+import "./managerDraft.css";
 import { normalizeSearch } from "@eras/data";
-import { managers, managerChoices, type Manager, type Setup } from "@eras/game";
+import {
+  draftManager,
+  rerollManagers,
+  managers,
+  managerChoices,
+  type Manager,
+  type Setup,
+} from "@eras/game";
 import {
   Dialog,
   DialogContent,
@@ -125,6 +134,173 @@ function Arrows({
   });
 }
 
+function Tendencies({ manager }: { manager: (typeof managers)[Manager] }) {
+  if (!("games" in manager)) return null;
+  return (
+    <p className="managerLegend" aria-live="polite">
+      {matches(profile(manager), "Balanced") ? (
+        "Balanced"
+      ) : (
+        <Arrows ratings={profile(manager)} compact />
+      )}
+    </p>
+  );
+}
+
+function ManagerCap({ name }: { name: string }) {
+  const parts = name.split(" ");
+  const initials = parts[0][0] + parts[parts.length - 1][0];
+  return (
+    <svg className="managerCap" viewBox="0 0 120 80" aria-hidden="true">
+      <ellipse cx="60" cy="71" rx="49" ry="5" fill="#071a38" opacity=".25" />
+      <g
+        transform="rotate(-8 60 40)"
+        stroke="#0c2145"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      >
+        <path d="M16 50Q17 8 54 8Q93 8 96 49L63 59Z" fill="currentColor" />
+        <path
+          d="M54 9Q29 11 31 53M55 9Q82 12 81 52"
+          fill="none"
+          opacity=".5"
+          strokeWidth="2"
+        />
+        <path
+          d="M16 49Q52 43 94 49L111 62Q113 69 95 69Q71 69 52 59L16 54Z"
+          fill="#102c57"
+        />
+        <path d="M16 49Q57 39 95 49L111 62Q88 66 57 55Z" fill="currentColor" />
+        <path
+          d="M51 55Q85 65 108 62"
+          fill="none"
+          stroke="#ffd451"
+          strokeWidth="2"
+        />
+        <rect
+          x="48"
+          y="5"
+          width="12"
+          height="5"
+          rx="2"
+          fill="#ffd451"
+          strokeWidth="2"
+        />
+        <text x="56" y="40" textAnchor="middle" stroke="none" fill="white">
+          {initials}
+        </text>
+      </g>
+    </svg>
+  );
+}
+
+function ManagerCard({
+  manager,
+  selected,
+  onSelect,
+}: {
+  manager: Career;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const ratings = profile(manager);
+  return (
+    <button className="managerCard" aria-pressed={selected} onClick={onSelect}>
+      <span className="managerFace">
+        <span className="capField">
+          <ManagerCap name={manager.name} />
+          <Grade grade={manager.grade} />
+          {selected && <Check className="pickCheck" size={24} aria-hidden />}
+        </span>
+        <span className="cardIdentity">
+          <strong>{manager.name}</strong>
+          <small>
+            {manager.wins.toLocaleString()} W ·{" "}
+            {manager.losses.toLocaleString()} L
+          </small>
+        </span>
+        <span className="cardScouting">
+          {ratings.map((rating, i) => {
+            const { Icon, direction, label } = levels[rating];
+            return (
+              <span key={columns[i].label} className="cardTrait">
+                {columns[i].label}
+                <span className="managerArrow" data-level={direction}>
+                  {rating === "average" ? "Average" : label}
+                  <Icon size={17} aria-hidden />
+                </span>
+              </span>
+            );
+          })}
+        </span>
+      </span>
+      <span className="managerBack" aria-hidden="true">
+        <span>Baseball Eras</span>
+      </span>
+    </button>
+  );
+}
+
+export function ManagerDraft({
+  game,
+  setGame,
+}: {
+  game: Setup;
+  setGame: (game: Setup) => void;
+}) {
+  const [selection, select] = useState<Manager>();
+  const mode = game.draftMode;
+  if (!mode?.candidates) return null;
+  const { candidates, managerRerolled, rerolls } = mode;
+  return (
+    <section className="managerDraft" aria-labelledby="managerTitle">
+      <h2 id="managerTitle">Draft your manager</h2>
+      <p>
+        Choose your manager. Arrows show how their tactics compare with the
+        league average.
+      </p>
+      <div className="managerHand">
+        {candidates.map((id) => (
+          <ManagerCard
+            key={id}
+            manager={managers[id]}
+            selected={selection === id}
+            onSelect={() => select(id)}
+          />
+        ))}
+      </div>
+      <div className="managerActions">
+        <button
+          className="managerReroll"
+          disabled={managerRerolled || !rerolls}
+          onClick={() => {
+            select(undefined);
+            setGame(rerollManagers(game));
+          }}
+        >
+          <RotateCw size={16} aria-hidden />
+          {managerRerolled ? "Manager reroll used" : "Reroll managers"}
+        </button>
+        <button
+          className="primary"
+          disabled={!selection}
+          onClick={() => {
+            if (selection) setGame(draftManager(game, selection));
+          }}
+        >
+          {selection ? "Draft " + managers[selection].name : "Select a manager"}
+        </button>
+      </div>
+      <p role="status">
+        {rerolls} {rerolls === 1 ? "reroll" : "rerolls"} left for the draft.
+        {!managerRerolled &&
+          rerolls > 0 &&
+          " You can spend one here for three new managers."}
+      </p>
+    </section>
+  );
+}
+
 export function ManagerPicker({
   game,
   setGame,
@@ -139,6 +315,13 @@ export function ManagerPicker({
   const selected = game.manager ?? "balanced";
   const manager = managers[selected];
   const grade = "games" in manager ? manager.grade : "C";
+  if (game.draftMode)
+    return (
+      <div className="managerPicker">
+        <Grade grade={grade} /> <strong>{manager.name}</strong>
+        <Tendencies manager={manager} />
+      </div>
+    );
   const term = normalizeSearch(query.trim());
   const list = open
     ? scouting.filter(
@@ -264,15 +447,7 @@ export function ManagerPicker({
           </div>
         </DialogContent>
       </Dialog>
-      {"games" in manager && (
-        <p className="managerLegend" aria-live="polite">
-          {matches(profile(manager), "Balanced") ? (
-            "Balanced"
-          ) : (
-            <Arrows ratings={profile(manager)} compact />
-          )}
-        </p>
-      )}
+      <Tendencies manager={manager} />
     </div>
   );
 }

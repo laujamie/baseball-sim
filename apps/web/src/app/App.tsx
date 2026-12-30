@@ -1,4 +1,4 @@
-import { blank, startDraft, type Setup } from "@eras/game";
+import { blank, resumeDraft, startDraft, type Setup } from "@eras/game";
 import { teams } from "@eras/data";
 import { Header } from "./Header";
 import { Home } from "./Home";
@@ -49,9 +49,7 @@ export function App({
   const { game, run, phase, controller, recovery, storageUnavailable } =
     useGame(source, initial);
   const [playing, setPlaying] = useState(false);
-  const [openingDraw, setOpeningDraw] = useState(false);
-  function navigate(next: boolean, reveal = false) {
-    setOpeningDraw(reveal);
+  function navigate(next: boolean) {
     setPlaying(next);
     window.scrollTo(0, 0);
   }
@@ -74,7 +72,7 @@ export function App({
     if (run) controller.edit();
     const setup = { ...(reset ? blank(data) : game), era };
     controller.updateSetup(drafting ? startDraft(data, setup) : setup);
-    navigate(true, drafting);
+    navigate(true);
   }
   if (!playing)
     return (
@@ -87,8 +85,11 @@ export function App({
           run={run}
           recovery={!!recovery}
           resume={async () => {
-            if (run || (await prepare(progress.current!, source.roster)))
-              navigate(true);
+            if (!run && !(await prepare(progress.current!, source.roster)))
+              return;
+            const resumed = resumeDraft(game);
+            if (resumed !== game) controller.updateSetup(resumed);
+            navigate(true);
           }}
           choose={choose}
         />
@@ -140,7 +141,7 @@ export function App({
         />
       );
     const props = { game, data, setGame: controller.updateSetup, start };
-    return <Sandbox {...props} openingDraw={openingDraw} />;
+    return <Sandbox {...props} />;
   }
   return (
     <>

@@ -15,6 +15,7 @@ import { useExplorer } from "./useExplorer";
 import { PlayerExplorer } from "./PlayerExplorer";
 import { PlayerDialog } from "./PlayerDialog";
 import { Lineup } from "./Lineup";
+import { ManagerDraft } from "../ManagerPicker";
 import { SeasonSettings } from "./SeasonSettings";
 
 export type RosterAction =
@@ -26,19 +27,17 @@ function motionAllowed() {
 }
 
 export function Sandbox({
-  openingDraw,
   data,
   game,
   setGame,
   start,
 }: {
-  openingDraw: boolean;
   data: Data;
   game: Setup;
   setGame: (game: Setup) => void;
   start: () => void;
 }) {
-  const [rolling, setRolling] = useState(() => openingDraw && motionAllowed());
+  const [rolling, setRolling] = useState(false);
   useEffect(() => {
     if (!rolling) return;
     const timer = window.setTimeout(() => setRolling(false), 1200);
@@ -88,7 +87,8 @@ export function Sandbox({
     setActiveCard(null);
     setMessage(feedback);
     showTeam(!next.draftMode?.offer);
-    if (next.draftMode?.offer) desk.current?.scrollIntoView({ block: "start" });
+    if (next.draftMode?.offer && desk.current)
+      desk.current.scrollIntoView({ block: "start" });
     else window.scrollTo(0, 0);
   }
 
@@ -126,7 +126,20 @@ export function Sandbox({
     };
   }
   const finished = game.draftMode && plan.ready;
+  const needsManager = !!game.draftMode?.candidates && !game.manager;
   const tab = showingTeam ? "showTeam" : "";
+  if (needsManager)
+    return (
+      <div className="managerOpening">
+        <ManagerDraft
+          game={game}
+          setGame={(next) =>
+            next.manager ? nextDraw(next, "") : setGame(next)
+          }
+        />
+      </div>
+    );
+
   const playerActions = {
     era: game.era,
     pinned,

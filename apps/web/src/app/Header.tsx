@@ -50,8 +50,10 @@ export function Guide() {
         <h3>Build a roster</h3>
         <p>
           Choose a league era to set the style of play and the teams you face.
-          In Draft, pick one player from a random team and era each round. You
-          can reroll once across all 26 picks. Picks are final. In Sandbox, mix
+          In Draft, choose one of three random managers first. Then pick one
+          player from a random team and era each round. You have three rerolls
+          for the whole draft. You can spend one of them to replace all three
+          manager options before choosing. Picks are final. In Sandbox, mix
           players from any decade. Select a roster slot to fill it, or use “Fill
           open slots” to pick players from your league era automatically. Select
           a player’s name to compare their historical rates with your league.

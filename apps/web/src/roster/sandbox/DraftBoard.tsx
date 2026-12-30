@@ -92,7 +92,7 @@ export function DraftBoard({
         ) : (
           <button key="reroll" disabled={!rerolls} onClick={onReroll}>
             {rerolls > 0 && <RotateCw size={15} aria-hidden />}
-            {rerolls ? "Reroll (" + rerolls + " left)" : "Reroll used"}
+            {rerolls ? "Reroll (" + rerolls + " left)" : "No rerolls left"}
           </button>
         )}
       </div>

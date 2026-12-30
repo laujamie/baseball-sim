@@ -4,7 +4,7 @@
 
 Choose Sandbox or Draft on the home screen, then choose your opponents’ era. The browser keeps one local save, including unfinished roster edits.
 
-In Draft, each of the 26 picks draws a random team and era with at least one eligible player. Pick a hitter or pitcher from that combination. You can reroll once per draft for a different combination. The current draw and remaining reroll are saved. Picks are final, but you can still adjust your batting orders, bench, rotation and bullpen.
+In Draft, each of the 26 picks draws a random team and era with at least one eligible player. Pick a hitter or pitcher from that combination. You have three rerolls across the entire draft. Each player reroll draws a different team and era combination. The current draw and remaining rerolls are saved. Picks are final, but you can still adjust your batting orders, bench, rotation and bullpen.
 
 In Sandbox you can build freely.
 
@@ -32,7 +32,7 @@ In the explorer and franchise picker, choose Overall or a split. LHP and RHP ide
 
 ## Choose a manager
 
-In Sandbox or Franchise, choose a manager before starting the season. Search by name or filter by style. Managers are grouped by career grade from A to F. Grades combine roster-adjusted results, improvement over inherited teams, playoff runs, the best five-year stretch and sustained winning. C is the neutral grade. Grades are descriptive and have no effect on the simulation. The selection stays in effect through the playoffs.
+In Draft, choose one of three random managers before your first player. The choices are independent of team and era. Before locking in a manager, you can spend one of your three rerolls to replace all three candidates once. In Sandbox, choose any manager before starting the season. Search by name or filter by style. Managers are grouped by career grade from A to F. Grades combine roster-adjusted results, improvement over inherited teams, playoff runs, the best five-year stretch and sustained winning. C is the neutral grade. Grades are descriptive and have no effect on the simulation. The selection stays in effect through the playoffs.
 
 Each manager has one career record across all teams and eras, including seasons before 2000. To qualify, a manager must have managed a regular-season game in 2000–2026 and at least 162 regular-season games overall. Retrosheet credits the person managing each game, including acting managers. This can differ from official career records. Records show wins and losses, followed by ties when applicable.
 
