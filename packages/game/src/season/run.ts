@@ -1,3 +1,5 @@
+import { pitchersHit, usesDH } from "./dh.ts";
+import { members, seasonCode, alignment } from "@eras/data";
 import {
   rotationSize,
   automaticRunnerFrom,
@@ -12,24 +14,30 @@ import {
 import { opponentManager } from "./opponents.ts";
 import { fipOffset, playLog } from "../stats/reports.ts";
 import { roster, type Era, type Fixture, type Pick } from "../roster/rules.ts";
-import { modernRounds as stages, matchups, races } from "./postseason.ts";
+import { postseason } from "./formats.ts";
+import { pct, matchups, races } from "./postseason.ts";
 import { playerTotals } from "../stats/totals.ts";
 import { withOrder, type Order } from "../roster/lineups.ts";
 const starterRestDays = 4;
 
 // Preload the same year the simulation will draw without advancing its RNG.
-export function seasonYear(era: Era, seed: number) {
-  return drawYear(era, seeded(seed)());
+export function seasonYear(era: Era, seed: number, team?: string) {
+  return drawYear(era, seeded(seed)(), team);
 }
 
-function drawYear(era: Era, sample: number) {
-  return era.draws[Math.floor(sample * era.draws.length)];
+function drawYear(era: Era, sample: number, team?: string) {
+  const eligible = new Set(
+    [...new Set(era.draws)].filter((y) => !team || members(y).includes(team)),
+  );
+  const draws = era.draws.filter((y) => eligible.has(y));
+  if (!draws.length) throw Error("Club was inactive throughout this era");
+  return draws[Math.floor(sample * draws.length)];
 }
 
 export function season(
   eraWindow: Era,
-  games: Fixture[],
-  team: string,
+  _modernGames: Fixture[],
+  franchise: string,
   picks: Pick[],
   seed: number,
   hard = false,
@@ -37,10 +45,27 @@ export function season(
   managerId?: Manager,
 ) {
   const random = seeded(seed);
-  const year = drawYear(eraWindow, random());
+  const year = drawYear(eraWindow, random(), franchise);
+  const active = members(year);
+  const team = seasonCode(franchise, year);
+  const calendar = eraWindow.calendars[year];
+  const games = calendar.games;
+  const totals: Record<string, number> = {};
+  for (const g of games)
+    for (const c of [g.home, g.away]) totals[c] = (totals[c] ?? 0) + 1;
+  const length = totals[team];
+  const divisions = alignment(year);
+  const al = new Set(
+    Object.entries(divisions)
+      .filter(([d]) => d.startsWith("AL"))
+      .flatMap(([, clubs]) => clubs),
+  );
+  const stages = postseason(year, calendar);
   const rules = eraRules(eraWindow.running, year);
   const field = {
-    ...eraWindow.legends,
+    ...Object.fromEntries(
+      active.map((c) => [seasonCode(c, year), eraWindow.legends[c]] as const),
+    ),
     [team]: roster(picks),
   };
   const alternate = vsLeft ? roster(withOrder(picks, vsLeft)) : undefined;
@@ -55,6 +80,8 @@ export function season(
       name,
       {
         name,
+        total: totals[name],
+        first: year === 1981 ? { w: 0, l: 0 } : undefined,
         w: 0,
         l: 0,
         rs: 0,
@@ -86,12 +113,17 @@ export function season(
     day: number,
     postseason = false,
   ) {
+    const dh = usesDH(
+      year,
+      al.has(home),
+      postseason && stages[rounds.length].name === "World Series",
+    );
     const sides = [away, home].map((name) => {
       const club = clubs[name],
         rosterForTeam = field[name];
       const opponent = managers.get(name);
       if (opponent) {
-        const card = opponent.prepare(day, club.history, postseason);
+        const card = opponent.prepare(day, club.history, postseason, dh);
         return manage({ ...card, name }, club.history, day, drawSeed(random));
       }
       let starter = club.next++ % rotationSize;
@@ -127,6 +159,9 @@ export function season(
         battingOrder,
       });
     }
+    if (!dh)
+      for (const side of sides)
+        pitchersHit(side.team, side.staff, eraWindow.pitcherBats);
     const game = simulate(
       [sides[0].team, sides[1].team],
       eraWindow.era,
@@ -155,6 +190,8 @@ export function season(
       }
       club.rs += line.runs;
       club.ra += boxesForGame[1 - i].runs;
+      // The 1981 strike ran from June 12 until August.
+      if (club.first && day < 162) club.first[club.name === win ? "w" : "l"]++;
       if (club.name === win) {
         club.w++;
         const opponent = boxesForGame[1 - i].name;
@@ -184,17 +221,28 @@ export function season(
 
   function standings() {
     return Object.values(clubs).sort(
-      (a, b) => b.w - a.w || b.rs - b.ra - (a.rs - a.ra) || a.tie - b.tie,
+      (a, b) => pct(b) - pct(a) || b.rs - b.ra - (a.rs - a.ra) || a.tie - b.tie,
     );
   }
 
   function advance(
-    days: number,
+    count: number,
     observe?: (boxes: ReturnType<typeof simulate>["boxes"]) => void,
   ) {
-    const gamesPerDay = Object.keys(clubs).length / 2;
-    const end = Math.min(games.length, scheduleIndex + days * gamesPerDay);
-    while (scheduleIndex < end) {
+    const target = Math.min(length, boxes.length + count);
+    if (target === boxes.length) return;
+    // Stop before the next user game, even on a doubleheader. At the
+    // user's season finale finish the other clubs' remaining fixtures.
+    while (scheduleIndex < games.length) {
+      const next = games[scheduleIndex];
+      if (
+        boxes.length === target &&
+        target < length &&
+        (next.day !== games[scheduleIndex - 1].day ||
+          next.home === team ||
+          next.away === team)
+      )
+        break;
       const g = games[scheduleIndex++];
       const game = playGame(g.away, g.home, g.day);
       observe?.(game.boxes);
@@ -212,7 +260,7 @@ export function season(
   function nextSeries() {
     if (scheduleIndex !== games.length || rounds.length >= stages.length)
       return [];
-    return matchups(standings(), rounds);
+    return matchups(standings(), rounds, divisions, year, calendar);
   }
   function simulateRound() {
     const pairs = nextSeries();
@@ -220,14 +268,22 @@ export function season(
     const stage = stages[rounds.length];
     const start = games.at(-1)!.day + stage.start;
     const seriesWins = Math.ceil(stage.hosts.length / 2);
+    const sweeps =
+      year === 1981 && !rounds.length
+        ? races(standings(), divisions, year).flatMap((r) => r.sweeps)
+        : [];
     const series = pairs.map(([high, low]) => {
+      // A 1981 winner of both halves opened on the road, then hosted games 2–5.
+      const sweep = sweeps.includes(high);
+      const hosts = sweep ? "AHHHH" : stage.hosts;
+      const days = sweep ? [0, 2, 3, 4, 5] : stage.days;
       const results = [];
       let wins = 0,
         losses = 0;
       while (wins < seriesWins && losses < seriesWins) {
         const index = wins + losses;
-        const host = stage.hosts[index] === "H";
-        const day = start + stage.days[index];
+        const host = hosts[index] === "H";
+        const day = start + days[index];
         const result = playGame(
           host ? low : high,
           host ? high : low,
@@ -287,6 +343,7 @@ export function season(
     return {
       gamesPlayed,
       batting: totals.batting,
+      pitcherBatting: Object.fromEntries(totals.pitcherBatting),
       pitching: Object.fromEntries(totals.pitching),
     };
   }
@@ -294,10 +351,11 @@ export function season(
     return day;
   }
   return {
+    length,
     stages,
     hard,
     nextSeries,
-    races: () => races(standings()),
+    races: () => races(standings(), divisions, year),
     activeRound,
     playoffDay,
     fipConstant: () => fipOffset(league),
@@ -308,6 +366,7 @@ export function season(
     boxes,
     pitching: regular.pitching,
     batting: regular.batting,
+    pitcherBatting: regular.pitcherBatting,
     postseasonStats,
     year,
     seed,

@@ -42,7 +42,7 @@ main.opening {
 }
 .intro {
   position: absolute;
-  inset: 0 0 31%;
+  inset: 0 0 23%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -84,25 +84,26 @@ main.opening {
   font-weight: 700;
 }
 .eras {
-  display: flex;
-  gap: min(2vw, 22px);
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: min(1.5vw, 14px);
   filter: drop-shadow(0 4px 0 #102c57);
 }
 .eras button {
   --cloth: #164ab3;
   --cut: polygon(0 0, 100% 0, 100% 100%, 50% 85%, 0 100%);
   clip-path: var(--cut);
-  width: min(29vw, 20cqh, 195px);
-  height: min(14cqh, 142px);
+  width: min(12vw, 15cqh, 144px);
+  height: min(10cqh, 95px);
   padding: 3px;
   border: 0;
   background: #fffef4;
   border-radius: 3px;
 }
-.eras button:nth-child(2) {
+.eras button:nth-child(3n + 2) {
   --cloth: #bc303c;
 }
-.eras button:nth-child(3) {
+.eras button:nth-child(3n) {
   --cloth: #07665f;
 }
 .eras span {
@@ -117,7 +118,7 @@ main.opening {
   clip-path: var(--cut);
   color: white;
   font: var(--display);
-  font-size: min(5.8vw, 4.2cqh, 43px);
+  font-size: min(2.75vw, 3.3cqh, 32px);
 }
 .eras svg {
   color: var(--gold);
@@ -160,8 +161,23 @@ main.opening {
   .intro p {
     max-width: 32ch;
   }
+  .intro {
+    bottom: 10%;
+  }
+  .eras {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 9px;
+  }
   .eras button {
-    height: 12cqh;
+    height: 6.5cqh;
+    width: min(28vw, 125px);
+  }
+  .eras span {
+    font-size: min(6vw, 24px);
+    padding-bottom: 6%;
+  }
+  .eras svg {
+    display: none;
   }
   .intro small {
     max-width: 38ch;

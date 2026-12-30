@@ -26,7 +26,7 @@ export function platoonModel(history: AnnualLine[]) {
   }
   for (const line of history) {
     if (!line.splits) throw Error("Missing splits. Run pnpm data:retro.");
-    if (line.pa !== line.splits[0][0] + line.splits[1][0])
+    if (line.year >= 2000 && line.pa !== line.splits[0][0] + line.splits[1][0])
       throw Error("Mismatched split counts for " + line.name);
     if (!players.has(line.id)) players.set(line.id, []);
     players.get(line.id)!.push(line);

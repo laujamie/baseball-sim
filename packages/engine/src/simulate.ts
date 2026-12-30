@@ -72,6 +72,7 @@ export function simulate(
     arm = [0, 0];
   const order = teams.map((t) => t.lineup.map((_, i) => i));
   const hitters = teams.map((t) => [...t.lineup, ...(t.bench ?? [])]);
+  const needsRelief = [false, false];
   const catcherSlots = teams.map((t) => t.positions?.indexOf("C") ?? -1);
   const matchups = hitters.map((lineup, side) =>
     gameMatchups(era, lineup, teams[1 - side].staff, rules?.pitchCounts),
@@ -97,11 +98,12 @@ export function simulate(
     const scoreRuns = halfInningScorer(offense, defense, inning);
     let outs = 0,
       bases: Bases = [null, null, null];
-    if (rules?.automaticRunner && inning > regulationInnings)
-      bases[1] = {
-        slot: order[side][(next[side] + lineupSize - 1) % lineupSize],
-        owner: -1,
-      };
+    if (rules?.automaticRunner && inning > regulationInnings) {
+      let previous = (next[side] + lineupSize - 1) % lineupSize;
+      if (teams[side].pitcherRows?.includes(order[side][previous]))
+        previous = (previous + lineupSize - 1) % lineupSize;
+      bases[1] = { slot: order[side][previous], owner: -1 };
+    }
     offense.innings.push(0);
     while (outs < outsPerInning) {
       if (++gameEvents > maxGameEvents)
@@ -115,6 +117,7 @@ export function simulate(
           return hitters[side][order[side][slot]];
         }
         const choice = select({
+          mustChange: needsRelief[field],
           minimumBatters: rules?.minimumBatters,
           inning,
           outs,
@@ -143,6 +146,20 @@ export function simulate(
       }
       const owner = arm[field],
         slot = next[side];
+      if (owner !== current && defense.pitcherRows) {
+        const slot = defense.pitcherRows[0];
+        const to = defense.pitcherRows[owner];
+        defense.substitutions.push({
+          inning,
+          slot,
+          from: order[field][slot],
+          to,
+        });
+        order[field][slot] = to;
+        needsRelief[field] = false;
+      }
+      if (needsRelief[field])
+        throw Error("Pitcher returned after being pinch-hit for");
       if (defense.pitcherOrder.at(-1) !== owner)
         defense.pitcherOrder.push(owner);
       const pitch = defense.pitchers[owner];
@@ -201,14 +218,22 @@ export function simulate(
       const { selectBatter, positions } = teams[side];
       const position = positions?.[slot];
       const currentHitter = runner.slot;
-      if (selectBatter && position) {
+      const canHitForPitcher =
+        position === "P" &&
+        !needsRelief[side] &&
+        teams[side].selectPitcher &&
+        offense.pitchers[arm[side]].BF > 0 &&
+        offense.pitchers.some((p, i) => i > 0 && !p.BF);
+      if (selectBatter && position && (position !== "P" || canHitForPitcher)) {
         const candidates: number[] = [];
         let reserves = 0;
-        for (let i = lineupSize; i < hitters[side].length; i++) {
+        const end = offense.pitcherRows?.[1] ?? hitters[side].length;
+        for (let i = lineupSize; i < end; i++) {
           if (offense.hitters[i].PA) continue;
           reserves++;
           if (
             position === "DH" ||
+            position === "P" ||
             hitters[side][i].positions?.includes(position)
           )
             candidates.push(i);
@@ -234,6 +259,7 @@ export function simulate(
               from: currentHitter,
               to: choice,
             });
+            if (position === "P") needsRelief[side] = true;
             runner.slot = order[side][slot] = choice;
           }
         }

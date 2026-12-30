@@ -9,9 +9,8 @@ const reachOddsMultiplier: Record<number, number> = {
 
 const leaguePriorPA = 100;
 export function situationWeights(counts: Rates[], era: Rates, decade: number) {
-  if (counts.length !== 24 || !reachOddsMultiplier[decade])
-    throw Error("Missing situational rates");
-  const reachAdjustment = reachOddsMultiplier[decade];
+  if (counts.length !== 24) throw Error("Missing situational rates");
+  const reachAdjustment = reachOddsMultiplier[decade] ?? 1;
   return counts.map((row) => {
     const statePA = events.reduce((sum, e) => sum + (row[e] ?? 0), 0);
     const weights = {} as Rates;

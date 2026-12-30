@@ -1,4 +1,3 @@
-import { gamesPerSeason } from "@eras/game";
 import {
   Dialog,
   DialogContent,
@@ -71,21 +70,26 @@ export function Guide() {
           runners and remaining bench before pinch-hitting in any inning. Steals
           and sacrifice bunts depend on the score, inning, outs, matchup and
           each player’s history. The manager can pinch-hit with a reserve who
-          covers the same position. Any hitter can replace the DH.
+          covers the same position. Any hitter can replace the DH. When pitchers
+          bat, your pitcher hits ninth and your DH moves to the bench.
         </p>
         <h3>Choose your opposition</h3>
         <p>
           Single season uses historical batting orders and pitchers from one
           year in your era. Each player has individual ratings. All-decade teams
           feature the players who saw the most action for each club across the
-          decade.
+          decade. Both modes draw a year when your chosen club played. Only that
+          year’s National and American League teams compete. All-decade teams
+          fill open spots with players from the same era. Historical splits
+          reflect only games with recorded matchups.
         </p>
         <h3>Win the pennant</h3>
         <p>
-          Starting the season locks your roster. Play {gamesPerSeason} games.
-          Each league sends three division winners and three Wild Cards to the
-          playoffs. The top two seeds earn byes. Select a series to review each
-          game. Your browser saves your roster and season automatically.
+          Starting the season locks your roster. Your club plays its recorded
+          schedule for the selected year. Check the Playoffs tab for that
+          season’s qualifying rules and series lengths. Select a series to
+          review each game. Your browser saves your roster and season
+          automatically.
         </p>
       </DialogContent>
     </Dialog>

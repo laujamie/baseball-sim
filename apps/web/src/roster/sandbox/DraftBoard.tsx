@@ -1,4 +1,4 @@
-import { teams } from "@eras/data";
+import { teams, cardTeam } from "@eras/data";
 import { period, rosterSize, type Data, type DraftMode } from "@eras/game";
 import { RotateCw } from "lucide-react";
 import "./draftBoard.css";
@@ -49,7 +49,14 @@ export function DraftBoard({
   onReroll: () => void;
 }) {
   const { team, source } = offer;
-  const clubs = rolling ? reel(data.codes, team, 7) : [team];
+  const clubName = cardTeam({
+    team,
+    years: data.windows
+      .find((w) => w.d === source)!
+      .pool.find((c) => c.team === team)!
+      .years.slice(-1),
+  });
+  const clubs = rolling ? reel(Object.keys(teams), team, 7) : [team];
   const eras = rolling
     ? reel(
         data.windows.map((w) => w.d),
@@ -64,12 +71,12 @@ export function DraftBoard({
         <h2 className="sr-only" aria-live="polite">
           {rolling
             ? "Drawing a team and era…"
-            : teams[team] + ", " + period(source)}
+            : clubName + ", " + period(source)}
         </h2>
         <div className="clubReel" aria-hidden="true">
           <div>
             {clubs.map((code, i) => (
-              <span key={i}>{teams[code]}</span>
+              <span key={i}>{code === team ? clubName : teams[code]}</span>
             ))}
           </div>
         </div>

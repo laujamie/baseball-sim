@@ -168,21 +168,24 @@ function replayRepresentativeLeague(d: number, variant: string) {
 }
 if (isMainThread) {
   const results = await Promise.all(
-    decades.flatMap((d) =>
-      ["previous", "running", "calibrated"].map(
-        (variant) =>
-          new Promise<ReturnType<typeof replayRepresentativeLeague>>(
-            (resolve, reject) => {
-              new Worker(new URL(import.meta.url), {
-                workerData: { d, variant },
-                argv: process.argv.slice(2),
-              })
-                .on("error", reject)
-                .on("message", resolve);
-            },
-          ),
+    // The comparison baselines cover the original pitch-tracked eras.
+    decades
+      .filter((d) => d >= 2000)
+      .flatMap((d) =>
+        ["previous", "running", "calibrated"].map(
+          (variant) =>
+            new Promise<ReturnType<typeof replayRepresentativeLeague>>(
+              (resolve, reject) => {
+                new Worker(new URL(import.meta.url), {
+                  workerData: { d, variant },
+                  argv: process.argv.slice(2),
+                })
+                  .on("error", reject)
+                  .on("message", resolve);
+              },
+            ),
+        ),
       ),
-    ),
   );
   writeFileSync(
     new URL("era-audit.json", import.meta.url),

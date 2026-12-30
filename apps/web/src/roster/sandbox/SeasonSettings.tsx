@@ -4,7 +4,7 @@ import { ManagerPicker } from "../ManagerPicker";
 import { rosterSize, period, type Setup, type Data } from "@eras/game";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { teams } from "@eras/data";
+import { clubLabel, eraMembers } from "@eras/data";
 
 export function SeasonSettings({
   game,
@@ -51,7 +51,7 @@ export function SeasonSettings({
             aria-label="Team name"
             maxLength={22}
             value={game.nickname}
-            placeholder={teams[game.team]}
+            placeholder={clubLabel(game.team, game.era)}
             onChange={(e) => setGame({ ...game, nickname: e.target.value })}
           />
         </label>
@@ -61,8 +61,10 @@ export function SeasonSettings({
             value={game.team}
             onChange={(e) => setGame({ ...game, team: e.target.value })}
           >
-            {data.codes.map((t) => (
-              <option key={t}>{t}</option>
+            {eraMembers(game.era).map((t) => (
+              <option key={t} value={t}>
+                {clubLabel(t, game.era)}
+              </option>
             ))}
           </select>
         </label>

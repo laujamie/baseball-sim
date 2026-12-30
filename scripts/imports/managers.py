@@ -11,7 +11,7 @@ import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from retrosheet import CODES, DECADES, LAST_YEAR, ROOT
+from retrosheet import CODES, FIRST_YEAR, LAST_YEAR, ROOT
 
 MIN_GAMES = 162
 OUTPUT = (
@@ -56,7 +56,7 @@ class Roster:
         self.usage = defaultdict(Counter)
 
     def add(self, stint, player, stats):
-        pa, hits, doubles, triples, homers, walks, hbp = map(int, stats)
+        pa, hits, doubles, triples, homers, walks, hbp = (int(v or 0) for v in stats)
         key = (stint[0], player)
         self.chances[key] += pa
         # Approximate runs relative to an out, in hundredths of a run.
@@ -80,6 +80,8 @@ class Roster:
                 for key, pa in lineup.items()
                 if pa
             )
+            if not sum(lineup.values()):
+                continue
             above_average = value / sum(lineup.values()) * chances[year] - values[year]
             rates[stint] = (season["runs"] + above_average / 100) / season["games"]
         return rates
@@ -91,6 +93,9 @@ def expected_wins(decisions, offense, defense):
         if not count:
             continue
         # Pythagorean expectation using estimated runs scored and allowed.
+        if stint not in offense or stint not in defense:
+            totals[stint] += count / 2
+            continue
         scored, allowed = max(0.1, offense[stint]), max(0.1, defense[stint])
         totals[stint] += count / (1 + (allowed / scored) ** 1.83)
     return totals
@@ -179,7 +184,7 @@ def build():
     for mid, first, last, debut, end in rows(
         "biodata", "managers0", "id firstname lastname first_g last_g"
     ):
-        if end[:4] >= str(min(DECADES)) and debut[:4] <= str(LAST_YEAR):
+        if end[:4] >= str(FIRST_YEAR) and debut[:4] <= str(LAST_YEAR):
             names[mid] = (first, last, int(debut[:4]))
     earliest = min(v[2] for v in names.values())
     games = {}
@@ -214,7 +219,7 @@ def build():
         records[year, club].update(wins=int(win), games=int(win) + int(loss))
         if year < earliest:
             continue
-        if year >= min(DECADES):
+        if year >= FIRST_YEAR:
             active.add(mid)
         seasons[year].update(games=1, runs=int(runs or 0))
         wins[year, club, mid] += int(win)
@@ -242,9 +247,9 @@ def build():
             continue
         mid, group = games[gid, team]
         pitching.add((group[0], CODES.get(team, team), mid), player, stats)
-        if start == "1":
+        if start == "1" and stats[0]:
             for line in (league[group], totals[mid]):
-                line.update(starts=1, bf=int(stats[0]))
+                line.update(starts=1, bf=int(stats[0] or 0))
     for gid, team, ph, stat, player, *stats in rows(
         "batting", "batting", "gid team ph stattype id b_pa b_h b_d b_t b_hr b_w b_hbp"
     ):
@@ -279,12 +284,15 @@ def build():
         baseline = previous["wins"] / previous["games"] if previous["games"] else 0.5
         history[mid].append((year, club, wins[stint], count, expected[stint], baseline))
     result = {}
-    for mid in sorted(active, key=lambda key: (names[key][1], names[key][0], key)):
+    for mid in sorted(
+        active & names.keys(), key=lambda key: (names[key][1], names[key][0], key)
+    ):
         line = totals[mid]
         n = line["games"]
         if n < MIN_GAMES:
             continue
-        assert line["starts"] == n, (mid, line)
+        if not line["starts"]:
+            continue
         first, last, _ = names[mid]
         result[mid] = dict(
             name=f"{first} {last}",
@@ -293,15 +301,19 @@ def build():
             wins=line["wins"],
             losses=line["losses"],
             expectedWins=round(line["expectedWins"], 2),
-            battersPerStart=round(line["bf"] / n, 2),
+            battersPerStart=round(line["bf"] / line["starts"], 2),
             pinchHittersPerGame=round(line["ph"] / n, 2),
-            starterAdjustment=round((line["bf"] - line["expectedBF"]) / n, 2),
+            starterAdjustment=round(
+                line["bf"] / line["starts"] - line["expectedBF"] / n, 2
+            ),
             # Stabilize rare events with 20 league-average events on each side.
             stealRatio=round(
                 (line["attempts"] + 20) / (line["expectedAttempts"] + 20), 3
             ),
             buntRatio=round((line["bunts"] + 20) / (line["expectedBunts"] + 20), 3),
-            benchRatio=round(line["ph"] / line["expectedPH"], 3),
+            benchRatio=round(line["ph"] / line["expectedPH"], 3)
+            if line["expectedPH"] and line["ph"]
+            else 1,
         )
     return result
 

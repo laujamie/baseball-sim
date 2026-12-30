@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SeasonSnapshot } from "@eras/game";
 import { Lines } from "./BoxScore";
+import { qualification } from "./Standings";
 import { Stats } from "./Stats";
 
 type Series = SeasonSnapshot["rounds"][number][number];
@@ -108,26 +109,34 @@ function bracket(run: SeasonSnapshot) {
     function winner(i: number, pending: string) {
       return previous?.[i]?.winner || pending;
     }
-    if (round === 1) {
-      const league = run.races[Math.floor(index / 2)];
+    const stage = run.stages[round];
+    if (stage.name === "Division Series" && run.year !== 2020) {
+      const { seeds } = run.races[Math.floor(index / 2)];
+      if (run.year < 2022)
+        return index % 2
+          ? { high: seeds[1], low: seeds[2] }
+          : { high: seeds[0], low: winner(index / 2, "Wild Card winner") };
       return {
-        high: league.seeds[index % 2],
+        high: seeds[index % 2],
         low: winner(index, index % 2 ? "3 / 6 winner" : "4 / 5 winner"),
       };
     }
-    if (round === 2)
+    if (stage.count > 1) {
+      const pending = run.stages[round - 1].name + " winner";
       return {
-        high: winner(index * 2, "DS winner"),
-        low: winner(index * 2 + 1, "DS winner"),
+        high: winner(index * 2, pending),
+        low: winner(index * 2 + 1, pending),
       };
+    }
     return { high: winner(0, "AL champion"), low: winner(1, "NL champion") };
   }
 
   return run.stages.map((stage, i) => {
-    const count = [4, 4, 2, 1][i];
+    const { count } = stage;
     const series = Array.from({ length: count }, (_, j) => {
       let label = "";
-      if (count > 1) label = j < count / 2 ? "AL" : "NL";
+      if (count > 1)
+        label = run.races[Math.floor((j * run.races.length) / count)].league;
       return {
         ...matchup(i, j),
         label,
@@ -150,10 +159,22 @@ function featuredSeries(run: SeasonSnapshot) {
   return round + "-" + latest.indexOf(featured);
 }
 
+function format(hosts: string) {
+  return hosts.length === 1 ? "Single game" : "Best of " + hosts.length;
+}
 export function Playoffs({ run }: { run: SeasonSnapshot }) {
   const [choice, choose] = useState(() => featuredSeries(run));
   const [index, select] = useState(-1);
-  if (run.regularSeason) return <p>Finish the season to set the bracket.</p>;
+  if (!run.stages.length) return <p>{qualification(run)}</p>;
+  if (run.regularSeason)
+    return (
+      <>
+        <p>{qualification(run)}</p>
+        <p>
+          {run.stages.map((s) => s.name + " · " + format(s.hosts)).join(" → ")}
+        </p>
+      </>
+    );
   const columns = bracket(run);
   const focus = columns.flatMap((c) => c.series).find((s) => s.key === choice);
   const series = focus?.played;
@@ -173,13 +194,10 @@ export function Playoffs({ run }: { run: SeasonSnapshot }) {
         </h2>
       ) : (
         <h2>
-          {stage.name} · Best of {stage.hosts.length}
+          {stage.name} · {format(stage.hosts)}
         </h2>
       )}
-      <p>
-        Seeds 1 and 2 have a first-round bye. The higher seed hosts every Wild
-        Card game. Select a played series to review its games.
-      </p>
+      <p>{qualification(run)} Select a played series to review its games.</p>
       <div className="bracket">
         {columns.map((col, i) => (
           <section
@@ -191,7 +209,8 @@ export function Playoffs({ run }: { run: SeasonSnapshot }) {
             }
           >
             <h3>
-              {col.name} · BO{col.hosts.length}
+              {col.name} ·{" "}
+              {col.hosts.length === 1 ? "Single game" : "BO" + col.hosts.length}
             </h3>
             <div className="paths">
               {col.series.map(({ key, high, low, label, played }) => (

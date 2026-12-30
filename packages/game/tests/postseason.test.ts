@@ -47,3 +47,37 @@ test("clinching accounts for both qualification paths and keeps ties alive", () 
   rays.l++;
   assert.equal(races(clubs)[0].divisions[0].rows[4].status, "Eliminated");
 });
+
+test("the revised 1981 split season rewards a sweep and uses the second-half runner-up", () => {
+  const standings = [
+    ["A", 40, 35],
+    ["B", 38, 20],
+    ["C", 15, 30],
+    ["D", 30, 20],
+    ["E", 24, 31],
+    ["F", 29, 29],
+  ] as const;
+  const clubs = standings.map(([name, a, b]) => ({
+    name,
+    w: a + b,
+    l: 100 - a - b,
+    total: 100,
+    first: { w: a, l: 50 - a },
+    opponents: {},
+  }));
+  const [league] = races(
+    clubs,
+    { "NL East": ["A", "B", "C"], "NL West": ["D", "E", "F"] },
+    1981,
+  );
+  assert.deepEqual(league.seeds, ["A", "C", "D", "E"]);
+  assert.deepEqual(league.sweeps, ["A"]);
+});
+
+test("unequal schedules rank by percentage even when the leader has fewer wins", () => {
+  const clubs = [
+    { name: "A", w: 30, l: 28, total: 58, opponents: {} },
+    { name: "B", w: 31, l: 29, total: 60, opponents: {} },
+  ];
+  assert.deepEqual(races(clubs, { NL: ["A", "B"] }, 1961)[0].seeds, ["A"]);
+});

@@ -1,9 +1,17 @@
 import { parseGameData } from "../ratings/validate.ts";
 import { codes } from "../teams.ts";
+import { pitcherBats } from "./pitcher-bats.ts";
+import { calendar } from "./calendar.ts";
 import { schedule } from "./schedule.ts";
 import type { Era } from "../index.ts";
 import { createWindow } from "./cards.ts";
-import { decades, individualOpponents, loadDecade } from "./retrosheet.ts";
+import {
+  history,
+  annualRates,
+  decades,
+  individualOpponents,
+  loadDecade,
+} from "./retrosheet.ts";
 
 export const windows: Era[] = decades.map((decade) => {
   const {
@@ -22,6 +30,14 @@ export const windows: Era[] = decades.map((decade) => {
     running,
     average,
     draws,
+    pitcherBats: pitcherBats(
+      history.filter((r) => r.year >= decade && r.year < decade + 10),
+      annualRates,
+      era,
+    ),
+    calendars: Object.fromEntries(
+      [...new Set(draws)].map((y) => [y, calendar(y)]),
+    ),
     seasons: individualOpponents(decade, era),
     ...createWindow(
       decade,

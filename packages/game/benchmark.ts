@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { schedule } from "@eras/data/node";
 import { gameData } from "@eras/data/windows";
-import { gamesPerSeason } from "@eras/engine";
 import { fill, season } from "@eras/game";
 
 const { windows } = gameData();
@@ -21,14 +20,19 @@ for (const [i, { seed, hard }] of scenarios.entries()) {
   const picks = fill(window.pool, "LAD");
   const start = performance.now();
   const sim = season(window, games, "LAD", picks, seed, hard);
-  sim.advance(gamesPerSeason);
+  sim.advance(sim.length);
   const duration = performance.now() - start;
   elapsed += duration;
 
   // Include recorded playoff games in the replay check, outside the timed region.
   const digest = createHash("sha256")
     .update(
-      JSON.stringify([sim.standings(), sim.boxes, sim.batting, sim.playoffs()]),
+      JSON.stringify([
+        sim.standings(),
+        sim.boxes,
+        sim.batting,
+        sim.stages.length ? sim.playoffs() : [],
+      ]),
     )
     .digest("hex");
   console.log(`Seed ${seed}  ${Math.round(duration)} ms  ${digest}`);

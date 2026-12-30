@@ -1,3 +1,4 @@
+import { clubLabel } from "@eras/data";
 import { RowActions } from "../RowActions";
 import { LineupControls } from "../LineupControls";
 import { Hand } from "../Hand";
@@ -166,6 +167,10 @@ export function Lineup({
       ))}
       <details>
         <summary>How lineups work</summary>
+        <p>
+          When the home team’s rules call for pitchers to bat, your pitcher hits
+          ninth. Your DH joins the bench and can pinch-hit.
+        </p>
         {game.draftMode ? (
           <p>
             Drafted players stay on your team. Select an open slot to filter the
@@ -175,8 +180,8 @@ export function Lineup({
         ) : (
           <>
             <p>
-              Fill open slots keeps your picks and prefers {game.team} players.
-              Your team uses {game.team} in the standings.
+              Fill open slots keeps your picks and prefers players from the{" "}
+              {clubLabel(game.team, game.era)} franchise.
             </p>
             <p>
               Fill all 26 slots to set separate batting orders. Removing a

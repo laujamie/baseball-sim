@@ -7,7 +7,7 @@ const codes = [...franchises];
 const data = gameData();
 const { windows } = data;
 
-test("all 90 franchise presets are legal and invalid edits are rejected", () => {
+test("all franchise presets are legal and invalid edits are rejected", () => {
   for (const w of windows)
     for (const c of codes) {
       const p = fill(w.pool, c);
@@ -46,13 +46,13 @@ test("default league replaces one historical team, 162 games and 12-team postsea
   const rank = s.standings();
   assert.equal(
     rank.reduce((s, c) => s + c.w, 0),
-    2430,
+    w.calendars[s.year].games.length,
   );
   assert.equal(
     rank.reduce((s, c) => s + c.rs - c.ra, 0),
     0,
   );
-  assert.ok(rank.every((c) => c.l + c.w === 162));
+  assert.ok(rank.every((c) => c.l + c.w === c.total));
   for (const box of s.boxes) {
     const opponent = box.find((t) => t.name !== "LAD")!;
     const club = w.seasons[s.year][opponent.name];

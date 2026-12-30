@@ -21,13 +21,21 @@ export function Players({
   const stats = postseason ? run.postseason : run;
   if (bat) {
     const hitters = picks.filter(({ c }) => c.role === "bat");
-    const rows = hitters.map(({ c }, i) => {
-      const line = stats.batting[i];
+    const lines = hitters.map(({ c }, i) => ({
+      name: c.name,
+      line: stats.batting[i],
+    }));
+    for (const { c } of picks) {
+      if (c.role === "bat") continue;
+      const line = stats.pitcherBatting[c.id];
+      if (line) lines.push({ name: c.name + " (P)", line });
+    }
+    const rows = lines.map(({ name, line }) => {
       const slash = Object.entries(slashLine(line)).map(([name, value]) =>
         formatStat(name, value),
       );
       return [
-        c.name,
+        name,
         line.PA,
         ...slash,
         line.HR,
@@ -39,7 +47,7 @@ export function Players({
     });
     return (
       <>
-        <p>All roster hitters</p>
+        <p>Batting totals including pinch hitters and pitchers</p>
         <Stats
           head={[
             "Player",

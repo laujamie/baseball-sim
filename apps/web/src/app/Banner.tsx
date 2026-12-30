@@ -1,3 +1,4 @@
+import { seasonCode } from "@eras/data";
 import {
   period as formatPeriod,
   type Setup,
@@ -16,13 +17,14 @@ export function Banner({
   run?: SeasonSnapshot;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => ballpark(canvas.current!, game.team), [game.team]);
+  const code = run?.team ?? seasonCode(game.team, game.era.draws.at(-1)!);
+  useEffect(() => ballpark(canvas.current!, code), [code]);
   const us = run?.record;
   const period = formatPeriod(game.era.d);
   function subtitle() {
     if (run) {
       const opponents = game.hard
-        ? "All-decade opponents"
+        ? run.year + " league · All-decade opponents"
         : run.year + " opponents";
       return period + " / " + opponents;
     }

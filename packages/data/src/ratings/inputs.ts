@@ -5,7 +5,6 @@ import type {
   Platoon,
   PitchProfile,
 } from "@eras/engine";
-import type { Code } from "../teams.ts";
 // PA/BF, K, BB, HBP, singles, doubles, triples, HR, AB, SF
 export type SplitCounts = [
   number,
@@ -30,7 +29,7 @@ export type RawProfile = {
   pitchProfile?: PitchProfile;
   id: number;
   name: string;
-  team: Code;
+  team: string;
   decade: number;
   years: number[];
   pa: number;
@@ -49,7 +48,7 @@ export type SeasonLine = {
   pitchProfile?: PitchProfile;
   year: number;
   id: number;
-  team: Code;
+  team: string;
   role: Profile["role"];
   pa: number;
   K: number;

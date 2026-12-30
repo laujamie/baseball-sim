@@ -1,3 +1,4 @@
+import { teams } from "@eras/data";
 import { slots, type Era, period, type Data } from "@eras/game";
 import { StatControls } from "../StatControls";
 import { Search } from "lucide-react";
@@ -74,9 +75,11 @@ export function ExplorerFilters({
               }}
             >
               <option value="">All clubs</option>
-              {data.codes.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
+              {Object.keys(teams)
+                .sort()
+                .map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
             </select>
           </>
         )}{" "}

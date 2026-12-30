@@ -1,3 +1,11 @@
+export {
+  members,
+  eraMembers,
+  clubLabel,
+  seasonCode,
+  alignment,
+} from "./membership.ts";
+export { schedule } from "./build/schedule.ts";
 import type { SplitCounts } from "./ratings/inputs.ts";
 import type {
   RunningProfile,
@@ -14,7 +22,7 @@ export type Scorebook = {
   sf: number;
   hbp: number;
   outs: number;
-  er: number;
+  er: number | null;
 };
 type BaseCard = Player & {
   splits?: [SplitCounts, SplitCounts];
@@ -51,7 +59,18 @@ export type Club = {
 
 export type Fixture = { away: string; home: string; day: number };
 
+export type Calendar = {
+  games: Fixture[];
+  // League hosting Game 1 and the recorded home/away sequence.
+  worldSeries?: { league: string; hosts: string };
+  lcsHome: Record<string, string>;
+};
 export type Era = {
+  pitcherBats: {
+    average: Rates;
+    players: Record<number, Pick<Batter, "factors" | "hand" | "tendencies">>;
+  };
+  calendars: Record<number, Calendar>;
   average: Record<"L" | "R", Player>;
   scorebook: {
     fipConstant: number;

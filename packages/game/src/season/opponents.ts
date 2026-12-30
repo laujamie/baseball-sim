@@ -27,7 +27,12 @@ export function opponentManager(
   }));
   const byUsage = [...hitters].sort((a, b) => b.pa - a.pa);
 
-  function prepare(day: number, history: History, postseason: boolean) {
+  function prepare(
+    day: number,
+    history: History,
+    postseason: boolean,
+    useDH = true,
+  ) {
     const [index, ...order] = starts[game++ % starts.length];
     function rested(id: number, days: number) {
       const last = history.get(id);
@@ -46,9 +51,9 @@ export function opponentManager(
         ? scheduled
         : (starters.find(available) ?? scheduled);
     const lineup = order.map((i) => hitters[i]);
-    // The simulator uses a DH even in historical games without one.
+    // A historical order can come from a park with different DH rules.
     const pitcherSlot = lineup.findIndex((p) => p.id === scheduled.id);
-    if (pitcherSlot >= 0 && year < universalDH) {
+    if (useDH && pitcherSlot >= 0 && year < universalDH) {
       const dh = byUsage.find(
         (h) => !lineup.includes(h) && h.id !== starter.id,
       );
@@ -68,15 +73,17 @@ export function opponentManager(
       .sort((a, b) => b.credit + b.share - (a.credit + a.share))
       .slice(0, bullpenSize)
       .map((entry) => entry.p);
-    const positions = inferPositions(
+    const positions: string[] = inferPositions(
       lineup,
       year < universalDH ? pitcherSlot : -1,
     );
+    if (!useDH && pitcherSlot >= 0) positions[pitcherSlot] = "P";
     const bench = [];
     for (const hitter of byUsage) {
       if (
         hitter.pa > 0 &&
         hitter.id !== starter.id &&
+        (useDH || !bullpen.some((p) => p.id === hitter.id)) &&
         !lineup.includes(hitter)
       ) {
         bench.push(hitter);

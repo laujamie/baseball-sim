@@ -84,6 +84,14 @@ test("all cards have finite historical and translated rates", () => {
           );
 });
 
+test("incomplete earned runs do not produce a zero ERA", () => {
+  const old = windows.find((w) => w.d === 1900)!;
+  const arm = old.pool.find((c) => c.role === "sp" && c.scorebook.er === null)!;
+  const line = cardStats(arm, old, true);
+  assert.ok(line.IP > 0);
+  assert.equal(line.ERA, undefined);
+});
+
 test("historical slash lines and pitching stats use recorded denominators", () => {
   const cards = windows.find((w) => w.d === 2010)!.pool;
   const jd = cards.find((c) => c.name === "J.D. Martinez" && c.team === "ARI")!;

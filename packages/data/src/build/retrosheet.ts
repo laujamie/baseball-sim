@@ -12,7 +12,7 @@ import { platoonModel } from "../ratings/platoon.ts";
 import { ratingModel } from "../ratings/regression.ts";
 import { situationWeights } from "../ratings/situations.ts";
 import { readFileSync } from "node:fs";
-import { codes } from "../teams.ts";
+import { members } from "../membership.ts";
 import { yearDraws } from "./schedule.ts";
 import { createFranchise } from "./legends.ts";
 import type { AnnualLine, RawProfile } from "../ratings/inputs.ts";
@@ -29,7 +29,37 @@ type Season = {
   runs: number;
 };
 type RetroCard = RawProfile & { retro: string };
-export const decades = [2020, 2010, 2000] as const;
+export const decades = Array.from({ length: 14 }, (_, i) => 2020 - i * 10);
+const pitchData = new Map<
+  number,
+  { counts: PitchCounts[]; profiles: Record<string, PitchProfile> }
+>();
+function readPitches(decade: number) {
+  const cached = pitchData.get(decade);
+  if (cached) return cached;
+  const pitches: {
+    counts: PitchCounts[];
+    profiles: Record<string, PitchProfile>;
+  } = JSON.parse(
+    readFileSync(
+      new URL(
+        `../../../../data/retrosheet/${decade}-pitches.json`,
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  if (!Object.values(pitches.profiles).some((p) => p.KByStyle && p.BBByStyle))
+    throw Error("Missing pitching styles. Run pnpm data:pitches.");
+  if (
+    Object.values(pitches.profiles).some(
+      (p) => p.flyGroundBalance === undefined,
+    )
+  )
+    throw Error("Missing fly-ground ratings. Run pnpm data:pitches.");
+  pitchData.set(decade, pitches);
+  return pitches;
+}
 function readDecade(decade: number) {
   const input: {
     history: AnnualLine[];
@@ -51,30 +81,12 @@ function readDecade(decade: number) {
   input.history = input.history.filter(
     (row) => row.role !== "rp" || row.pa > 0,
   );
-  const pitches: {
-    counts: PitchCounts[];
-    profiles: Record<string, PitchProfile>;
-  } = JSON.parse(
-    readFileSync(
-      new URL(
-        `../../../../data/retrosheet/${decade}-pitches.json`,
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-  );
-  if (!Object.values(pitches.profiles).some((p) => p.KByStyle && p.BBByStyle))
-    throw Error("Missing pitching styles. Run pnpm data:pitches.");
-  if (
-    Object.values(pitches.profiles).some(
-      (p) => p.flyGroundBalance === undefined,
-    )
-  )
-    throw Error("Missing fly-ground ratings. Run pnpm data:pitches.");
-  for (const player of [...input.cards, ...input.history]) {
-    const side = player.role === "bat" ? "bat" : "arm";
-    player.pitchProfile = pitches.profiles[side + "/" + player.id];
-  }
+  const pitches = readPitches(Math.max(2000, decade));
+  if (decade >= 2000)
+    for (const player of [...input.cards, ...input.history]) {
+      const side = player.role === "bat" ? "bat" : "arm";
+      player.pitchProfile = pitches.profiles[side + "/" + player.id];
+    }
   return { ...input, pitchCounts: pitches.counts };
 }
 const rawInputs = new Map(decades.map((d) => [Number(d), readDecade(d)]));
@@ -119,6 +131,16 @@ export function individualOpponents(decade: number, era: Rates) {
   return seasonClubs(history, rosters, era, annualProject, positions, decade);
 }
 
+// Compare base-out states with their own sample when play coverage is partial.
+function observedRates(rows: Rates[]) {
+  const counts = events.map((e) =>
+    rows.reduce((sum, row) => sum + (row[e] ?? 0), 0),
+  );
+  const total = counts.reduce((a, b) => a + b, 0);
+  return Object.fromEntries(
+    events.map((e, i) => [e, counts[i] / total]),
+  ) as Rates;
+}
 export function loadDecade(decade: number) {
   const input = inputs.get(decade)!;
   const { annual, cards, positions } = input;
@@ -148,12 +170,17 @@ export function loadDecade(decade: number) {
     sfShare: total("sf") / volume,
   };
   const rate = project;
+  const active = [...new Set(Object.keys(annual).flatMap((y) => members(+y)))];
   const teams = new Map(
-    codes.map((code) => [
+    active.map((code) => [
       code,
-      createFranchise(cards, code, decade, era, rate, positions),
+      createFranchise(cards, code, decade, era, rate, positions, active),
     ]),
   );
+  // Box scores supply the outcome rates. For advances between bases,
+  // use the nearest available sample of play-by-play.
+  const runningDecade =
+    decade === 1970 || decade === 1990 ? 1980 : Math.max(decade, 1910);
   const running: {
     actual: Record<string, number>;
     tables: TransitionData;
@@ -162,7 +189,7 @@ export function loadDecade(decade: number) {
   } = JSON.parse(
     readFileSync(
       new URL(
-        `../../../../data/retrosheet/${decade}-running.json`,
+        `../../../../data/retrosheet/${runningDecade}-running.json`,
         import.meta.url,
       ),
       "utf8",
@@ -179,7 +206,11 @@ export function loadDecade(decade: number) {
       pitchCounts: input.pitchCounts,
       tables: running.tables,
       runnerPeriods: running.runnerPeriods,
-      situations: situationWeights(running.situations, era, decade),
+      situations: situationWeights(
+        running.situations,
+        decade >= 2000 ? era : observedRates(running.situations),
+        decade,
+      ),
     },
     decade,
     annual,

@@ -1,5 +1,5 @@
 import { blank, resumeDraft, startDraft, type Setup } from "@eras/game";
-import { teams } from "@eras/data";
+import { clubLabel } from "@eras/data";
 import { Header } from "./Header";
 import { Home } from "./Home";
 import type { GameSource } from "../gameData";
@@ -53,7 +53,8 @@ export function App({
     setPlaying(next);
     window.scrollTo(0, 0);
   }
-  const teamName = game.nickname.trim() || teams[game.team];
+  const teamName =
+    game.nickname.trim() || clubLabel(game.team, game.era, run?.year);
   async function choose(era: Setup["era"], drafting: boolean) {
     const reset = !!run || drafting || !!game.draftMode;
     if (
@@ -118,7 +119,7 @@ export function App({
       : crypto.getRandomValues(new Uint32Array(1))[0];
     if (
       !(await prepare(progress.current!, () =>
-        source.season(game.era, seed, game.hard),
+        source.season(game.era, seed, game.hard, game.team),
       ))
     )
       return;

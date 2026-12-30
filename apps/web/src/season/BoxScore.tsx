@@ -39,6 +39,7 @@ export function Lines({ b }: { b: SeasonSnapshot["boxes"][number] }) {
   );
   return (
     <>
+      <p>{b[0].pitcherRows ? "Pitchers bat" : "Designated hitter"}</p>
       <Stats
         head={["Club", ...innings.map((i) => String(i + 1)), "R", "H"]}
         rows={b.map((t) => [
@@ -65,8 +66,10 @@ export function Lines({ b }: { b: SeasonSnapshot["boxes"][number] }) {
               ])
               .map((i) => {
                 const p = t.hitters[i];
+                const label = t.pitcherRows?.includes(i) ? "P " : "PH ";
+                const prefix = i >= lineupSize ? "↳ " + label : "";
                 return [
-                  i >= lineupSize ? "↳ PH " + p.name : p.name,
+                  prefix + p.name + (i === t.pitcherRows?.[0] ? " (P)" : ""),
                   p.AB,
                   p.R,
                   p.H,

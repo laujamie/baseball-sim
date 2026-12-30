@@ -1,6 +1,6 @@
 # Baseball Eras
 
-Build a roster from the 2000s, 2010s and 2020s, play a 162-game season, and compete for a championship. Read the [game guide](docs/simulation.md), [data pipeline](docs/data.md) and [calibration notes](docs/calibration.md).
+Build a roster from 14 eras spanning 1895–2026, play your club’s historical schedule, and compete for a championship. Read the [game guide](docs/simulation.md), [data pipeline](docs/data.md) and [calibration notes](docs/calibration.md).
 
 ## Getting started
 
@@ -15,7 +15,7 @@ pnpm run build
 
 Run `pnpm run dev` for development. To deploy, serve the entire `dist/` directory over HTTP. The game loads player pools when you open the roster and requests opponents for the selected year when a season starts. Restoring a save loads its dependencies up front. The hashed files in `dist/ratings/` can be cached indefinitely.
 
-The first import downloads 27 Retrosheet archives. Rerun the import only to regenerate data. Restart Vite after changing the ratings or data pipeline.
+The first import downloads 100 annual Retrosheet archives and four consolidated files. Rerun the import only to regenerate data. Restart Vite after changing the ratings or data pipeline.
 
 ## Development checks
 
@@ -26,7 +26,7 @@ The first import downloads 27 Retrosheet archives. Rerun the import only to rege
 | `pnpm run format:check` | Checks formatting with Oxfmt and Ruff without writing files    |
 | `pnpm run format`       | Formats source, configuration and documentation                |
 | `pnpm run typecheck`    | Runs strict TypeScript checks                                  |
-| `pnpm test`             | Tests games, seasons, saves, rosters and all three eras        |
+| `pnpm test`             | Tests games, seasons, saves, rosters and all 14 eras           |
 
 Lint and formatting work before importing data. The full check needs the generated inputs.
 

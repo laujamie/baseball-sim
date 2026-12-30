@@ -101,6 +101,7 @@ export type Pitcher = Player & {
   holdRunners: StealDefense;
 };
 export type Decision = {
+  mustChange?: boolean;
   minimumBatters?: 1 | 3;
   upcoming?: Player[];
   era?: Rates;
@@ -131,6 +132,8 @@ export type BattingDecision = {
 };
 export type Team = {
   tactics?: { stealRatio: number; buntRatio: number };
+  // Staff-indexed batter rows, including the starting pitcher's lineup slot.
+  pitcherRows?: number[];
   battingOrder?: number[];
   bench?: Batter[];
   positions?: string[];

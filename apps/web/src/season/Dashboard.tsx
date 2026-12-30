@@ -1,7 +1,6 @@
 import {
   managers,
   type Manager,
-  gamesPerSeason,
   type SeasonSnapshot,
   type Pick,
 } from "@eras/game";
@@ -18,11 +17,6 @@ import { Standings } from "./Standings";
 import { Players } from "./Players";
 import { BoxScore } from "./BoxScore";
 import { Playoffs } from "./Playoffs";
-const advanceOptions = [
-  { games: 1, label: "+1 game" },
-  { games: 14, label: "+14 games" },
-  { games: gamesPerSeason, label: "Finish season" },
-];
 const tabs = ["Standings", "Batting", "Pitching", "Game log", "Playoffs"];
 
 export function Dashboard({
@@ -42,6 +36,12 @@ export function Dashboard({
   replay: () => void;
   edit: () => void;
 }) {
+  const gamesPerSeason = run.length;
+  const advanceOptions = [
+    { games: 1, label: "+1 game" },
+    { games: 14, label: "+14 games" },
+    { games: gamesPerSeason, label: "Finish season" },
+  ];
   const place = run.place,
     us = run.record,
     n = run.boxes.length,
@@ -56,7 +56,8 @@ export function Dashboard({
       .find((d) => d.rows.some((c) => c.name === run.team))!;
     const club = division.rows.find((c) => c.name === run.team)!;
     if (run.regularSeason) {
-      if (club.status === "Division") return division.label + " clinched!";
+      if (club.status === "Division" || club.status === "Pennant")
+        return division.label + " clinched!";
       if (club.status === "Clinched") return "Playoff spot clinched!";
       if (club.status === "Eliminated")
         return "Eliminated from playoff contention";
@@ -64,11 +65,19 @@ export function Dashboard({
         division.label +
         " · " +
         (club.gb ? club.gb + " games back" : "Tied or leading") +
-        " · E# " +
-        club.elimination
+        (club.elimination === null ? "" : " · E# " + club.elimination)
       );
     }
-    if (run.complete) return run.rounds.at(-1)![0].winner + " are champions";
+    if (!run.stages.length)
+      return run.year === 1994
+        ? "Strike ended the season · No postseason"
+        : run.races
+            .map((r) => r.league + " pennant · " + r.divisions[0].rows[0].name)
+            .join(" / ");
+    if (run.complete)
+      return (
+        run.rounds.at(-1)![0].winner + " wins the " + run.stages.at(-1)!.name
+      );
     if (!run.qualified) return "Missed the playoffs · Follow the bracket";
     const played = [...run.rounds, run.activeRound ?? []];
     const lost = played.findIndex((round) =>
@@ -80,15 +89,13 @@ export function Dashboard({
       ),
     );
     if (lost >= 0) return "Eliminated in the " + run.stages[lost].name;
-    if (!rounds && run.seed <= 2)
-      return (
-        division.label +
-        " champions · No. " +
-        run.seed +
-        " seed · First-round bye"
-      );
-    if (run.seed <= 3)
-      return division.label + " champions · No. " + run.seed + " seed";
+    const title =
+      run.year !== 1981 && division.rows[0].name === run.team
+        ? division.label + " champions · "
+        : "";
+    if (!rounds && club.status === "Bye")
+      return title + "No. " + run.seed + " seed · First-round bye";
+    if (title) return title + "No. " + run.seed + " seed";
     return "Qualified as seed " + run.seed;
   }
   function advanceControls() {
@@ -190,7 +197,8 @@ export function Dashboard({
       <div className="progress">
         <div className="row between">
           <h3>
-            {n} / {gamesPerSeason} games{n ? " / Rank " + (place + 1) : ""}
+            {run.year} · {n} / {gamesPerSeason} games
+            {n ? " / Rank " + (place + 1) : ""}
           </h3>
           <span className="seasonManager">
             Manager · {managers[manager].name}

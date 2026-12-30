@@ -9,10 +9,18 @@ export function packGameData(data: Data, emit: (bytes: Buffer) => string) {
     codes: data.codes,
     games: pack(data.games),
     windows: data.windows.map(
-      ({ pool, legends, running, seasons, ...meta }) => ({
+      ({
+        pool,
+        legends,
+        running,
+        pitcherBats,
+        calendars,
+        seasons,
+        ...meta
+      }) => ({
         ...meta,
         pool: pack(pool),
-        simulation: pack({ legends, running }),
+        simulation: pack({ legends, running, pitcherBats, calendars }),
         seasons: Object.fromEntries(
           Object.entries(seasons).map(([year, clubs]) => [year, pack(clubs)]),
         ),

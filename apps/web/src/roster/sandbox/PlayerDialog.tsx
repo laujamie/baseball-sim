@@ -43,9 +43,16 @@ export function PlayerDialog({
   const bat = activeCard.role === "bat";
   const historical = cardStats(activeCard, era, true, side);
   const translated = cardStats(activeCard, era, false, side);
-  const workload = bat ? historical.PA + " PA" : historical.BF + " BF";
+  const workload =
+    !historical.PA && !historical.BF
+      ? "No recorded matchups"
+      : formatStat(bat ? "PA" : "BF", bat ? historical.PA : historical.BF) +
+        (bat ? " PA" : " BF");
   const detail = bat
-    ? numbers(activeCard.pa) + " plate appearances · " + historical.HR + " HR"
+    ? numbers(activeCard.pa) +
+      " plate appearances · " +
+      activeCard.totals[1] +
+      " HR"
     : formatStat("IP", historical.IP) +
       " IP · " +
       formatStat("ERA", historical.ERA) +

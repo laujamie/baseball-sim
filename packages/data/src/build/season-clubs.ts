@@ -1,7 +1,7 @@
 import { checkStarts } from "../ratings/validate.ts";
 import type { Rates, Platoon } from "@eras/engine";
 import type { SeasonClub } from "../index.ts";
-import { codes } from "../teams.ts";
+import { members, seasonCode } from "../membership.ts";
 import { pitchingProfile } from "../ratings/pitching.ts";
 import type { ratingModel } from "../ratings/regression.ts";
 import type { AnnualLine } from "../ratings/inputs.ts";
@@ -28,10 +28,10 @@ export function seasonClubs(
   const seasons: Record<number, Record<string, SeasonClub>> = {};
   for (const [year, record] of Object.entries(records)) {
     const clubs: Record<string, SeasonClub> = {};
-    seasons[+year] = clubs;
-    for (const team of codes) {
+    for (const team of members(+year)) {
       const schedule = record.schedules[team];
-      const rows = groups.get(year + team)!;
+      const rows = groups.get(year + team);
+      if (!rows || !schedule) throw Error("Missing club " + year + team);
       const batting = new Set(schedule.flatMap((game) => game.slice(1)));
       function player(line: RatedLine) {
         const factors = project({ ...line, years: [line.year] }, era);
@@ -46,7 +46,7 @@ export function seasonClubs(
         };
       }
       function staff(role: "sp" | "rp") {
-        return rows
+        return rows!
           .filter((r) => r.role !== "bat")
           .filter((r) => r.role === role)
           .sort((a, b) => b.games - a.games)
@@ -77,14 +77,25 @@ export function seasonClubs(
           tendencies: line.tendencies,
           positions: positions[[decade, team, line.id].join("/")] ?? [],
         }));
-      const starts = schedule.map(([pitcher, ...order]) => [
+      const indexed = schedule.map(([pitcher, ...order]) => [
         starters.findIndex((p) => p.id === pitcher),
         ...order.map((id) => hitters.findIndex((h) => h.id === id)),
       ]);
+      const starts =
+        decade >= 2000
+          ? indexed
+          : indexed.filter(
+              ([starter, ...order]) =>
+                starter >= 0 &&
+                !order.includes(-1) &&
+                new Set(order).size === 9,
+            );
+
       const club = { hitters, starters, relievers, starts };
       checkStarts(club, year + " " + team);
-      clubs[team] = club;
+      clubs[seasonCode(team, +year)] = club;
     }
+    seasons[+year] = clubs;
   }
   return seasons;
 }

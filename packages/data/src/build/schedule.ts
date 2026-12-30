@@ -1,16 +1,23 @@
-import { codes, type Code } from "../teams.ts";
+import { codes as modern } from "../teams.ts";
 import { gamesPerSeason } from "@eras/engine";
 const opponentDraws = 500;
-export function schedule() {
+export function schedule<T extends string = (typeof modern)[number]>(
+  codes: readonly T[] = modern as readonly T[],
+) {
   const gamesPerDay = codes.length / 2;
   const cycle = codes.length - 1;
   const fullCycles = Math.floor(gamesPerSeason / cycle);
   const finalCycleStart = fullCycles * cycle;
-  // Only the tail of the last full cycle lacks a reverse fixture.
-  const unpairedStart = finalCycleStart - cycle + (gamesPerSeason % cycle);
+  // After paired cycles, either the partial cycle or the unmatched tail
+  // of the preceding full cycle needs balancing.
+  const unpairedStart =
+    fullCycles % 2
+      ? finalCycleStart - cycle + (gamesPerSeason % cycle)
+      : finalCycleStart;
+  const unpairedEnd = fullCycles % 2 ? finalCycleStart : gamesPerSeason;
   const gamesBetweenRestDays = 6;
   const ring = [...codes];
-  const games: { day: number; away: Code; home: Code }[] = [];
+  const games: { day: number; away: T; home: T }[] = [];
   const unpaired = new Map(codes.map((c) => [c, new Set<number>()]));
   for (let r = 0; r < gamesPerSeason; r++) {
     for (let i = 0; i < gamesPerDay; i++) {
@@ -18,7 +25,7 @@ export function schedule() {
         Math.floor(r / cycle) % 2
           ? [ring[cycle - i], ring[i]]
           : [ring[i], ring[cycle - i]];
-      if (r >= unpairedStart && r < finalCycleStart)
+      if (r >= unpairedStart && r < unpairedEnd)
         for (const c of [away, home]) unpaired.get(c)!.add(games.length);
       games.push({ day: r + Math.floor(r / gamesBetweenRestDays), away, home });
     }

@@ -188,3 +188,34 @@ test("hosted games load only needed files and retry failed save downloads", asyn
     controller.getSnapshot().run,
   );
 });
+
+test("expansion clubs preload and restore only eligible years", async () => {
+  const source = gameSource(manifest, async (path) => files.get(path)!);
+  await source.roster();
+  const controller = createController(source.data);
+  const setup = controller.getSnapshot().game;
+  const era = source.data.windows.find((w) => w.d === 1960)!;
+  controller.updateSetup({
+    ...setup,
+    era,
+    team: "SDP",
+    draft: autofill(setup.draft, era, "SDP"),
+  });
+  await source.season(era, 42, false, "SDP");
+  controller.start(42);
+  controller.advance(1);
+  const run = controller.getSnapshot().run!;
+  assert.equal(run.year, 1969);
+  assert.equal(run.standings.length, 24);
+  const save = controller.save();
+  const next = gameSource(manifest, async (path) => files.get(path)!);
+  await next.saved(save);
+  const resumed = createController(next.data, save);
+  assert.deepEqual(resumed.getSnapshot().run!.boxes, run.boxes);
+  resumed.edit();
+  resumed.updateSetup({
+    ...resumed.getSnapshot().game,
+    era: next.data.windows.at(-1)!,
+  });
+  assert.equal(resumed.getSnapshot().game.team, "LAD");
+});

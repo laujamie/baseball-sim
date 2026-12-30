@@ -1,7 +1,11 @@
+import { eraMembers } from "@eras/data";
 import { seasonYear, lazyRecord, type Data, type Era } from "@eras/game";
 import { gunzipSync } from "fflate";
 
-type PackedEra = Omit<Era, "pool" | "legends" | "running" | "seasons"> & {
+type PackedEra = Omit<
+  Era,
+  "pool" | "legends" | "running" | "pitcherBats" | "calendars" | "seasons"
+> & {
   pool: string;
   simulation: string;
   seasons: Record<number, string>;
@@ -32,10 +36,14 @@ export function gameSource(raw: string, read = fetchBytes) {
 
   function unpackEra(era: PackedEra): Era {
     const simulation = () =>
-      unpack<Pick<Era, "legends" | "running">>(era.simulation);
+      unpack<Pick<Era, "legends" | "running" | "pitcherBats" | "calendars">>(
+        era.simulation,
+      );
     return lazyRecord<Era>({
       d: () => era.d,
       average: () => era.average,
+      pitcherBats: () => simulation().pitcherBats,
+      calendars: () => simulation().calendars,
       running: () => simulation().running,
       draws: () => era.draws,
       scorebook: () => era.scorebook,
@@ -62,10 +70,10 @@ export function gameSource(raw: string, read = fetchBytes) {
   async function roster() {
     await Promise.all(manifest.windows.map((w) => prepare(w.pool)));
   }
-  async function season(era: Era, seed: number, hard: boolean) {
+  async function season(era: Era, seed: number, hard: boolean, team?: string) {
     const w = manifest.windows.find((w) => w.d === era.d)!;
     const files = [manifest.games, w.simulation];
-    if (!hard) files.push(w.seasons[seasonYear(era, seed)]);
+    if (!hard) files.push(w.seasons[seasonYear(era, seed, team)]);
     await Promise.all(files.map(prepare));
   }
   async function saved(raw: string | null) {
@@ -91,7 +99,14 @@ export function gameSource(raw: string, read = fetchBytes) {
       typeof save.seed === "number" &&
       save.seed === save.seed >>> 0
     )
-      tasks.push(season(era, save.seed, save.hard));
+      tasks.push(
+        season(
+          era,
+          save.seed,
+          save.hard,
+          eraMembers(era).includes(save.team) ? save.team : "LAD",
+        ),
+      );
     await Promise.all(tasks);
   }
   return { data, roster, season, saved };

@@ -6,19 +6,21 @@ test("each decade has valid transitions and situational weights in all 24 states
   for (const era of windows) {
     const { tables, situations, pitchCounts } = era.running;
     assert.equal(pitchCounts?.length, 12);
-    assert.ok(
-      era.pool.every((card) =>
-        Number.isFinite(card.pitchProfile?.flyGroundBalance),
-      ),
-    );
-    for (const side of [
-      era.seasons[era.draws[0]].LAD.hitters,
-      era.seasons[era.draws[0]].LAD.starters,
-    ]) {
-      assert.ok(side.some((player) => player.pitchProfile?.flyGroundBalance));
-    }
-    assert.ok(era.legends.LAD.rotation[0].pitchProfile);
-    assert.ok(era.seasons[era.draws[0]].LAD.hitters[0].pitchProfile);
+    if (era.d >= 2000) {
+      assert.ok(
+        era.pool.every((card) =>
+          Number.isFinite(card.pitchProfile?.flyGroundBalance),
+        ),
+      );
+      for (const side of [
+        era.seasons[era.draws[0]].LAD.hitters,
+        era.seasons[era.draws[0]].LAD.starters,
+      ]) {
+        assert.ok(side.some((player) => player.pitchProfile?.flyGroundBalance));
+      }
+      assert.ok(era.legends.LAD.rotation[0].pitchProfile);
+      assert.ok(era.seasons[era.draws[0]].LAD.hitters[0].pitchProfile);
+    } else assert.ok(era.pool.every((c) => !c.pitchProfile));
     assert.equal(situations.length, 24);
     for (const [state, weights] of situations.entries()) {
       assert.equal(Object.keys(weights).length, 10);
@@ -221,8 +223,8 @@ test("the 2023 split accounts for every runner-only observation in each state", 
   }
 });
 
-test("each decade supplies pitching styles and hitter responses to the season engine", () => {
-  for (const { pool, seasons, draws } of windows) {
+test("pitch-tracked decades supply pitching styles and hitter responses to the season engine", () => {
+  for (const { pool, seasons, draws } of windows.filter((w) => w.d >= 2000)) {
     const arms = pool.filter((c) => c.role !== "bat");
     const styles = new Set(
       arms.map((c) => c.pitchProfile?.style).filter(Boolean),

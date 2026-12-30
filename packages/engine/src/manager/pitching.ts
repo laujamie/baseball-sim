@@ -180,7 +180,8 @@ export function preparePitching(
     const line = lines[current];
     const finishedInning = outs === 0 && line.outs > 0;
     const minimumBatters = decision.minimumBatters ?? 3;
-    if (!finishedInning && line.BF < minimumBatters) return current;
+    if (!decision.mustChange && !finishedInning && line.BF < minimumBatters)
+      return current;
     const pressure =
       inning >= leverage.lateInning &&
       Math.abs(lead) <= leverage.closeMargin + runners;
@@ -191,7 +192,7 @@ export function preparePitching(
     // Before 2020 a short reliever can hand off a bad platoon matchup
     // in a close game. Only spend a fresh arm if it reverses the split.
     let improvesMatchup: ((candidate: Staff) => boolean) | undefined;
-    if (keep) {
+    if (keep && !decision.mustChange) {
       const next = decision.upcoming?.[0];
       const era = decision.era;
       if (

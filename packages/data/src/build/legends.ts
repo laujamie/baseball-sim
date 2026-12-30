@@ -6,20 +6,38 @@ import {
   bullpenSize,
   type Rates,
 } from "@eras/engine";
-import type { Code } from "../teams.ts";
 import type { Profile } from "../ratings/inputs.ts";
 import { pitchingProfile } from "../ratings/pitching.ts";
 export function createFranchise(
   cards: Profile[],
-  team: Code,
+  team: string,
   decade: number,
   era: Rates,
   rate: (card: Profile, era: Rates) => Rates,
   positions: Record<string, string[]>,
+  codes: string[],
 ) {
-  const pool = cards
+  let pool = cards
     .filter((c) => c.team === team && c.decade === decade)
     .sort((a, b) => b.pa - a.pa || a.id - b.id);
+  if (decade < 2000) {
+    // Clubs with short histories or small bullpens need additional players from the era.
+    const byUsage = cards
+      .filter((c) => c.decade === decade && c.team !== team)
+      .sort((a, b) => b.pa - a.pa || a.id - b.id);
+    const offset = codes.indexOf(team);
+    const seen = new Set<string>();
+    pool = [
+      ...pool,
+      ...byUsage.filter((_, i) => i % codes.length === offset),
+      ...byUsage,
+    ].filter((c) => {
+      const key = c.role + "/" + c.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
   const hitters = pool
     .filter((c) => c.role === "bat")
     .slice(0, lineupSize + benchSize)
@@ -31,7 +49,7 @@ export function createFranchise(
       share: c.share,
       factors: rate(c, era),
       tendencies: c.tendencies,
-      positions: positions[[decade, team, c.id].join("/")] ?? [],
+      positions: positions[[decade, c.team, c.id].join("/")] ?? [],
     }));
   const lineup = hitters.slice(0, lineupSize),
     bench = hitters.slice(lineupSize);

@@ -12,6 +12,7 @@ import {
 export type Slot = { pos: string; c: Card | null };
 export const empty = (): Slot[] => slots.map((pos) => ({ pos, c: null }));
 export function period(decade: number) {
+  if (decade === 1890) return "1895–99";
   if (decade === 2020) return "2020–26";
   return `${decade}–${String(decade + 9).slice(-2)}`;
 }

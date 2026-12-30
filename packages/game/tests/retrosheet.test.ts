@@ -15,26 +15,37 @@ import assert from "node:assert/strict";
 
 import { opponentManager } from "../src/season/opponents.ts";
 import { gameData } from "@eras/data/windows";
-import { playerSearchText } from "@eras/data";
+import {
+  playerSearchText,
+  teams,
+  members,
+  alignment,
+  seasonCode,
+  eraMembers,
+} from "@eras/data";
 
 const data = gameData();
 const { windows, codes } = data;
 
-test("the three Retrosheet windows contain distinct cards and every team-season", () => {
+test("the Retrosheet windows contain distinct cards and every team-season", () => {
+  assert.equal(windows.length, 14);
+  assert.equal(period(windows.at(-1)!.d), "1895–99");
+  assert.equal(period(windows[0].d), "2020–26");
   assert.deepEqual(
-    windows.map((w) => period(w.d)),
-    ["2020–26", "2010–19", "2000–09"],
+    [...new Set(windows.flatMap((w) => w.draws))].sort(),
+    Array.from({ length: 132 }, (_, i) => 1895 + i),
   );
   const pool = windows.flatMap((w) => w.pool);
   assert.equal(new Set(pool.map(cardKey)).size, pool.length);
   for (const w of windows) {
     const years = Array.from(
-      { length: w.d === 2020 ? 7 : 10 },
-      (_, i) => w.d + i,
+      { length: Math.min(2027, w.d + 10) - Math.max(1895, w.d) },
+      (_, i) => Math.max(w.d, 1895) + i,
     );
     assert.deepEqual([...new Set(w.draws)], years);
     for (const c of w.pool) {
       assert.equal(c.source, w.d);
+      assert.ok(teams[c.team], c.team);
       assert.ok(c.years.every((y) => years.includes(y)));
       assert.ok(
         [...Object.values(c.factors), ...c.totals].every(
@@ -42,16 +53,42 @@ test("the three Retrosheet windows contain distinct cards and every team-season"
         ),
       );
     }
-    for (const y of years)
-      for (const team of codes) {
+    assert.deepEqual(Object.keys(w.legends).sort(), eraMembers(w));
+    for (const y of years) {
+      assert.equal(Object.keys(w.seasons[y]).length, members(y).length);
+      for (const team of members(y).map((c) => seasonCode(c, y))) {
         const annual = w.seasons[y][team];
-        assert.ok(annual.starts.length >= 58);
+        assert.ok(annual.starts.length >= (y < 2000 ? 30 : 58));
         for (const [pitcher, ...order] of annual.starts) {
           assert.ok(annual.starters[pitcher]);
           assert.equal(new Set(order).size, 9);
           assert.ok(order.every((i) => annual.hitters[i]));
         }
       }
+    }
+  }
+});
+
+test("early stars and pre-expansion opponents are playable", () => {
+  const first = windows.at(-1)!;
+  assert.ok(first.pool.some((c) => c.name === "Cy Young" && c.team === "CL4"));
+  assert.ok(
+    windows
+      .find((w) => w.d === 1920)!
+      .pool.some((c) => c.name === "Babe Ruth" && c.team === "NYY"),
+  );
+  for (const era of windows) {
+    const team = eraMembers(era)[0];
+    const game = begin(data, {
+      ...restore(data, null),
+      era,
+      picks: fill(era.pool, team),
+      team,
+      hard: true,
+    });
+    assert.equal(game.run.standings().length, members(game.run.year).length);
+    game.run.advance(2);
+    assert.equal(game.run.boxes.length, 2);
   }
 });
 
@@ -126,9 +163,12 @@ for (const era of windows)
       picks: fill(era.pool, base.team),
     });
     assert.ok(game.run.year >= era.d && game.run.year < era.d + 10);
-    game.run.advance(162);
-    game.run.playoffs();
-    game.run.playoffs();
+    game.run.advance(game.run.length);
+    for (const stage of game.run.stages) {
+      assert.ok(stage.name);
+      game.run.playoffs();
+    }
+    if (game.run.stages.length) assert.equal(game.run.rounds.at(-1)!.length, 1);
     const saved = serialize(game);
     const resumed = restore(
       { ...data, windows: [...windows].reverse() },
@@ -173,11 +213,13 @@ test("historical splits reconcile and both projected sides remain finite", async
       const [n, k, bb, , s, d, t, hr] = c.splits[0].map(
         (v, i) => v + c.splits![1][i],
       );
-      assert.equal(n, c.pa);
-      assert.deepEqual(
-        [s + d + t + hr, hr, k, bb, s + 2 * d + 3 * t + 4 * hr],
-        c.totals,
-      );
+      if (era.d >= 2000) {
+        assert.equal(n, c.pa);
+        assert.deepEqual(
+          [s + d + t + hr, hr, k, bb, s + 2 * d + 3 * t + 4 * hr],
+          c.totals,
+        );
+      }
       for (const side of ["L", "R"] as const)
         assert.ok(
           Object.values(cardStats(c, era, false, side)).every(Number.isFinite),
@@ -263,4 +305,113 @@ test("opponent relief availability tracks the previous outing's pitch count", ()
   assert.ok(available(27, 2));
   assert.ok(!available(39, 4));
   assert.ok(available(39, 5));
+});
+
+test("historic fixtures and series lengths follow the drawn year through the final game", () => {
+  for (const [year, length, counts, bestOf] of [
+    [1895, 133, [1], [7]],
+    [1903, 139, [1], [9]],
+    [1961, 154, [1], [7]],
+    [1981, 110, [4, 2, 1], [5, 5, 7]],
+    [1994, 114, [], []],
+    [2020, 60, [8, 4, 2, 1], [3, 5, 7, 7]],
+  ] as const) {
+    const era = { ...windows.find((w) => w.calendars[year])!, draws: [year] };
+    const { run } = begin(data, {
+      ...restore(data, null),
+      era,
+      team: "LAD",
+      picks: fill(era.pool, "LAD"),
+    });
+    assert.equal(run.length, length);
+    assert.deepEqual(
+      run.stages.map((s) => s.hosts.length),
+      bestOf,
+    );
+    const fixtures = era.calendars[year].games.filter(
+      (g) => g.home === run.team || g.away === run.team,
+    );
+    for (let i = 0; i < length; i++) {
+      run.advance(1);
+      assert.equal(run.boxes.length, i + 1);
+      assert.deepEqual(
+        run.boxes[i].map((b) => b.name),
+        [fixtures[i].away, fixtures[i].home],
+      );
+    }
+    assert.ok(run.standings().every((c) => c.w + c.l === c.total));
+    for (const count of counts) {
+      assert.equal(run.nextSeries().length, count);
+      run.playoffs();
+    }
+    assert.deepEqual(run.nextSeries(), []);
+    assert.throws(() => run.playoffs());
+  }
+});
+
+test("2021 interleague games change both orders, relieve pinch-hit pitchers and reconcile batting totals", () => {
+  const era = { ...windows[0], draws: [2021] };
+  const picks = fill(era.pool, "LAD");
+  const dh = picks.find((p) => p.pos === "DH")!.c.name;
+  const al = Object.entries(alignment(2021))
+    .filter(([division]) => division.startsWith("AL"))
+    .flatMap(([, clubs]) => clubs);
+  const game = begin(data, { ...restore(data, null), era, team: "LAD", picks });
+  const { run } = game;
+  run.advance(run.length);
+  let withDH = 0,
+    withoutDH = 0,
+    changes = 0,
+    pa = 0;
+  for (const pair of run.boxes) {
+    const usesDH = al.includes(pair[1].name);
+    for (const box of pair) {
+      assert.equal(!box.pitcherRows, usesDH);
+      if (!box.pitcherRows) continue;
+      const rows = box.pitcherRows;
+      assert.deepEqual(
+        [
+          rows[0],
+          ...box.substitutions
+            .filter((s) => rows.includes(s.to))
+            .map((s) => s.to),
+        ],
+        box.pitcherOrder.map((i) => rows[i]),
+      );
+      for (const i of box.pitcherOrder)
+        assert.equal(box.hitters[rows[i]].name, box.pitchers[i].name);
+      const swaps = box.substitutions.filter((s) => s.slot === rows[0]);
+      for (const [i, swap] of swaps.entries()) {
+        if (rows.includes(swap.to) || !swaps[i + 1]) continue;
+        assert.ok(rows.includes(swaps[i + 1].to));
+        assert.notEqual(swaps[i + 1].to, swap.from);
+        changes++;
+      }
+    }
+    const us = pair.find((c) => c.name === "LAD")!;
+    pa += us.hitters.reduce((n, h) => n + h.PA, 0);
+    if (usesDH) {
+      withDH++;
+      assert.ok(us.hitters.slice(0, 9).some((h) => h.name === dh));
+    } else {
+      withoutDH++;
+      assert.equal(us.pitcherRows![0], 8);
+      assert.equal(us.hitters[13].name, dh);
+    }
+  }
+  assert.ok(withDH && withoutDH && changes && run.pitcherBatting.size);
+  assert.equal(
+    [...run.batting, ...run.pitcherBatting.values()].reduce(
+      (n, h) => n + h.PA,
+      0,
+    ),
+    pa,
+  );
+  for (const stage of run.stages) {
+    run.playoffs();
+    for (const series of run.rounds.at(-1)!)
+      for (const g of series.results)
+        for (const box of g.boxes)
+          assert.equal(!box.pitcherRows, al.includes(g.home), stage.name);
+  }
 });

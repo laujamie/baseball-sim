@@ -8,7 +8,9 @@ MIN_PITCHING_WORKLOAD = {
 OUTS_PER_INNING = 3
 
 
-def eligible(role, stats):
+def eligible(role, stats, decade):
+    if role == "rp" and decade < 1910:
+        return stats["gamesPlayed"] >= 4 and stats["outs"] >= 30
     if role == "bat":
         return stats["plateAppearances"] >= MIN_HITTER_PA
     games, innings = MIN_PITCHING_WORKLOAD[role]
@@ -25,7 +27,7 @@ def compile_cards(data):
             assert year not in groups[key]
             groups[key][year] = row
     for (decade, team, pid, role), rows in groups.items():
-        if not any(eligible(role, row["stat"]) for row in rows.values()):
+        if not any(eligible(role, row["stat"], decade) for row in rows.values()):
             continue
         stats = [row["stat"] for row in rows.values()]
         unit = "plateAppearances" if role == "bat" else "battersFaced"

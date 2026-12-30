@@ -8,6 +8,7 @@ export function box(team: Team) {
     name: team.name,
     starterHand: team.staff[0]?.hand,
     battingOrder: team.battingOrder,
+    pitcherRows: team.pitcherRows,
     runs: 0,
     innings: [] as number[],
     substitutions: [] as {

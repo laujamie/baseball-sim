@@ -42,6 +42,7 @@ export function cardStats(
 ): Record<string, number> {
   if (side && c.splits) {
     const [n, K, BB, HBP, s, d, t, HR, AB, SF] = c.splits[side === "L" ? 0 : 1];
+    if (historical && !n) return {};
     const H = s + d + t + HR,
       TB = s + 2 * d + 3 * t + 4 * HR;
     const line = historical
@@ -79,7 +80,7 @@ export function cardStats(
   const ip = line.outs / 3;
   return {
     IP: outs / 3,
-    ...(historical ? { ERA: (27 * er) / outs } : {}),
+    ...(historical && er !== null ? { ERA: (27 * er) / outs } : {}),
     FIP: fieldingIndependentRuns(line) / ip + line.fipConstant,
     WHIP: (line.BB + line.H) / ip,
     "K/9": (9 * line.K) / ip,

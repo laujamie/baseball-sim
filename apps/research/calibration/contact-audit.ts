@@ -1,7 +1,7 @@
 // Replay the same schedules and seeds with the fly-ground term switched off.
 import { windows } from "@eras/data/windows";
 import { schedule } from "@eras/data/node";
-import { fill, season, gamesPerSeason } from "@eras/game";
+import { fill, season } from "@eras/game";
 
 const count = Number(process.argv[2] ?? 8);
 if (!Number.isSafeInteger(count) || count < 1)
@@ -15,7 +15,7 @@ function replay(era: (typeof windows)[number], seed: number) {
     hits = 0,
     homers = 0,
     pa = 0;
-  sim.advance(gamesPerSeason, (boxes) => {
+  sim.advance(sim.length, (boxes) => {
     for (const box of boxes) {
       runs += box.runs;
       for (const h of box.hitters) {
@@ -26,7 +26,7 @@ function replay(era: (typeof windows)[number], seed: number) {
     }
   });
   return {
-    runs: runs / (2 * games.length),
+    runs: runs / (2 * era.calendars[sim.year].games.length),
     hits: hits / pa,
     homers: homers / pa,
   };

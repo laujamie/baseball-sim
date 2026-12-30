@@ -1,10 +1,5 @@
-import {
-  managers,
-  rosterSize,
-  type Manager,
-  gamesPerSeason,
-  playoffRounds,
-} from "@eras/engine";
+import { eraMembers } from "@eras/data";
+import { managers, rosterSize, type Manager } from "@eras/engine";
 import { restoreDraft, type DraftMode } from "../roster/draft.ts";
 import { season } from "../season/run.ts";
 import {
@@ -112,12 +107,20 @@ export function restore(data: Data, raw: string | null): Game {
   const saved: SaveInput = JSON.parse(raw);
   if (!saved || typeof saved !== "object" || Array.isArray(saved))
     throw Error("Invalid save");
-  const { team, seed, hard, games, rounds, sandbox, roster: rows } = saved;
+  const {
+    team: savedTeam,
+    seed,
+    hard,
+    games,
+    rounds,
+    sandbox,
+    roster: rows,
+  } = saved;
   const era = data.windows.find((w) => w.d === saved.decade);
   if (
     !era ||
-    typeof team !== "string" ||
-    !data.codes.includes(team) ||
+    typeof savedTeam !== "string" ||
+    (!data.codes.includes(savedTeam) && !eraMembers(era).includes(savedTeam)) ||
     typeof seed !== "number" ||
     seed !== seed >>> 0 ||
     typeof hard !== "boolean"
@@ -144,6 +147,8 @@ export function restore(data: Data, raw: string | null): Game {
     if (!c) throw Error("Unknown card");
     return { pos, c };
   });
+  // Saves from the fixed 30-club league may occupy a future expansion slot.
+  const team = eraMembers(era).includes(savedTeam) ? savedTeam : "LAD";
   const g: Game = { era, team, seed, hard, picks: [] };
   if (saved.manager !== undefined) {
     if (
@@ -175,16 +180,18 @@ export function restore(data: Data, raw: string | null): Game {
   const day = saved.playoffDay;
   if (games === undefined && rounds === undefined && day === undefined)
     return g;
+  const next = begin(data, g);
+  const { length, stages } = next.run;
   if (
     typeof games !== "number" ||
     !Number.isInteger(games) ||
     games < 0 ||
-    games > gamesPerSeason ||
+    games > length ||
     typeof rounds !== "number" ||
     !Number.isInteger(rounds) ||
     rounds < 0 ||
-    rounds > playoffRounds ||
-    (rounds > 0 && games !== gamesPerSeason)
+    rounds > stages.length ||
+    (rounds > 0 && games !== length)
   )
     throw Error("Invalid progress");
   if (
@@ -192,11 +199,10 @@ export function restore(data: Data, raw: string | null): Game {
     (typeof day !== "number" ||
       !Number.isInteger(day) ||
       day < 1 ||
-      games !== gamesPerSeason ||
-      rounds >= playoffRounds)
+      games !== length ||
+      rounds >= stages.length)
   )
     throw Error("Invalid playoff day");
-  const next = begin(data, g);
   next.run.advance(games);
   for (let i = 0; i < rounds; i++) next.run.playoffs();
   for (let i = 0; i < (day ?? 0); i++) {

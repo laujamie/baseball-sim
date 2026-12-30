@@ -169,6 +169,8 @@ def pitcher_styles(profiles):
 def build():
     with ProcessPoolExecutor(5) as pool:
         for decade in DECADES:
+            if decade < 2000:
+                continue
             years = range(decade, min(decade + 10, LAST_YEAR + 1))
             counts = [Counter() for _ in range(12)]
             players = defaultdict(Counter)

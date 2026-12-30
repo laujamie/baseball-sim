@@ -166,7 +166,7 @@ test("standalone games without pitch sequences still accrue fatigue", () => {
 });
 
 test("manager choices pool full careers and exclude short stints", () => {
-  assert.equal(managerChoices.length, 145);
+  assert.ok(managerChoices.some(([, m]) => m.name === "Connie Mack"));
   for (const [, profile] of managerChoices) {
     assert.ok(profile.games >= 162);
     assert.ok(profile.wins + profile.losses <= profile.games);
