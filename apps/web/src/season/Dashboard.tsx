@@ -104,7 +104,7 @@ export function Dashboard({
         <Button
           key={games}
           data-games={games}
-          className={games === gamesPerSeason ? "primary" : ""}
+          variant={games === gamesPerSeason ? "primary" : "default"}
           onClick={() => {
             const played = advance(games);
             select(played - 1);
@@ -116,7 +116,7 @@ export function Dashboard({
       ));
     if (run.complete)
       return (
-        <Button id="again" className="primary" onClick={replay}>
+        <Button id="again" variant="primary" onClick={replay}>
           Play another season
         </Button>
       );
@@ -126,7 +126,7 @@ export function Dashboard({
     }
     return (
       <>
-        <Button className="primary" id="next-game" onClick={() => play(true)}>
+        <Button variant="primary" id="next-game" onClick={() => play(true)}>
           Play {run.stages[rounds].name} game {run.playoffDay + 1}
         </Button>
         <Button id="round" onClick={() => play(false)}>
@@ -161,17 +161,19 @@ export function Dashboard({
       <>
         {games > 0 && (
           <div
-            className="row stat-period"
+            className="flex items-center gap-[3px] flex-wrap [&_[aria-pressed='true']]:bg-[#e5eeff] [&_[aria-pressed='true']]:text-blue max-[601px]:gap-[7px]"
             role="group"
             aria-label="Player stats period"
           >
             <button
+              className="bg-transparent border-0 enabled:hover:bg-highlight enabled:hover:text-blue text-muted px-3 py-[7px]"
               aria-pressed={!postseason}
               onClick={() => setShowPlayoffs(false)}
             >
               Regular season
             </button>
             <button
+              className="bg-transparent border-0 enabled:hover:bg-highlight enabled:hover:text-blue text-muted px-3 py-[7px]"
               aria-pressed={postseason}
               onClick={() => setShowPlayoffs(true)}
             >
@@ -194,25 +196,24 @@ export function Dashboard({
   }
   return (
     <>
-      <div className="progress">
-        <div className="row between">
+      <div className="bg-white rounded-b-[9px] px-6 py-4.5 pb-5.5 max-[601px]:p-3 max-[601px]:[&_button]:text-[14px] max-[601px]:[&_button]:p-2.5">
+        <div className="flex items-center gap-3 flex-wrap justify-between max-[601px]:gap-[7px]">
           <h3>
             {run.year} · {n} / {gamesPerSeason} games
             {n ? " / Rank " + (place + 1) : ""}
           </h3>
-          <span className="seasonManager">
-            Manager · {managers[manager].name}
-          </span>
+          <span>Manager · {managers[manager].name}</span>
           <b>
             {us.rs} scored / {us.ra} allowed
           </b>
         </div>
         <Progress aria-label="Regular season" value={n} max={gamesPerSeason} />
-        <div className="row between">
+        <div className="flex items-center gap-3 flex-wrap justify-between max-[601px]:gap-[7px]">
           <p role="status">{playoffStatus()}</p>
-          <div className="row">
+          <div className="flex items-center gap-3 flex-wrap max-[601px]:gap-[7px]">
             {advanceControls()}
             <Button
+              className="max-[601px]:text-[14px] max-[601px]:p-2.5"
               id="edit"
               onClick={() => {
                 if (
@@ -237,7 +238,11 @@ export function Dashboard({
           ))}
         </TabsList>
         {tabs.map((t) => (
-          <TabsContent className="panel" key={t} value={t}>
+          <TabsContent
+            className="bg-white rounded-[8px] overflow-hidden p-5 rounded-tl-none max-[601px]:p-3"
+            key={t}
+            value={t}
+          >
             {report(t)}
           </TabsContent>
         ))}

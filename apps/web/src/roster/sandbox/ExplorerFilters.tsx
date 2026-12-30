@@ -1,9 +1,14 @@
+import { segmentButton, segmentGroup } from "@/components/ui/segments";
+import { cn } from "@/lib/utils";
 import { teams } from "@eras/data";
 import { slots, type Era, period, type Data } from "@eras/game";
 import { StatControls } from "../StatControls";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import type { Explorer } from "./useExplorer";
+
+const filterSelect =
+  "h-[39px] text-[14px] px-2 py-1.5 max-[681px]:p-1 max-[681px]:text-[13px] max-[681px]:w-full";
 
 const positions = [...new Set(slots)];
 
@@ -34,10 +39,27 @@ export function ExplorerFilters({
   } = explorer;
   return (
     <>
-      <div className={explorer.draftMode ? "filters draftFilters" : "filters"}>
-        <div className="searchBox">
-          <Search size={17} />
+      <div
+        className={cn(
+          "grid gap-2 px-4 pb-2.5 max-[681px]:px-2.5 max-[681px]:pb-2 max-[681px]:gap-1",
+          explorer.draftMode
+            ? "grid-cols-[minmax(0,1fr)_auto]"
+            : "grid-cols-[minmax(150px,1fr)_repeat(3,auto)] min-[951px]:max-[1121px]:grid-cols-[repeat(3,1fr)] max-[951px]:pt-3.5 max-[681px]:grid-cols-3 max-[681px]:pt-3",
+        )}
+      >
+        <div
+          className={cn(
+            "relative",
+            !explorer.draftMode &&
+              "min-[951px]:max-[1121px]:col-span-full max-[681px]:col-span-full",
+          )}
+        >
+          <Search
+            className="absolute left-2.5 top-[11px] text-muted"
+            size={17}
+          />
           <Input
+            className="h-[39px] text-[14px] px-2 py-1.5 w-full pl-[33px]"
             type="search"
             aria-label="Search players"
             placeholder="Search by name or club"
@@ -52,6 +74,7 @@ export function ExplorerFilters({
           <>
             {" "}
             <select
+              className={filterSelect}
               aria-label="Player era"
               value={source}
               onChange={(e) => {
@@ -67,6 +90,7 @@ export function ExplorerFilters({
               ))}
             </select>
             <select
+              className={filterSelect}
               aria-label="Club filter"
               value={club}
               onChange={(e) => {
@@ -84,6 +108,7 @@ export function ExplorerFilters({
           </>
         )}{" "}
         <select
+          className={filterSelect}
           aria-label="Position filter"
           value={filter}
           onChange={(e) => {
@@ -104,10 +129,18 @@ export function ExplorerFilters({
             ))}
         </select>
       </div>
-      <div className="switchrow">
-        <div className="split" role="group" aria-label="Player type">
+      <div className="flex items-center justify-start px-[15px] py-0 pb-3.5 max-[681px]:px-[9px] max-[681px]:py-0 max-[681px]:pb-3 flex-wrap gap-2">
+        <div
+          className={cn(
+            segmentGroup,
+            "@max-[621px]:[&_button]:px-[7px] @max-[621px]:[&_button]:text-[13px]",
+          )}
+          role="group"
+          aria-label="Player type"
+        >
           {["Hitters", "Pitchers"].map((label, i) => (
             <button
+              className={segmentButton}
               key={label}
               disabled={i === 0 ? !explorer.hitters : !explorer.pitchers}
               aria-pressed={bat === (i === 0)}
@@ -136,7 +169,10 @@ export function ExplorerFilters({
           }}
         />
         {explorer.hasFilters && (
-          <button className="link" onClick={clear}>
+          <button
+            className="border-0 text-[14px] text-blue p-[5px] bg-transparent ml-auto"
+            onClick={clear}
+          >
             Clear filters
           </button>
         )}

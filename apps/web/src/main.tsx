@@ -5,8 +5,6 @@ import { openSlot } from "./app/saves";
 import { gameSource } from "./gameData";
 import "./generated/fonts.css";
 import "./style.css";
-import "./roster/sandbox/sandbox.css";
-import "./roster/roster.css";
 const source = gameSource(raw);
 const root = createRoot(document.getElementById("root")!);
 async function openGame() {

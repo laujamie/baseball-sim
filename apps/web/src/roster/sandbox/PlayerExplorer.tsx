@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { DraftBoard } from "./DraftBoard";
 import type { RosterAction } from "./Sandbox";
 import { formatStat } from "@/lib/playerStats";
@@ -13,6 +14,14 @@ import { Plus, X, Check } from "lucide-react";
 import { ExplorerFilters } from "./ExplorerFilters";
 import { role, numbers } from "./format";
 import type { Explorer } from "./useExplorer";
+
+const cell =
+  "px-2 py-[5px] first:pl-4 last:text-center last:pr-3.5 min-[951px]:max-[1121px]:px-[5px] max-[681px]:px-1.5 max-[681px]:first:pl-2.5 max-[681px]:last:sticky max-[681px]:last:right-0 max-[681px]:last:p-[5px] max-[681px]:last:shadow-[-2px_0_4px_#0c214512]";
+const headerCell = cn(
+  cell,
+  "aria-[sort=ascending]:text-blue aria-[sort=descending]:text-blue max-[681px]:last:bg-ice",
+);
+const bodyCell = cn(cell, "max-[681px]:last:bg-white");
 
 export function PlayerExplorer({
   data,
@@ -59,7 +68,10 @@ export function PlayerExplorer({
   const direction = sort.dir === 1 ? "ascending" : "descending";
   const arrow = sort.dir === 1 ? " ↑" : " ↓";
   return (
-    <section className={rolling ? "explorer rolling" : "explorer"}>
+    <section
+      data-rolling={rolling || undefined}
+      className="min-w-0 bg-white rounded-[9px] overflow-hidden [&_tr:hover_td]:bg-[#f2f7ff] @container group/explorer max-[951px]:group-data-team/desk:hidden"
+    >
       {mode?.offer ? (
         <DraftBoard
           data={data}
@@ -71,15 +83,23 @@ export function PlayerExplorer({
           onReroll={onReroll}
         />
       ) : (
-        <div className="bar">
+        <div className="flex items-center justify-start px-4 py-3 min-h-16 gap-2.5 max-[951px]:hidden">
           <h2>Player explorer</h2>
-          <span>{numbers(list.length)} cards</span>
+          <span className="text-muted text-[14px]">
+            {numbers(list.length)} cards
+          </span>
         </div>
       )}
       <ExplorerFilters data={data} era={era} explorer={explorer} />
-      <div className="feedback" aria-live="polite">
+      <div
+        className="empty:hidden px-4 py-0 pb-2.5 text-muted text-[14px] min-h-10"
+        aria-live="polite"
+      >
         {slot ? (
-          <button onClick={() => focus(-1)}>
+          <button
+            className="flex items-center gap-1.5 text-blue border-0 bg-[#e6efff] enabled:hover:bg-highlight enabled:hover:text-blue px-2 py-[1px] text-[14px]"
+            onClick={() => focus(-1)}
+          >
             {slot.c ? "Replace " + slot.c.name : "Fill " + slot.pos}{" "}
             <X size={14} />
           </button>
@@ -88,26 +108,37 @@ export function PlayerExplorer({
         )}
       </div>
       {pinned && (
-        <div className="pinned">
+        <div className="flex items-center justify-between bg-[#fff3bf] text-[14px] px-3.5 py-[5px]">
           Compare with {pinned.name} ({pinned.team}, {period(pinned.source)})
-          <button aria-label="Stop comparing" onClick={() => setPinned(null)}>
+          <button
+            className="bg-transparent border-0 enabled:hover:bg-highlight enabled:hover:text-blue grid p-[5px]"
+            aria-label="Stop comparing"
+            onClick={() => setPinned(null)}
+          >
             <X size={16} />
           </button>
         </div>
       )}
-      <div className="scroll">
-        <table>
+      <div className="overflow-auto">
+        <table className="text-[14px]">
           <thead>
             <tr>
               {["Player", ...fields].map((f) => (
-                <th key={f} aria-sort={f === sort.field ? direction : "none"}>
-                  <button onClick={() => sortBy(f)}>
+                <th
+                  className={headerCell}
+                  key={f}
+                  aria-sort={f === sort.field ? direction : "none"}
+                >
+                  <button
+                    className="border-0 bg-transparent enabled:hover:bg-highlight enabled:hover:text-blue py-1 px-0 text-left text-[13px] whitespace-nowrap"
+                    onClick={() => sortBy(f)}
+                  >
                     {f}
                     {sort.field === f ? arrow : ""}
                   </button>
                 </th>
               ))}
-              <th>{mode ? "Draft" : "Team"}</th>
+              <th className={headerCell}>{mode ? "Draft" : "Team"}</th>
             </tr>
           </thead>
           <tbody>
@@ -117,22 +148,34 @@ export function PlayerExplorer({
                 label === "Full" ? "Full" : <Check size={17} />;
               return (
                 <tr key={cardKey(c)}>
-                  <td>
-                    <button className="who" onClick={() => setActiveCard(c)}>
+                  <td className={bodyCell}>
+                    <button
+                      className="border-0 bg-transparent enabled:hover:bg-highlight enabled:hover:text-blue px-0 py-1 text-left text-[16px] min-[951px]:max-[1121px]:text-[14px] max-[681px]:text-[14px]"
+                      onClick={() => setActiveCard(c)}
+                    >
                       {c.name}
-                      <small>
+                      <small className="block text-[12px] font-medium mt-[1px]">
                         {c.team} / {period(c.source)} / {role(c)}
                       </small>
                     </button>
                   </td>
                   {fields.map((f) => (
-                    <td key={f} className={f === sort.field ? "ranked" : ""}>
+                    <td
+                      key={f}
+                      className={cn(
+                        bodyCell,
+                        f === sort.field && "font-bold text-blue",
+                      )}
+                    >
                       {formatStat(f, values[f])}
                     </td>
                   ))}
-                  <td>
+                  <td className={bodyCell}>
                     <button
-                      className={mode ? "add draftPick" : "add"}
+                      className={cn(
+                        "border-0 bg-[#e5eeff] enabled:hover:bg-highlight enabled:hover:text-blue text-blue inline-grid place-content-center w-8.5 h-8.5 p-0 text-[12px] disabled:opacity-80 disabled:bg-[#eff4f6] disabled:text-[#536d75]",
+                        mode && "inline-flex items-center w-13.5 gap-0.5",
+                      )}
                       aria-label={
                         label + " " + c.name + (mode ? " at " + position : "")
                       }
@@ -157,7 +200,7 @@ export function PlayerExplorer({
         </table>
       </div>
       {!list.length && (
-        <p className="empty">
+        <p className="p-[15px] text-[14px] m-0">
           {mode ? (
             <>
               No eligible players match.{" "}
@@ -168,18 +211,26 @@ export function PlayerExplorer({
           )}
         </p>
       )}
-      <div className="pages">
-        <button disabled={!page} onClick={() => setPage(page - 1)}>
+      <div className="flex items-center justify-between px-[15px] py-3 text-[14px]">
+        <button
+          className="px-[11px] py-[7px]"
+          disabled={!page}
+          onClick={() => setPage(page - 1)}
+        >
           Previous
         </button>
         {page + 1} / {pages}
-        <button disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>
+        <button
+          className="px-[11px] py-[7px]"
+          disabled={page + 1 >= pages}
+          onClick={() => setPage(page + 1)}
+        >
           Next
         </button>
       </div>
-      <details>
+      <details className="p-[15px] text-[14px] m-0">
         <summary>How to read the numbers</summary>
-        <ul>
+        <ul className="mt-2 pl-[1.25em] list-disc leading-[1.5]">
           <li>
             <strong>AVG</strong> — Batting average
           </li>

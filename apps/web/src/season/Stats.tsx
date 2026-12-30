@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 export function Stats({
   head,
   rows,
@@ -10,7 +11,7 @@ export function Stats({
   cutoff?: number;
 }) {
   return (
-    <div className="scroll">
+    <div className="overflow-auto mt-3">
       <table>
         <thead>
           <tr>
@@ -23,9 +24,11 @@ export function Stats({
           {rows.map((r, i) => (
             <tr
               key={i}
-              className={
-                (team === r[0] ? "mine " : "") + (i + 1 === cutoff ? "cut" : "")
-              }
+              className={cn(
+                team === r[0] && "bg-[#fff1bb] font-bold",
+                i + 1 === cutoff &&
+                  "[&_td]:[border-bottom:2px_dashed_var(--color-blue)]",
+              )}
             >
               {r.map((x, j) => (
                 <td key={j}>{x}</td>

@@ -1,3 +1,4 @@
+import { primaryButton } from "@/components/ui/button";
 import { blank, resumeDraft, startDraft, type Setup } from "@eras/game";
 import { clubLabel } from "@eras/data";
 import { Header } from "./Header";
@@ -101,11 +102,14 @@ export function App({
     return (
       <>
         <Header home={() => navigate(false)} phase="Save recovery" />
-        <main id="app">
-          <section className="panel" role="alert">
+        <main className="w-[min(1180px,94%)] mx-auto" id="app">
+          <section
+            className="bg-white rounded-[8px] overflow-hidden p-5 rounded-tl-none max-[601px]:p-3"
+            role="alert"
+          >
             <h2>{recovery.title}</h2>
             <p>{recovery.message}</p>
-            <button className="primary" onClick={recovery.onClick}>
+            <button className={primaryButton} onClick={recovery.onClick}>
               {recovery.label}
             </button>
           </section>
@@ -148,7 +152,7 @@ export function App({
     <>
       {loading}
       <Header home={() => navigate(false)} phase={phase} />
-      <main id="app" className={!run ? "building" : ""}>
+      <main id="app" className="w-[min(1180px,94%)] mx-auto">
         <Banner teamName={teamName} game={game} run={run} />
         <Suspense fallback={<p role="status">Loading…</p>}>{screen()}</Suspense>
         {storageUnavailable && (

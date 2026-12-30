@@ -7,14 +7,20 @@ import {
 
 export function Header({ phase, home }: { phase: string; home: () => void }) {
   return (
-    <header>
-      <div>
+    <header className="bg-ink text-white">
+      <div className="w-[min(1180px,94%)] flex items-center gap-3 flex-wrap justify-between min-h-17 max-[601px]:min-h-14 max-[681px]:py-2 mx-auto">
         <button
-          className="brand"
+          className="flex items-center gap-1.5 flex-wrap headline text-[29px] max-[601px]:text-[23px] border-0 bg-transparent p-0 text-white enabled:hover:bg-transparent enabled:hover:text-gold"
           onClick={home}
           aria-label="Baseball Eras home"
         >
-          <svg width="55" height="36" viewBox="0 0 55 36" aria-hidden="true">
+          <svg
+            className="max-[681px]:hidden"
+            width="55"
+            height="36"
+            viewBox="0 0 55 36"
+            aria-hidden="true"
+          >
             <path fill="#ffce45" d="M4 9h29v4H10zm-4 7h28v4H7zm10 7h21v4H16z" />
             <g transform="rotate(27 35 18)">
               <circle cx="35" cy="18" r="16" fill="white" />
@@ -29,9 +35,14 @@ export function Header({ phase, home }: { phase: string; home: () => void }) {
           </svg>
           Baseball Eras
         </button>
-        <div className="row">
-          <span id="phase">{phase}</span>
-          <button className="homeLink" onClick={home}>
+        <div className="flex items-center gap-3 flex-wrap max-[681px]:gap-2">
+          <span className="text-[#bed2f5] max-[951px]:hidden" id="phase">
+            {phase}
+          </span>
+          <button
+            className="border-0 bg-transparent p-0 text-white enabled:hover:bg-transparent enabled:hover:text-gold"
+            onClick={home}
+          >
             Home
           </button>
           <Guide />
@@ -43,7 +54,12 @@ export function Header({ phase, home }: { phase: string; home: () => void }) {
 export function Guide() {
   return (
     <Dialog>
-      <DialogTrigger id="help">How to play</DialogTrigger>
+      <DialogTrigger
+        className="[border:1px_solid_#6983ae] text-white bg-transparent text-[14px] hover:bg-highlight hover:text-blue max-[601px]:px-[9px] max-[601px]:py-[7px]"
+        id="help"
+      >
+        How to play
+      </DialogTrigger>
       <DialogContent id="guide">
         <DialogTitle>How to play</DialogTitle>
         <h3>Build a roster</h3>

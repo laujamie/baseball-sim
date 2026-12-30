@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { clubLabel, eraMembers } from "@eras/data";
 
+const settingSelect =
+  "max-[601px]:text-[14px] max-[601px]:p-[5px] max-[601px]:h-[39px] max-[361px]:text-[13px]";
+
 export function SeasonSettings({
   game,
   data,
@@ -22,7 +25,8 @@ export function SeasonSettings({
   const [expanded, setExpanded] = useState(false);
   const button = (
     <Button
-      className="primary"
+      variant="primary"
+      className="ml-auto px-5 py-2.5 text-[16px] max-[681px]:text-[14px] max-[681px]:px-2 max-[681px]:py-[9px] disabled:opacity-100 disabled:bg-ice disabled:text-[#4a6388] disabled:shadow-none"
       id="start"
       disabled={count !== rosterSize}
       onClick={start}
@@ -31,10 +35,10 @@ export function SeasonSettings({
     </Button>
   );
   return (
-    <section className="setup">
-      <div className="setupBar">
+    <section className="bg-white rounded-b-[9px]">
+      <div className="flex items-center gap-x-6 gap-y-3 px-4.5 py-3 max-[951px]:flex-wrap max-[951px]:gap-x-3 max-[951px]:gap-y-1.5 max-[681px]:p-2.5 max-[681px]:gap-1">
         <button
-          className="settingsToggle"
+          className="flex items-center gap-2 [&[aria-expanded='true']_svg]:[transform:rotate(180deg)] max-[681px]:text-[14px] max-[681px]:px-2 max-[681px]:py-[9px]"
           aria-expanded={expanded}
           aria-controls="teamSettings"
           onClick={() => setExpanded(!expanded)}
@@ -44,10 +48,15 @@ export function SeasonSettings({
         <ManagerPicker game={game} setGame={setGame} />
         {button}
       </div>
-      <div id="teamSettings" className="controls" hidden={!expanded}>
+      <div
+        id="teamSettings"
+        className="bg-white rounded-b-[9px] px-6 py-4.5 pb-5.5 grid grid-cols-[1.4fr_0.85fr_1.2fr_1fr] gap-4.5 items-end max-[1121px]:gap-2.5 max-[901px]:grid-cols-[1fr_1fr] [&[hidden]]:hidden max-[681px]:grid-cols-2 max-[681px]:gap-2 max-[681px]:p-2.5"
+        hidden={!expanded}
+      >
         <label>
           Team name
           <Input
+            className="max-[601px]:text-[14px] max-[601px]:p-[5px] max-[601px]:h-[39px]"
             aria-label="Team name"
             maxLength={22}
             value={game.nickname}
@@ -58,6 +67,7 @@ export function SeasonSettings({
         <label>
           Replace club
           <select
+            className={settingSelect}
             value={game.team}
             onChange={(e) => setGame({ ...game, team: e.target.value })}
           >
@@ -71,6 +81,7 @@ export function SeasonSettings({
         <label>
           League era
           <select
+            className={settingSelect}
             id="era"
             value={game.era.d}
             onChange={(e) =>
@@ -90,6 +101,7 @@ export function SeasonSettings({
         <label>
           Opponents
           <select
+            className={settingSelect}
             value={+game.hard}
             onChange={(e) => setGame({ ...game, hard: !!+e.target.value })}
           >

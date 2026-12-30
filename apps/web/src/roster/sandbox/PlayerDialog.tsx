@@ -140,7 +140,7 @@ export function PlayerDialog({
           the seasons closest to this card.
         </p>
         {pinned && pinnedStats && (
-          <div className="comparison">
+          <div className="text-[14px] [&_:is(td,_th)]:p-1.5">
             <h3>In {period(era.d)}</h3>
             {[activeCard, pinned].map((c) => (
               <div key={cardKey(c)}>
@@ -148,7 +148,7 @@ export function PlayerDialog({
                 {role(c)}
               </div>
             ))}
-            <div className="scroll">
+            <div className="overflow-auto mt-3">
               <table>
                 <thead>
                   <tr>
@@ -175,7 +175,7 @@ export function PlayerDialog({
           </div>
         )}
         <button
-          className="wide"
+          className="mt-4.5"
           onClick={() => {
             setPinned(pinned === activeCard ? null : activeCard);
             setActiveCard(null);
@@ -183,7 +183,12 @@ export function PlayerDialog({
         >
           {pinned === activeCard ? "Unpin card" : pinLabel}
         </button>{" "}
-        <Button className="primary wide" disabled={!apply} onClick={apply}>
+        <Button
+          variant="primary"
+          className="mt-4.5"
+          disabled={!apply}
+          onClick={apply}
+        >
           {label} {position}
         </Button>
       </DialogContent>

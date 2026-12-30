@@ -9,7 +9,10 @@ export function Hand({ card }: { card: Card }) {
   if (!label) return null;
   const action = card.role === "bat" ? "Bats" : "Throws";
   return (
-    <span className="playerHand" title={action + " " + label}>
+    <span
+      className="inline-block align-middle text-muted text-[12px] font-bold leading-[16px] min-w-[17px] text-center [border:1px_solid_var(--color-rule)] rounded-[4px]"
+      title={action + " " + label}
+    >
       {label}
     </span>
   );

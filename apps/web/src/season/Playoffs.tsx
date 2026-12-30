@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { useState } from "react";
 import type { SeasonSnapshot } from "@eras/game";
 import { Lines } from "./BoxScore";
@@ -26,8 +27,8 @@ function GameReport({ game }: { game: Game }) {
   const plays =
     view === "Scoring" ? game.log.filter((p) => p.scorers.length) : game.log;
   return (
-    <section className="game-report">
-      <div className="row between">
+    <section className="[border-top:4px_solid_var(--color-gold)] mt-4.5 pt-4">
+      <div className="flex items-center gap-3 flex-wrap justify-between max-[601px]:gap-[7px] mb-3">
         <h2>
           {game.away} {game.a} – {game.h} {game.home}
         </h2>
@@ -37,8 +38,11 @@ function GameReport({ game }: { game: Game }) {
         </b>
       </div>
       {decisive && (
-        <aside className="turning-point" aria-live="polite">
-          <strong>
+        <aside
+          className="grid gap-1 px-5 py-4 mb-4 bg-ink text-white"
+          aria-live="polite"
+        >
+          <strong className="headline text-gold">
             {decisive.half} · {game.win} takes the lead for good
           </strong>
           <span>
@@ -47,9 +51,10 @@ function GameReport({ game }: { game: Game }) {
           <span>Scored · {decisive.scorers.join(", ")}</span>
         </aside>
       )}
-      <div className="row">
+      <div className="flex items-center gap-3 flex-wrap max-[601px]:gap-[7px] mb-3">
         {["Scoring", "Play by play", "Box score"].map((label) => (
           <button
+            className="aria-pressed:bg-ink aria-pressed:text-white"
             key={label}
             aria-pressed={view === label}
             onClick={() => setView(label)}
@@ -59,7 +64,7 @@ function GameReport({ game }: { game: Game }) {
         ))}
       </div>
       {view !== "Box score" && (
-        <p className="muted">
+        <p>
           B ball · C called strike · S swinging strike · F foul · X in play · H
           hit batter
         </p>
@@ -176,6 +181,27 @@ export function Playoffs({ run }: { run: SeasonSnapshot }) {
       </>
     );
   const columns = bracket(run);
+  function connectors(i: number) {
+    const current = columns[i].series.length;
+    const next = columns[i + 1]?.series.length;
+    const merge = current !== next;
+    return cn(
+      i > 0 &&
+        columns[i - 1].series.length !== current &&
+        "before:absolute before:top-1/2 before:-left-[9px] before:w-2 before:[border-top:2px_solid_#a4b9d8]",
+      next !== undefined &&
+        "after:absolute after:top-1/2 after:[border-top:2px_solid_#a4b9d8]",
+      next !== undefined &&
+        (merge
+          ? "after:-right-[9px] after:w-2 after:[border-right:2px_solid_#a4b9d8] even:after:top-auto even:after:bottom-1/2 even:after:border-t-0 even:after:[border-bottom:2px_solid_#a4b9d8]"
+          : "after:-right-[17px] after:w-4"),
+      next !== undefined &&
+        merge &&
+        (i === columns.length - 2 && (i > 0 || current < 2)
+          ? "after:h-[98px]"
+          : "after:h-[49px]"),
+    );
+  }
   const focus = columns.flatMap((c) => c.series).find((s) => s.key === choice);
   const series = focus?.played;
   const selected = series?.results.at(index);
@@ -189,7 +215,7 @@ export function Playoffs({ run }: { run: SeasonSnapshot }) {
   return (
     <>
       {run.complete ? (
-        <h2 className="champ">
+        <h2 className="bg-ink text-gold p-4.5">
           {run.rounds.at(-1)![0].winner} wins the {run.stages.at(-1)!.name}
         </h2>
       ) : (
@@ -198,39 +224,37 @@ export function Playoffs({ run }: { run: SeasonSnapshot }) {
         </h2>
       )}
       <p>{qualification(run)} Select a played series to review its games.</p>
-      <div className="bracket">
+      <div className="flex gap-4 overflow-x-auto px-[3px] py-1.5 pb-4">
         {columns.map((col, i) => (
-          <section
-            key={col.name}
-            className={
-              col.series.length === columns[i + 1]?.series.length
-                ? "direct"
-                : "merge"
-            }
-          >
-            <h3>
+          <section key={col.name} className="flex flex-[1_0_190px] flex-col">
+            <h3 className="text-[17px] min-h-[2.6em]">
               {col.name} ·{" "}
               {col.hosts.length === 1 ? "Single game" : "BO" + col.hosts.length}
             </h3>
-            <div className="paths">
+            <div className="flex flex-col justify-around flex-1 gap-2.5">
               {col.series.map(({ key, high, low, label, played }) => (
                 <button
                   key={key}
                   disabled={!played}
                   aria-pressed={choice === key}
-                  className={[high, low].includes(run.team) ? "own" : ""}
+                  className={cn(
+                    "bg-ice text-left h-22 enabled:hover:bg-highlight enabled:hover:text-blue px-3.5 py-2 relative disabled:opacity-100 disabled:text-muted aria-pressed:bg-ink aria-pressed:text-white",
+                    connectors(i),
+                    [high, low].includes(run.team) &&
+                      "shadow-[inset_4px_0_var(--color-gold)]",
+                  )}
                   onClick={() => {
                     choose(key);
                     select(-1);
                   }}
                 >
-                  <small>
+                  <small className="text-[11px] uppercase tracking-[0.09em]">
                     {label} {played?.winner ? "Final" : ""}
                   </small>
-                  <span>
+                  <span className="flex justify-between">
                     {title(high)} <b>{played?.wins}</b>
                   </span>
-                  <span>
+                  <span className="flex justify-between">
                     {title(low)} <b>{played?.losses}</b>
                   </span>
                 </button>
@@ -240,9 +264,9 @@ export function Playoffs({ run }: { run: SeasonSnapshot }) {
         ))}
       </div>
       {focus && series && (
-        <div className="series">
-          <div className="row">
-            <strong>
+        <div className="px-0 py-3">
+          <div className="flex items-center gap-3 flex-wrap max-[601px]:gap-[7px]">
+            <strong className="headline">
               {series.high} {series.wins} – {series.losses} {series.low}
             </strong>
             <b>
@@ -251,15 +275,17 @@ export function Playoffs({ run }: { run: SeasonSnapshot }) {
                 : stakes(series, focus.length)}
             </b>
           </div>
-          <div className="series-games">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(128px,1fr))] gap-1.5 [&_button[aria-pressed='true']_small]:text-gold">
             {series.results.map((g, j) => (
               <button
-                className="score"
+                className="grid bg-ice p-[7px] enabled:hover:bg-highlight enabled:hover:text-blue mx-0 my-2 mb-0 gap-[3px] justify-center aria-pressed:bg-ink aria-pressed:text-white"
                 key={j}
                 aria-pressed={g === selected}
                 onClick={() => select(j)}
               >
-                <small>Game {j + 1}</small>
+                <small className="uppercase tracking-[0.1em]">
+                  Game {j + 1}
+                </small>
                 <span>
                   {g.away} {g.a}–{g.h} {g.home}
                 </span>

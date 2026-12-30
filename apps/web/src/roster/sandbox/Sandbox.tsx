@@ -127,10 +127,9 @@ export function Sandbox({
   }
   const finished = game.draftMode && plan.ready;
   const needsManager = !!game.draftMode?.candidates && !game.manager;
-  const tab = showingTeam ? "showTeam" : "";
   if (needsManager)
     return (
-      <div className="managerOpening">
+      <div>
         <ManagerDraft
           game={game}
           setGame={(next) =>
@@ -156,26 +155,38 @@ export function Sandbox({
         start={start}
         count={count}
       />
-      <div ref={desk} className={"desk " + (finished ? "draftComplete" : tab)}>
+      <div
+        ref={desk}
+        data-team={finished || showingTeam || undefined}
+        className="grid grid-cols-[minmax(0,1.92fr)_minmax(345px,1fr)] gap-5 items-start mt-5 scroll-mt-2.5 max-[951px]:block max-[681px]:mt-[7px] group/desk has-[[data-draw]]:scroll-mt-24 max-[681px]:has-[[data-draw]]:scroll-mt-[140px]"
+      >
         {finished ? (
-          <section className="explorer draftSummary" role="status">
+          <section
+            className="min-w-0 bg-white rounded-[9px] overflow-hidden p-5 max-[951px]:mb-3 @container"
+            role="status"
+          >
             <h2>Draft complete</h2>
-            <p>{message}</p>
-            <p>
+            <p className="mt-2">{message}</p>
+            <p className="mt-2">
               All {rosterSize} players are locked in. Set your batting orders,
               rotation and bullpen, then start the season.
             </p>
           </section>
         ) : (
           <>
-            <div className="mobileTabs">
+            <div className="hidden max-[951px]:flex max-[951px]:sticky max-[951px]:top-0 max-[951px]:z-3 max-[951px]:bg-ice max-[951px]:gap-[5px] max-[951px]:px-0 max-[951px]:py-1.5 max-[951px]:[&_[aria-pressed='true']]:text-white max-[951px]:[&_[aria-pressed='true']]:bg-blue">
               <button
+                className="max-[951px]:flex-1 max-[951px]:px-1 max-[951px]:py-2.5 max-[951px]:text-[14px]"
                 aria-pressed={!showingTeam}
                 onClick={() => showTeam(false)}
               >
                 {game.draftMode ? "Draft" : "Player explorer"}
               </button>
-              <button aria-pressed={showingTeam} onClick={() => showTeam(true)}>
+              <button
+                className="max-[951px]:flex-1 max-[951px]:px-1 max-[951px]:py-2.5 max-[951px]:text-[14px]"
+                aria-pressed={showingTeam}
+                onClick={() => showTeam(true)}
+              >
                 My team {count}/{rosterSize}
               </button>
             </div>

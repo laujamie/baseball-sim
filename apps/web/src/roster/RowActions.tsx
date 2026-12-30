@@ -14,7 +14,7 @@ function StartHitter<T extends Slot>({
   if (!hitter) return null;
   return (
     <select
-      className="startHitter"
+      className="flex-none w-15 px-0.5 py-1.5 text-[13px] text-blue"
       aria-label={"Start " + hitter.name + " in place of"}
       value=""
       onChange={(event) => {
@@ -63,13 +63,13 @@ export function RowActions<T extends Slot>({
     update(next);
   }
   return (
-    <div className="move">
+    <div className="flex flex-none">
       {[ChevronUp, ChevronDown].map((Icon, k) => {
         const dest = index + (k ? 1 : -1);
         return (
           <button
             key={k}
-            className="arrow"
+            className="border-0 bg-transparent enabled:hover:bg-highlight enabled:hover:text-blue grid place-items-center w-[29px] h-8.5 px-0 py-1 text-[#45618a]"
             disabled={dest < start || dest >= end}
             aria-label={"Move " + c.name + (k ? " down" : " up")}
             data-move={index + "," + dest}

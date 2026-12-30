@@ -20,14 +20,15 @@ export function Standings({ run }: { run: SeasonSnapshot }) {
       : [{ label: race.league + " Wild Card", rows: race.wild }];
   return (
     <>
-      <div className="row between">
-        <div className="row stat-period">
+      <div className="flex items-center gap-3 flex-wrap justify-between max-[601px]:gap-[7px]">
+        <div className="flex items-center gap-[3px] flex-wrap [&_[aria-pressed='true']]:bg-[#e5eeff] [&_[aria-pressed='true']]:text-blue max-[601px]:gap-[7px]">
           {[
             "Divisions",
             ...(race.wildCount ? ["Wild Card"] : []),
             "Overall",
           ].map((v) => (
             <button
+              className="bg-transparent border-0 enabled:hover:bg-highlight enabled:hover:text-blue text-muted px-3 py-[7px]"
               key={v}
               aria-pressed={view === v}
               onClick={() => setView(v)}
@@ -37,9 +38,10 @@ export function Standings({ run }: { run: SeasonSnapshot }) {
           ))}
         </div>
         {view !== "Overall" && (
-          <div className="row stat-period">
+          <div className="flex items-center gap-[3px] flex-wrap [&_[aria-pressed='true']]:bg-[#e5eeff] [&_[aria-pressed='true']]:text-blue max-[601px]:gap-[7px]">
             {run.races.map((r, i) => (
               <button
+                className="bg-transparent border-0 enabled:hover:bg-highlight enabled:hover:text-blue text-muted px-3 py-[7px]"
                 key={r.league}
                 aria-pressed={league === i}
                 onClick={() => setLeague(i)}
@@ -75,7 +77,7 @@ export function Standings({ run }: { run: SeasonSnapshot }) {
         <>
           {tables.map((t) => (
             <section key={t.label}>
-              <h3 className="wide">{t.label}</h3>
+              <h3 className="mt-4.5">{t.label}</h3>
               <Stats
                 team={run.team}
                 cutoff={view === "Wild Card" ? race.wildCount : undefined}

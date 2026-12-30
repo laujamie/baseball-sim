@@ -51,7 +51,7 @@ export function Lines({ b }: { b: SeasonSnapshot["boxes"][number] }) {
       />
       {b.map((t) => (
         <Fragment key={t.name}>
-          <h3 className="wide">
+          <h3 className="mt-4.5">
             {t.name} {t.starterHand && " · " + t.starterHand + "HP starter"}
           </h3>
           <Stats
