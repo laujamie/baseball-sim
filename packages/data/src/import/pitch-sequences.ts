@@ -5,8 +5,8 @@ import { readPlays } from "./plays.ts";
 
 /** Columns available on every row from `readPitchedAppearances`. */
 export const appearance = selectColumns(
-  "gid event gametype pa iw pitches batter pitcher bathand pithand k walk hbp",
-  "single double triple hr bunt xi hittype othout loc",
+  "gid event gametype pa iw pitches batter pitcher k walk hbp",
+  "single double triple hr bunt xi hittype othout",
 );
 
 /** A pitch and the count it was thrown in, as balls × 3 + strikes. */

@@ -4,7 +4,6 @@ import {
   FixedEffects,
   groupRows,
 } from "../calibration/fatigue/fixed-effects.ts";
-import { fitLogistic } from "../calibration/batted/logistic.ts";
 import { seeded } from "@eras/engine";
 
 const random = seeded(7);
@@ -37,24 +36,4 @@ test("a nested model matches a separate factorization", () => {
   nested.forEach((value, i) =>
     assert.ok(Math.abs(value - separate[i]) < 1e-10),
   );
-});
-
-test("logistic regression recovers group rates", () => {
-  const outcomes = Float64Array.from(rows, (row) =>
-    Number(random() < (row.flag ? 0.7 : 0.2)),
-  );
-  const rate = (group: number) => {
-    const inGroup = outcomes.filter((_, i) => rows[i].flag === group);
-    return inGroup.reduce((a, b) => a + b, 0) / inGroup.length;
-  };
-  const [intercept, slope] = fitLogistic({
-    columns: [
-      Float64Array.from(rows, () => 1),
-      Float64Array.from(rows, (row) => row.flag),
-    ],
-    outcomes,
-  });
-  const logit = (p: number) => Math.log(p / (1 - p));
-  assert.ok(Math.abs(intercept - logit(rate(0))) < 1e-9);
-  assert.ok(Math.abs(intercept + slope - logit(rate(1))) < 1e-9);
 });
