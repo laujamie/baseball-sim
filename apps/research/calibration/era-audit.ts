@@ -1,5 +1,6 @@
 import { blendedOpponents } from "../baselines/opponents.ts";
 import { measures } from "./measures.ts";
+import { poolTables, readRunningSeason } from "@eras/data/import";
 import { codes, schedule, decades, loadDecade } from "@eras/data/node";
 import {
   rotationSize,
@@ -10,24 +11,20 @@ import {
   seeded,
   drawSeed,
   type Rules,
-  type TransitionData,
   manage,
   type History,
 } from "@eras/engine";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import {
   isMainThread,
   Worker,
   parentPort,
   workerData,
 } from "node:worker_threads";
-const baseline: TransitionData = JSON.parse(
-  readFileSync(
-    new URL("../../../data/research/transitions.json", import.meta.url),
-    "utf8",
-  ),
-);
-const modern = runnerRules(baseline);
+// The previous rules used the 2025 season for every era.
+async function previousRules() {
+  return runnerRules(poolTables([await readRunningSeason(2025)]));
+}
 
 const n = Number(process.argv[2] ?? 100);
 const offset = Number(process.argv[3] ?? 1000);
@@ -41,15 +38,15 @@ if (
     "Expected a positive season count and a non-negative seed offset",
   );
 const games = schedule();
-function replayRepresentativeLeague(d: number, variant: string) {
+async function replayRepresentativeLeague(d: number, variant: string) {
   const { era, draws, running, actual } = loadDecade(d);
   const rivals = blendedOpponents(d, era);
-  function variantRules() {
-    if (variant === "previous") return modern;
+  async function variantRules() {
+    if (variant === "previous") return previousRules();
     if (variant === "running") return runnerRules(running.tables);
     return eraRules(running);
   }
-  const base = variantRules();
+  const base = await variantRules();
   const totals = {
     runs: 0,
     pa: 0,
@@ -174,7 +171,7 @@ if (isMainThread) {
       .flatMap((d) =>
         ["previous", "running", "calibrated"].map(
           (variant) =>
-            new Promise<ReturnType<typeof replayRepresentativeLeague>>(
+            new Promise<Awaited<ReturnType<typeof replayRepresentativeLeague>>>(
               (resolve, reject) => {
                 new Worker(new URL(import.meta.url), {
                   workerData: { d, variant },
@@ -204,5 +201,5 @@ if (isMainThread) {
     );
 } else
   parentPort!.postMessage(
-    replayRepresentativeLeague(workerData.d, workerData.variant),
+    await replayRepresentativeLeague(workerData.d, workerData.variant),
   );

@@ -1,54 +1,21 @@
 import { checkRates, checkSourceRatings } from "../ratings/validate.ts";
-import {
-  type PitchCounts,
-  type PitchProfile,
-  type TransitionData,
-  type RunningProfile,
-  events,
-  type Rates,
-} from "@eras/engine";
-import { seasonClubs, type TeamRecords } from "./season-clubs.ts";
+import { events, type Rates } from "@eras/engine";
+import { seasonClubs } from "./season-clubs.ts";
 import { platoonModel } from "../ratings/platoon.ts";
 import { ratingModel } from "../ratings/regression.ts";
 import { situationWeights } from "../ratings/situations.ts";
-import { readFileSync } from "node:fs";
+import { readSource } from "./source.ts";
+import type { AnnualTotals, PitchFile } from "./source-files.ts";
 import { members } from "../membership.ts";
 import { yearDraws } from "./schedule.ts";
 import { createFranchise } from "./legends.ts";
-import type { AnnualLine, RawProfile } from "../ratings/inputs.ts";
 
-import type { Scorebook } from "../index.ts";
-type Season = {
-  ab: number;
-  sf: number;
-  outs: number;
-  er: number;
-  era: Rates;
-  pa: number;
-  games: number;
-  runs: number;
-};
-type RetroCard = RawProfile & { retro: string };
 export const decades = Array.from({ length: 14 }, (_, i) => 2020 - i * 10);
-const pitchData = new Map<
-  number,
-  { counts: PitchCounts[]; profiles: Record<string, PitchProfile> }
->();
+const pitchData = new Map<number, PitchFile>();
 function readPitches(decade: number) {
   const cached = pitchData.get(decade);
   if (cached) return cached;
-  const pitches: {
-    counts: PitchCounts[];
-    profiles: Record<string, PitchProfile>;
-  } = JSON.parse(
-    readFileSync(
-      new URL(
-        `../../../../data/retrosheet/${decade}-pitches.json`,
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-  );
+  const pitches = readSource(`${decade}-pitches`);
   if (!Object.values(pitches.profiles).some((p) => p.KByStyle && p.BBByStyle))
     throw Error("Missing pitching styles. Run pnpm data:pitches.");
   if (
@@ -61,19 +28,7 @@ function readPitches(decade: number) {
   return pitches;
 }
 function readDecade(decade: number) {
-  const input: {
-    history: AnnualLine[];
-    rosters: Record<number, TeamRecords>;
-    scorebook: Record<string, Scorebook>;
-    annual: Record<number, Season>;
-    cards: RetroCard[];
-    positions: Record<string, string[]>;
-  } = JSON.parse(
-    readFileSync(
-      new URL(`../../../../data/retrosheet/${decade}s.json`, import.meta.url),
-      "utf8",
-    ),
-  );
+  const input = readSource(`${decade}s`);
   if (!input.cards[0]?.totals)
     throw Error("Missing card totals. Run pnpm data:retro.");
   for (const [year, season] of Object.entries(input.annual))
@@ -93,7 +48,7 @@ const rawInputs = new Map(decades.map((d) => [Number(d), readDecade(d)]));
 export const annualRates = Object.assign(
   {},
   ...Array.from(rawInputs.values(), (input) => input.annual),
-) as Record<number, Season>;
+) as Record<number, AnnualTotals>;
 const platoons = platoonModel(
   Array.from(rawInputs.values()).flatMap((x) => x.history),
 );
@@ -181,20 +136,7 @@ export function loadDecade(decade: number) {
   // use the nearest available sample of play-by-play.
   const runningDecade =
     decade === 1970 || decade === 1990 ? 1980 : Math.max(decade, 1910);
-  const running: {
-    actual: Record<string, number>;
-    tables: TransitionData;
-    runnerPeriods?: RunningProfile["runnerPeriods"];
-    situations: Rates[];
-  } = JSON.parse(
-    readFileSync(
-      new URL(
-        `../../../../data/retrosheet/${runningDecade}-running.json`,
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-  );
+  const running = readSource(`${runningDecade}-running`);
   if (decade === 2020 && !running.runnerPeriods)
     throw Error("Missing 2020s running tables. Run pnpm data:running.");
   return {

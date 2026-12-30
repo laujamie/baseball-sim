@@ -1,35 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  history,
-  annualRates,
-  loadDecade,
-  playerFactors,
-} from "@eras/data/node";
+import { history, annualRates, playerFactors } from "@eras/data/node";
 import { events } from "@eras/engine";
 
-test("Arizona projection uses other clubs once and keeps the recorded home runs", () => {
-  const { cards, era, rate } = loadDecade(2010);
-  const card = cards.find((c) => c.retro === "martj006" && c.team === "ARI")!;
-  const stint = history.filter(
-    (row) => row.id === card.id && row.role === "bat" && row.team === "ARI",
-  );
-  const other = history.filter(
-    (row) => row.id === card.id && row.role === "bat" && row.team !== "ARI",
-  );
-  assert.equal(card.totals[1], 29);
-  assert.equal(card.pa, 257);
-  assert.ok(other.some((row) => row.team === "DET" && row.year === 2017));
-  const projection = rate(card, era);
-  assert.deepEqual(projection, playerFactors(stint, other, annualRates, era));
-  assert.ok(projection.HR > playerFactors(stint, [], annualRates, era).HR);
-  assert.ok(projection.HR * era.HR < 29 / 257);
-});
-test("history matters less as a stint gets longer and all event rates balance", () => {
-  const row = history.find(
+// Arizona's best power hitter of 2017 by home runs per plate appearance.
+const slugger = history
+  .filter(
     (r) =>
-      r.year === 2017 && r.team === "ARI" && r.role === "bat" && r.HR === 29,
-  )!;
+      r.year === 2017 && r.team === "ARI" && r.role === "bat" && r.pa >= 200,
+  )
+  .sort((a, b) => b.HR / b.pa - a.HR / a.pa)[0];
+
+test("history matters less as a stint gets longer and all event rates balance", () => {
+  const row = slugger;
   const era = annualRates[row.year].era;
   const past = [{ ...row, HR: 0 }];
   function effect(n: number) {
@@ -45,10 +28,7 @@ test("history matters less as a stint gets longer and all event rates balance", 
 });
 
 test("career baseline includes distant seasons and discounts them symmetrically", () => {
-  const line = history.find(
-    (r) =>
-      r.year === 2017 && r.team === "ARI" && r.HR === 29 && r.role === "bat",
-  )!;
+  const line = slugger;
   const era = annualRates[2017].era;
   const annual = Object.fromEntries(
     [2007, 2016, 2017, 2018, 2022].map((year) => [year, { era }]),

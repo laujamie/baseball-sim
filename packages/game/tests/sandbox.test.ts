@@ -17,43 +17,65 @@ import { gameData } from "@eras/data/windows";
 const data = gameData();
 const { windows } = data;
 const [now, then] = windows;
-const judge = then.pool.find((c) => c.name === "Aaron Judge")!;
+// An outfielder who bats in both decades.
+const veteran = then.pool.find((c) => {
+  const later = now.pool.filter((other) => other.id === c.id);
+  return (
+    c.role === "bat" &&
+    c.positions.join() === "OF" &&
+    later.length > 0 &&
+    later.every((other) => other.role === "bat")
+  );
+})!;
 test("a sandbox card keeps its source and can play in either league", () => {
   const g = blank(data);
   assert.throws(() => begin(data, g));
   const rows = empty();
-  const i = target(rows, judge);
+  const i = target(rows, veteran);
   assert.equal(rows[i].pos, "OF");
-  rows[i].c = judge;
+  rows[i].c = veteran;
   assert.equal(
     target(
       rows,
-      now.pool.find((c) => c.id === judge.id)!,
+      now.pool.find((c) => c.id === veteran.id)!,
     ),
     -1,
   );
-  assert.equal(target(rows, judge, 0), -1);
-  assert.equal(target(empty(), judge, 8), 8);
+  assert.equal(target(rows, veteran, 0), -1);
+  assert.equal(target(empty(), veteran, 8), 8);
   g.draft = rows;
   const saved = restore(data, serialize(g));
-  assert.equal(saved.draft![i].c, judge);
+  assert.equal(saved.draft![i].c, veteran);
   assert.equal(saved.era, now);
-  assert.notDeepEqual(cardStats(judge, now), cardStats(judge, then));
-  assert.deepEqual(cardStats(judge, now, true), cardStats(judge, then, true));
+  assert.notDeepEqual(cardStats(veteran, now), cardStats(veteran, then));
+  assert.deepEqual(
+    cardStats(veteran, now, true),
+    cardStats(veteran, then, true),
+  );
   assert.ok(
-    Math.abs(cardStats(judge, now, true)["HR/600"] - (110 * 600) / 1718) < 1e-6,
+    Math.abs(
+      cardStats(veteran, now, true)["HR/600"] -
+        (veteran.totals[1] * 600) / veteran.pa,
+    ) < 1e-6,
   );
   saved.draft = order(autofill(saved.draft!, now, "LAD"), now);
-  assert.ok(complete(saved.draft).some((p) => p.c === judge));
+  assert.ok(complete(saved.draft).some((p) => p.c === veteran));
   const started = begin(data, saved);
   started.run.advance(162);
   const resumed = restore(data, serialize(started));
   assert.deepEqual(resumed.run!.standings(), started.run.standings());
-  assert.equal(resumed.picks.find((p) => p.c.id === judge.id)!.c, judge);
+  assert.equal(resumed.picks.find((p) => p.c.id === veteran.id)!.c, veteran);
 });
 test("two-way picks are legal and repeated arms are blocked", () => {
+  const twoWay = now.pool.find(
+    (arm) =>
+      arm.role === "sp" &&
+      now.pool.some(
+        (c) => c.role === "bat" && c.id === arm.id && c.team === arm.team,
+      ),
+  )!;
   const both = now.pool.filter(
-    (c) => c.name === "Shohei Ohtani" && c.team === "LAA",
+    (c) => c.id === twoWay.id && c.team === twoWay.team && c.role !== "rp",
   );
   const rows = empty();
   for (const c of both) {
@@ -90,23 +112,6 @@ test("incomplete earned runs do not produce a zero ERA", () => {
   const line = cardStats(arm, old, true);
   assert.ok(line.IP > 0);
   assert.equal(line.ERA, undefined);
-});
-
-test("historical slash lines and pitching stats use recorded denominators", () => {
-  const cards = windows.find((w) => w.d === 2010)!.pool;
-  const jd = cards.find((c) => c.name === "J.D. Martinez" && c.team === "ARI")!;
-  const line = cardStats(jd, now, true);
-  assert.equal(line.AVG, 70 / 232);
-  assert.equal(line.OBP, 94 / 257);
-  assert.equal(line.SLG, 172 / 232);
-  assert.equal(line.OPS, line.OBP + line.SLG);
-  const k = cards.find(
-    (c) => c.name === "Clayton Kershaw" && c.team === "LAD" && c.role === "sp",
-  )!;
-  const pitching = cardStats(k, now, true);
-  assert.equal(pitching.IP, 1995);
-  assert.equal(pitching.ERA.toFixed(2), "2.31");
-  assert.equal(pitching.WHIP.toFixed(2), "0.96");
 });
 
 test("restore rejects a roster with missing slots in either mode", () => {

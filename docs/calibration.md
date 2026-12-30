@@ -1,6 +1,6 @@
 # Scoring and runner decisions
 
-The [running importer](../scripts/imports/era_running.py) groups regular-season plays by decade, outs and occupied bases. The 24 states each have distributions for runner-only events, singles, doubles, strikeouts and three batted-out categories. Runner-only events can change the bases, score runs or end the inning before a plate appearance. Bottom halves from the ninth inning onward are excluded when fitting to avoid truncated walk-offs. The historical targets still include those innings. A duplicated 2019 game is counted once.
+The [running importer](../packages/data/src/import/running.ts) groups regular-season plays by decade, outs and occupied bases. The 24 states each have distributions for runner-only events, singles, doubles, strikeouts and three batted-out categories. Runner-only events can change the bases, score runs or end the inning before a plate appearance. Bottom halves from the ninth inning onward are excluded when fitting to avoid truncated walk-offs. The historical targets still include those innings. A duplicated 2019 game is counted once.
 
 [Situational weights](../packages/data/src/ratings/situations.ts) compare event frequencies in each state with the decade average. A 100-PA league prior limits noise. Multiply the matchup by those weights and normalize it. A small adjustment to the relative odds of hits, walks and hit batters accounts for residual scoring bias. The adjustment uses 40 representative seasons per decade, seeds 100000–100039. Runs always come from plays. The explorer shows neutral estimates before game situation adjustments.
 
@@ -10,7 +10,7 @@ Run `pnpm run audit:eras` for the before-and-after check. It plays the same sche
 
 ## Pitcher workload and batter familiarity
 
-The [game model](../packages/engine/src/effectiveness.ts) uses [coefficients](../packages/engine/src/pitch-effects.json) fitted jointly to 2000–26 regular-season data. The [analysis below](#measuring-pitch-count-and-repeat-matchups) distinguishes first and repeat meetings while controlling for pitches already thrown. Run `python3 apps/research/calibration/fatigue.py --export` to regenerate the checked-in coefficients. The normal game build needs neither NumPy nor SciPy.
+The [game model](../packages/engine/src/effectiveness.ts) uses [coefficients](../packages/engine/src/pitch-effects.json) fitted jointly to 2000–26 regular-season data. The [analysis below](#measuring-pitch-count-and-repeat-matchups) distinguishes first and repeat meetings while controlling for pitches already thrown. Run `pnpm audit:fatigue --export` to regenerate the checked-in coefficients.
 
 - **Workload** changes hit and home-run probabilities. The model averages the two pitch-count specifications to temper the sensitivity to batters faced. It constrains both increases to be nonnegative and nondecreasing, then subtracts homers from total hits to avoid counting them twice. It interpolates between mean pitch counts within bands. The curve levels off at the last fitted point, using the 100–114 band for starters because 115+ is sparse, and 40+ for relievers. Short-rest carryover remains a separate modeling assumption.
 - **Familiarity** changes strikeout probability using the main model’s meeting coefficients. It levels off at the fourth meeting for starters and the third for relievers. The game tracks completed plate appearances by hitter and pitcher within a game.
@@ -32,7 +32,7 @@ In 500 paired 2024 seasons, individual opponents reduced mean absolute workload 
 
 ## Measuring pitch count and repeat matchups
 
-Run `python3 apps/research/calibration/fatigue.py` with NumPy and SciPy installed after the Retrosheet import. The [analysis](../apps/research/calibration/fatigue.py) writes annual arrays and `estimates.json` under `data/research/fatigue/`. Add `--reuse` to refit from the arrays when the inputs and extraction code are unchanged.
+Run `pnpm audit:fatigue` after the Retrosheet import. The [analysis](../apps/research/calibration/fatigue/fatigue.ts) writes `estimates.json` under `data/research/fatigue/`.
 
 The 2000–26 sample contains 3,036,878 starter and 1,763,114 relief plate appearances. Pitch count is measured before the batter’s appearance. Intentional walks, bunts, interference and missing sequences are excluded from the outcomes. Prior workload and meetings still include these plays when recorded. Hit rate includes homers. Reach counts hits, nonintentional walks and hit batters, divided by included plate appearances.
 
@@ -42,7 +42,7 @@ At 75–99 prior pitches versus 0–24, starter strikeouts changed by −0.01 po
 
 ## Pull tendency and ground-ball singles
 
-Run `python3 scripts/imports/shift_study.py` after importing Retrosheet. For each batting side, rank hitters by the share of non-bunt grounders hit to the pull side in 2018–20. Use the first location digit to distinguish right field and the right infield (3, 4, 9) from the left (5, 6, 7). Exclude ambiguous locations from the ranking. Require 100 located grounders and 100 non-bunt grounders in each comparison period. Switch hitters qualify separately by side.
+Run `pnpm audit:shifts` after importing Retrosheet. For each batting side, rank hitters by the share of non-bunt grounders hit to the pull side in 2018–20. Use the first location digit to distinguish right field and the right infield (3, 4, 9) from the left (5, 6, 7). Exclude ambiguous locations from the ranking. Require 100 located grounders and 100 non-bunt grounders in each comparison period. Switch hitters qualify separately by side.
 
 Compare each hitter’s change in singles per grounder from 2021–22 to 2023–24. Among 43 left-handed hitters, the group at or above the median improved by 2.55 percentage points more than the lower group (standard error 1.50 points). For 95 right-handed hitters the difference was 1.80 points (standard error 0.81). Repeating the design around 2018 gave differences of −0.92 and −0.39 points respectively.
 
@@ -50,7 +50,7 @@ The sample favors established hitters. Location is a proxy for direction and the
 
 ## Pitching style matchups
 
-Run `pnpm audit:styles` with the cached Retrosheet archives. For each year from 2004 through 2026 the [audit](../scripts/imports/audit_styles.py) fits pitcher styles and hitter responses using only the previous four seasons. It scores returning hitters against pitchers with at least 100 usable appearances in that window. Missing hitter splits contribute zero change.
+Run `pnpm audit:styles` with the cached Retrosheet archives. For each year from 2004 through 2026 the [audit](../apps/research/calibration/style-audit.ts) fits pitcher styles and hitter responses using only the previous four seasons. It scores returning hitters against pitchers with at least 100 usable appearances in that window. Missing hitter splits contribute zero change.
 
 Across 3,235,104 eligible plate appearances, adding the style adjustment improved binary log likelihood by 31.83 for strikeouts and 12.99 for walks. Each improved in 18 of 23 seasons. The gains per appearance are small. The comparison uses separate batter and pitcher odds for each event. It does not test the full game’s joint normalization, platoon effects or decade-long profiles. The six-style design was explored on a subset of these seasons, so this is a forward check with some model selection on the evaluation years.
 
@@ -70,7 +70,7 @@ The home run adjustment changed predictions by an average absolute 0.0105 percen
 
 ### Batted-ball tendencies
 
-Run `pnpm audit:batted` with NumPy and the annual Retrosheet archives. The [audit](../scripts/imports/audit_batted.py) caches decoded regular-season observations in `data/research/batted`. Use `--rebuild` after changing the archives or extraction logic. This is a research comparison and does not alter the game.
+Run the [audit](../apps/research/calibration/batted/batted-audit.ts) with `pnpm audit:batted` and the annual Retrosheet archives. This is a research comparison and does not alter the game.
 
 Each season uses the previous four seasons of player history. Require at least 100 decoded appearances on each side. Exclude bunts and interference from fair contact. Estimate logistic models on 2004–14, freeze the coefficients and score 2015–26. Both sides of every comparison include batting and throwing hands, same-side matchups, historical home run and non-homer hit rates for both players, the six pitching styles and the individual tendencies involved. Each candidate adds a product of batter and pitcher tendencies. The pull test allows a separate effect by pitching style.
 

@@ -14,15 +14,6 @@ coverage/
 # Cached archives and generated inputs
 /data/
 
-# Python environments and caches
-.venv/
-venv/
-__pycache__/
-*.py[cod]
-.ruff_cache/
-.pytest_cache/
-.mypy_cache/
-
 # Local configuration, logs and OS files
 .env
 .env.*
