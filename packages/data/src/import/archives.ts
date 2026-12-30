@@ -33,7 +33,6 @@ export function archivePath(name: ArchiveName) {
   return new URL(name + ".zip", dataDirectory);
 }
 
-/** Compare an archive with the SHA-256 manifest. */
 export function verifyArchive(name: ArchiveName, contents: Buffer) {
   const expected = digests.get(name + ".zip");
   const actual = createHash("sha256").update(contents).digest("hex");
@@ -43,7 +42,6 @@ export function verifyArchive(name: ArchiveName, contents: Buffer) {
     );
 }
 
-/** Open a downloaded archive after verifying it. */
 export async function openArchive(name: ArchiveName): Promise<Archive> {
   const path = archivePath(name);
   if (!existsSync(path))

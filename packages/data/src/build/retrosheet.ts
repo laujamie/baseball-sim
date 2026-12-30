@@ -40,7 +40,7 @@ function readDecade(decade: number) {
   if (decade >= 2000)
     for (const player of [...input.cards, ...input.history]) {
       const side = player.role === "bat" ? "bat" : "arm";
-      player.pitchProfile = pitches.profiles[side + "/" + player.id];
+      player.pitchProfile = pitches.profiles[`${side}/${player.id}`];
     }
   return { ...input, pitchCounts: pitches.counts };
 }
@@ -52,8 +52,7 @@ export const annualRates = Object.assign(
 const platoons = platoonModel(
   Array.from(rawInputs.values()).flatMap((x) => x.history),
 );
-// Add estimated platoon ratings before any card or roster enters the simulation.
-const inputs = new Map(
+const inputsWithPlatoonRatings = new Map(
   Array.from(rawInputs, ([decade, input]) => {
     const cards = input.cards.map((card) =>
       Object.assign(card, platoons.profile(card)),
@@ -70,24 +69,31 @@ const inputs = new Map(
     return [decade, { ...input, cards, history }] as const;
   }),
 );
-export const history = Array.from(inputs.values()).flatMap((input) =>
-  input.history.filter((row) => row.pa),
+export const history = Array.from(inputsWithPlatoonRatings.values()).flatMap(
+  (input) => input.history.filter((row) => row.pa),
 );
 const project = ratingModel(history, annualRates);
 const annualProject = ratingModel(
-  Array.from(inputs.values()).flatMap((input) => input.history),
+  Array.from(inputsWithPlatoonRatings.values()).flatMap(
+    (input) => input.history,
+  ),
   annualRates,
 );
 export function seasonRecords(year: number) {
-  return inputs.get(Math.floor(year / 10) * 10)!.rosters[year];
+  return inputsWithPlatoonRatings.get(Math.floor(year / 10) * 10)!.rosters[
+    year
+  ];
 }
 export function individualOpponents(decade: number, era: Rates) {
-  const { history, rosters, positions } = inputs.get(decade)!;
+  const { history, rosters, positions } = inputsWithPlatoonRatings.get(decade)!;
   return seasonClubs(history, rosters, era, annualProject, positions, decade);
 }
 
-// Compare base-out states with their own sample when play coverage is partial.
-function observedRates(rows: Rates[]) {
+function nearestDecadeWithPlayByPlay(decade: number) {
+  if (decade === 1970 || decade === 1990) return 1980;
+  return Math.max(decade, 1910);
+}
+function pooledRates(rows: Rates[]) {
   const counts = events.map((e) =>
     rows.reduce((sum, row) => sum + (row[e] ?? 0), 0),
   );
@@ -97,7 +103,7 @@ function observedRates(rows: Rates[]) {
   ) as Rates;
 }
 export function loadDecade(decade: number) {
-  const input = inputs.get(decade)!;
+  const input = inputsWithPlatoonRatings.get(decade)!;
   const { annual, cards, positions } = input;
   const seasons = Object.values(annual);
   const volume = seasons.reduce((n, s) => n + s.pa, 0);
@@ -132,11 +138,8 @@ export function loadDecade(decade: number) {
       createFranchise(cards, code, decade, era, rate, positions, active),
     ]),
   );
-  // Box scores supply the outcome rates. For advances between bases,
-  // use the nearest available sample of play-by-play.
-  const runningDecade =
-    decade === 1970 || decade === 1990 ? 1980 : Math.max(decade, 1910);
-  const running = readSource(`${runningDecade}-running`);
+  const running = readSource(`${nearestDecadeWithPlayByPlay(decade)}-running`);
+  const hasCompletePlayByPlay = decade >= 2000;
   if (decade === 2020 && !running.runnerPeriods)
     throw Error("Missing 2020s running tables. Run pnpm data:running.");
   return {
@@ -150,7 +153,7 @@ export function loadDecade(decade: number) {
       runnerPeriods: running.runnerPeriods,
       situations: situationWeights(
         running.situations,
-        decade >= 2000 ? era : observedRates(running.situations),
+        hasCompletePlayByPlay ? era : pooledRates(running.situations),
         decade,
       ),
     },

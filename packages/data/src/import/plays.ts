@@ -3,7 +3,6 @@ import { type CsvRow, readCsv } from "./csv.ts";
 
 type PlayColumns = Record<string, number> & { gid: number; event: number };
 
-/** Read a season's plays, leaving out a duplicated account of one game. */
 export async function readPlays(
   archive: Archive,
   year: number,
@@ -18,45 +17,52 @@ function* withoutRepeats(plays: Iterable<CsvRow>, columns: PlayColumns) {
   for (const row of plays) if (!isRepeated(row)) yield row;
 }
 
-/**
- * The 2019 file contains two accounts of one game. They differ only in event
- * notation, so keep the first and check that the second matches it.
- */
 function repeatedAccountFilter(columns: PlayColumns) {
-  const repeatedGame = "ANA201904040";
+  const gameRecordedTwice = "ANA201904040";
   const playsPerAccount = 90;
   const plays: string[] = [];
   return (row: CsvRow) => {
-    if (!row.equals(columns.gid, repeatedGame)) return false;
-    const text = row.textWithout(columns.event);
-    plays.push(text);
+    if (!row.equals(columns.gid, gameRecordedTwice)) return false;
+    const playWithoutNotation = row.textWithout(columns.event);
+    plays.push(playWithoutNotation);
     if (plays.length <= playsPerAccount) return false;
-    if (text !== plays[plays.length - 1 - playsPerAccount])
-      throw Error("Accounts of " + repeatedGame + " differ");
+    if (playWithoutNotation !== plays[plays.length - 1 - playsPerAccount])
+      throw Error("Accounts of " + gameRecordedTwice + " differ");
     return true;
   };
 }
 
-const pitchCodes = new Set(Buffer.from("BCFHIKLMOPQRSTUXY"));
+const thrownPitchCodes = new Set(Buffer.from("BCFHIKLMOPQRSTUXY"));
 
-/** Count pitches in a sequence, skipping pickoff throws and automatic calls. */
-export function countPitches(row: CsvRow, sequence: number) {
+/** Runner-only rows repeat the pitches thrown so far. */
+export function hasWholePitchSequence(
+  row: CsvRow,
+  columns: { pa: number; outs_post: number },
+) {
+  const batterFinished = row.isSet(columns.pa);
+  const inningEnded = row.equals(columns.outs_post, "3");
+  return batterFinished || inningEnded;
+}
+
+export function countThrownPitches(row: CsvRow, sequence: number) {
   let pitches = 0;
   for (let i = row.starts[sequence]; i < row.ends[sequence]; i++) {
-    if (pitchCodes.has(row.bytes[i])) pitches++;
+    if (thrownPitchCodes.has(row.bytes[i])) pitches++;
   }
   return pitches;
 }
 
-/** Outs times eight, plus one, two and four for runners on each base. */
+const occupancies = 8;
+export const baseOutStates = 3 * occupancies;
+
 export function readBaseOutState(
   row: CsvRow,
   outs: number,
   bases: readonly [number, number, number],
 ) {
-  let state = row.integer(outs) * 8;
+  let occupancy = 0;
   bases.forEach((base, i) => {
-    if (!row.isEmpty(base)) state += 1 << i;
+    if (!row.isEmpty(base)) occupancy |= 1 << i;
   });
-  return state;
+  return row.integerOrZero(outs) * occupancies + occupancy;
 }

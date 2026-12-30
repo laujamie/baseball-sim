@@ -22,7 +22,7 @@ test("effects shared by a group are removed completely", () => {
     rows,
     (row) => 3 * Math.sin(row.main) + row.other ** 2 - 5 * row.flag,
   );
-  effects.residualize([column]);
+  effects.replaceWithResiduals([column]);
   assert.ok(column.every((value) => Math.abs(value) < 1e-9));
 });
 
@@ -30,8 +30,8 @@ test("a nested model matches a separate factorization", () => {
   const noise = Float64Array.from(rows, () => random());
   const nested = noise.slice();
   const separate = noise.slice();
-  new FixedEffects(main, [other, flag]).residualize([nested], 1);
-  new FixedEffects(main, [other]).residualize([separate]);
+  new FixedEffects(main, [other, flag]).replaceWithResiduals([nested], 1);
+  new FixedEffects(main, [other]).replaceWithResiduals([separate]);
   assert.ok(nested.some((value) => Math.abs(value) > 0.1));
   nested.forEach((value, i) =>
     assert.ok(Math.abs(value - separate[i]) < 1e-10),

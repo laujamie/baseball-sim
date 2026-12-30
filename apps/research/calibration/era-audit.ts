@@ -21,7 +21,8 @@ import {
   parentPort,
   workerData,
 } from "node:worker_threads";
-// The previous rules used the 2025 season for every era.
+const firstPitchTrackedDecade = 2000;
+
 async function previousRules() {
   return runnerRules(poolTables([await readRunningSeason(2025)]));
 }
@@ -165,9 +166,8 @@ async function replayRepresentativeLeague(d: number, variant: string) {
 }
 if (isMainThread) {
   const results = await Promise.all(
-    // The comparison baselines cover the original pitch-tracked eras.
     decades
-      .filter((d) => d >= 2000)
+      .filter((d) => d >= firstPitchTrackedDecade)
       .flatMap((d) =>
         ["previous", "running", "calibrated"].map(
           (variant) =>

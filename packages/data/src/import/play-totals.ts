@@ -2,29 +2,34 @@ import type { SplitCounts } from "../ratings/inputs.ts";
 import type { Archive } from "./archives.ts";
 import { getOrAdd, increment } from "./collections.ts";
 import { type CsvRow, selectColumns } from "./csv.ts";
-import { countPitches, readBaseOutState, readPlays } from "./plays.ts";
+import {
+  countThrownPitches,
+  hasWholePitchSequence,
+  readBaseOutState,
+  readPlays,
+} from "./plays.ts";
 import { firstCompleteYear } from "./seasons.ts";
 
 export type PitchingRole = "sp" | "rp";
 export type PlayerRole = "bat" | PitchingRole;
 
-/** What a pitcher did in one game that the box score leaves out. */
-type Outing = {
-  /** The pitcher's team's lead when they entered. */
-  entryLead?: number;
+type OutingDetails = {
+  leadOnEntry?: number;
   pitches: number;
   interference: number;
 };
-/** Steal attempts against a defender, and the number an average one would face. */
-export type AttemptRate = { actual: number; expected: number };
+export type StealAttemptsAgainst = { actual: number; expected: number };
+
+export type SplitsByOpponentHand = [left: SplitCounts, right: SplitCounts];
 
 export type PlayTotals = {
-  /** Keyed by game and pitcher. */
-  outings: Map<string, Outing>;
-  /** Plate appearances against left- and right-handed opponents. */
-  splits: Map<string, [SplitCounts, SplitCounts]>;
+  outings: Map<string, OutingDetails>;
+  splits: Map<string, SplitsByOpponentHand>;
   outTypes: { ground: number; fly: number; line: number };
-  stealAttempts: { P: Map<string, AttemptRate>; C: Map<string, AttemptRate> };
+  stealAttempts: {
+    P: Map<string, StealAttemptsAgainst>;
+    C: Map<string, StealAttemptsAgainst>;
+  };
 };
 
 const play = selectColumns(
@@ -34,8 +39,8 @@ const play = selectColumns(
 );
 const bases = [play.br1_pre, play.br2_pre, play.br3_pre] as const;
 const steals = [play.sb2, play.sb3, play.sbh, play.cs2, play.cs3, play.csh];
-/** In the order `SplitCounts` lists them, after plate appearances. */
-const splitEvents = [
+const splitCountColumns = [
+  play.pa,
   play.k,
   play.walk,
   play.hbp,
@@ -63,7 +68,7 @@ export async function totalPlays(
   starts: Set<string>,
 ): Promise<PlayTotals> {
   const totals = emptyPlayTotals();
-  const attempts = stealAttemptCounter();
+  const attempts = countStealAttemptsAgainstDefenders();
   for (const row of await readPlays(archive, year, play)) {
     const game = row.text(play.gid);
     if (!games.has(game)) continue;
@@ -72,14 +77,12 @@ export async function totalPlays(
     attempts.add(row, finished, pitcher);
 
     const key = outingKey(game, pitcher);
-    const outing = getOrAdd(totals.outings, key, (): Outing => ({
+    const outing = getOrAdd(totals.outings, key, (): OutingDetails => ({
       pitches: 0,
       interference: 0,
     }));
-    // Runner-only rows repeat the current plate appearance's prefix. Count the
-    // sequence once, when the batter finishes or a runner makes the third out.
-    if (finished || row.equals(play.outs_post, "3"))
-      outing.pitches += countPitches(row, play.pitches);
+    if (hasWholePitchSequence(row, play))
+      outing.pitches += countThrownPitches(row, play.pitches);
 
     if (finished) {
       const hands = readHands(row);
@@ -93,9 +96,11 @@ export async function totalPlays(
         continue;
       }
     }
-    outing.entryLead ??= pitcherLead(row);
+    outing.leadOnEntry ??= pitcherLead(row);
     if (row.isSet(play.xi)) outing.interference++;
-    if (row.integer(play.outs_pre) !== row.integer(play.outs_post)) {
+    if (
+      row.integerOrZero(play.outs_pre) !== row.integerOrZero(play.outs_post)
+    ) {
       const { outTypes } = totals;
       if (row.isSet(play.ground)) outTypes.ground++;
       if (row.isSet(play.fly)) outTypes.fly++;
@@ -114,11 +119,12 @@ export function splitKey(team: string, player: string, role: PlayerRole) {
   return [team, player, role].join("/");
 }
 
-/** The hands used in this matchup. A switch hitter bats opposite the pitcher. */
 function readHands(row: CsvRow) {
   const throws = row.text(play.pithand);
-  let bats = row.text(play.bathand);
-  if (bats === "B") bats = throws === "L" ? "R" : "L";
+  const listedBats = row.text(play.bathand);
+  const isSwitchHitter = listedBats === "B";
+  const oppositePitcher = throws === "L" ? "R" : "L";
+  const bats = isSwitchHitter ? oppositePitcher : listedBats;
   const known = (hand: string) => hand === "L" || hand === "R";
   return known(throws) && known(bats) ? { throws, bats } : undefined;
 }
@@ -134,13 +140,12 @@ function addSplit(
   const key = splitKey(row.text(team), row.text(player), role);
   const [left, right] = getOrAdd(splits, key, emptySplits);
   const counts = opponentHand === "L" ? left : right;
-  counts[0]++;
-  splitEvents.forEach((event, i) => {
-    if (row.isSet(event)) counts[i + 1]++;
+  splitCountColumns.forEach((column, i) => {
+    if (row.isSet(column)) counts[i]++;
   });
 }
 
-export function emptySplits(): [SplitCounts, SplitCounts] {
+export function emptySplits(): SplitsByOpponentHand {
   return [
     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -148,31 +153,29 @@ export function emptySplits(): [SplitCounts, SplitCounts] {
 }
 
 function pitcherLead(row: CsvRow) {
-  const homeLead = row.integer(play.score_h) - row.integer(play.score_v);
-  // The home team pitches in the top of the inning.
-  return row.equals(play.top_bot, "0") ? homeLead : -homeLead;
+  const homeLead =
+    row.integerOrZero(play.score_h) - row.integerOrZero(play.score_v);
+  const isTopOfInning = row.equals(play.top_bot, "0");
+  const homeTeamIsPitching = isTopOfInning;
+  return homeTeamIsPitching ? homeLead : -homeLead;
 }
 
-/**
- * Compare each pitcher and catcher with the season's average attempts in the
- * same base-out states.
- */
-function stealAttemptCounter() {
-  type Defender = { actual: number; chances: Map<number, number> };
+function countStealAttemptsAgainstDefenders() {
+  type Defender = { actual: number; chancesByState: Map<number, number> };
   const defenders = {
     P: new Map<string, Defender>(),
     C: new Map<string, Defender>(),
   };
-  const chances = new Map<number, number>();
-  const attempts = new Map<number, number>();
+  const leagueChancesByState = new Map<number, number>();
+  const leagueAttemptsByState = new Map<number, number>();
 
   function add(row: CsvRow, finished: boolean, pitcher: string) {
     if (bases.every((base) => row.isEmpty(base))) return;
     const tries = steals.filter((steal) => row.isSet(steal)).length;
     if (!tries && !finished) return;
     const state = readBaseOutState(row, play.outs_pre, bases);
-    increment(chances, state);
-    increment(attempts, state, tries);
+    increment(leagueChancesByState, state);
+    increment(leagueAttemptsByState, state, tries);
     const battery = [
       [defenders.P, pitcher],
       [defenders.C, row.text(play.f2)],
@@ -181,19 +184,21 @@ function stealAttemptCounter() {
       if (!code) continue;
       const defender = getOrAdd(group, code, () => ({
         actual: 0,
-        chances: new Map(),
+        chancesByState: new Map(),
       }));
       defender.actual += tries;
-      increment(defender.chances, state);
+      increment(defender.chancesByState, state);
     }
   }
 
-  function compareGroup(group: Map<string, Defender>) {
-    const rates = new Map<string, AttemptRate>();
+  function compareWithLeague(group: Map<string, Defender>) {
+    const rates = new Map<string, StealAttemptsAgainst>();
     for (const [code, defender] of group) {
       let expected = 0;
-      for (const [state, count] of defender.chances)
-        expected += (count * attempts.get(state)!) / chances.get(state)!;
+      for (const [state, chances] of defender.chancesByState)
+        expected +=
+          (chances * leagueAttemptsByState.get(state)!) /
+          leagueChancesByState.get(state)!;
       rates.set(code, { actual: defender.actual, expected });
     }
     return rates;
@@ -201,8 +206,8 @@ function stealAttemptCounter() {
   return {
     add,
     compare: () => ({
-      P: compareGroup(defenders.P),
-      C: compareGroup(defenders.C),
+      P: compareWithLeague(defenders.P),
+      C: compareWithLeague(defenders.C),
     }),
   };
 }

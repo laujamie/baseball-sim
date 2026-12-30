@@ -4,17 +4,16 @@ import { addTo, getOrAdd } from "./collections.ts";
 import type { CsvRow } from "./csv.ts";
 import {
   appearance,
+  type ByCount,
   isFairContact,
   readPitchedAppearances,
 } from "./pitch-sequences.ts";
 
-/** Results of a hitter's or pitcher's decoded plate appearances. */
 export type ResultLine = ReturnType<typeof emptyResults>;
 export type PitchLine = ReturnType<typeof emptyPitchLine>;
 export type Matchup = { hitter: string; pitcher: string; results: ResultLine };
 export type PitchSeason = {
-  /** Indexed by balls × 3 + strikes. */
-  counts: PitchCounts[];
+  counts: ByCount<PitchCounts>;
   hitters: Map<string, PitchLine>;
   pitchers: Map<string, PitchLine>;
   matchups: Map<string, Matchup>;
@@ -25,12 +24,10 @@ function emptyResults() {
     pa: 0,
     K: 0,
     BB: 0,
-    /** Fair balls put in play, including home runs. */
-    contact: 0,
+    fairContact: 0,
     HR: 0,
-    /** Contact other than home runs, and the hits among it. */
-    inPlay: 0,
-    hitsInPlay: 0,
+    nonHomerContact: 0,
+    nonHomerHits: 0,
   };
 }
 
@@ -95,9 +92,9 @@ export async function readPitchSeason(year: number): Promise<PitchSeason> {
   return season;
 }
 
-function readResults(row: CsvRow, contact: boolean): ResultLine {
+function readResults(row: CsvRow, fairContact: boolean): ResultLine {
   const count = (column: number) => Number(row.isSet(column));
-  const homer = contact ? count(appearance.hr) : 0;
+  const homer = fairContact ? count(appearance.hr) : 0;
   const hits =
     count(appearance.single) +
     count(appearance.double) +
@@ -107,9 +104,9 @@ function readResults(row: CsvRow, contact: boolean): ResultLine {
     K: count(appearance.k),
     BB: count(appearance.walk),
     HR: homer,
-    contact: Number(contact),
-    inPlay: Number(contact) - homer,
-    hitsInPlay: contact ? hits : 0,
+    fairContact: Number(fairContact),
+    nonHomerContact: Number(fairContact) - homer,
+    nonHomerHits: fairContact ? hits : 0,
   };
 }
 
@@ -118,24 +115,20 @@ function addResults(line: ResultLine, results: ResultLine) {
   line.K += results.K;
   line.BB += results.BB;
   line.HR += results.HR;
-  line.contact += results.contact;
-  line.inPlay += results.inPlay;
-  line.hitsInPlay += results.hitsInPlay;
+  line.fairContact += results.fairContact;
+  line.nonHomerContact += results.nonHomerContact;
+  line.nonHomerHits += results.nonHomerHits;
 }
 
-/** Popup coding varies by season, so pool popups with fly balls. */
 function readOutType(row: CsvRow) {
   if (!row.isSet(appearance.othout)) return;
   if (row.equals(appearance.hittype, "G")) return "ground";
   if (row.equals(appearance.hittype, "L")) return "line";
-  if (
-    row.equals(appearance.hittype, "F") ||
-    row.equals(appearance.hittype, "P")
-  )
-    return "fly";
+  const isFly = row.equals(appearance.hittype, "F");
+  const isPopup = row.equals(appearance.hittype, "P");
+  if (isFly || isPopup) return "fly";
 }
 
-/** Combine several seasons. */
 export function poolPitchSeasons(seasons: PitchSeason[]) {
   const pooled = emptyPitchSeason();
   for (const season of seasons) {

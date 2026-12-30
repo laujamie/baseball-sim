@@ -1,9 +1,7 @@
 export const firstYear = 1895;
 export const lastYear = 2026;
-/** Play-by-play and box scores are complete from this season on. */
 export const firstCompleteYear = 2000;
 
-/** Seasons read from Retrosheet's consolidated logs instead of annual archives. */
 export function usesDailyLogs(year: number) {
   return year >= 1967 && year <= 1999 && year !== 1980;
 }
@@ -54,7 +52,6 @@ const currentFranchise: Record<string, string> = {
   WAS: "WSN",
 };
 
-/** Map a Retrosheet team code to the franchise's current code. */
 export function franchise(team: string) {
   return currentFranchise[team] ?? team;
 }

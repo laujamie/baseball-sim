@@ -2,9 +2,9 @@ import type { Batter, StealDefense } from "@eras/engine";
 import type { DecadeFile, RetroCard } from "../build/source-files.ts";
 import type { AnnualLine } from "../ratings/inputs.ts";
 import { addTo, getOrAdd } from "./collections.ts";
-import { round } from "./numbers.ts";
+import { roundHalfToEven } from "./numbers.ts";
 import {
-  type AttemptRate,
+  type StealAttemptsAgainst,
   type PlayerRole,
   type PlayTotals,
   splitKey,
@@ -13,28 +13,25 @@ import { emptyStats, type PlayerStats } from "./player-stats.ts";
 import { playerId } from "./players.ts";
 import type { Season, SeasonStint } from "./season.ts";
 
-/** Qualify for a card by reaching these totals in any one season. */
-const minimumPlateAppearances = 200;
-const minimumWork = {
+const minimumSeasonPlateAppearances = 200;
+const minimumSeasonWork = {
   sp: { games: 10, outs: 80 * 3 },
   rp: { games: 20, outs: 30 * 3 },
 };
-/** Relief outings were rare before 1910. */
-const earlyReliefWork = { games: 4, outs: 10 * 3 };
+const minimumSeasonReliefWorkBefore1910 = { games: 4, outs: 10 * 3 };
 
-// League-average opportunities added to steady small samples.
-const priorAttempts = 20;
-const priorSteals = 5;
-const priorBunts = 3;
-const priorCatcherAttempts = 60;
-const priorPitcherAttempts = 20;
-/** Used when a decade has no caught stealing records. */
-const typicalStealSuccess = 0.7;
-const typicalCaughtRate = 0.3;
+const leagueAveragePrior = {
+  attempts: 20,
+  steals: 5,
+  bunts: 3,
+  catcherAttempts: 60,
+  pitcherAttempts: 20,
+};
+const stealSuccessWithoutRecords = 0.7;
+const caughtRateWithoutRecords = 0.3;
 
-/** Combine a decade's seasons into player cards and annual stat lines. */
 export function buildDecade(decade: number, seasons: Season[]): DecadeFile {
-  const ratings = new RunningRatings(seasons);
+  const ratings = new DecadeRunningRatings(seasons);
   const careers = groupCareers(seasons);
   const cards: RetroCard[] = [];
   const scorebook: DecadeFile["scorebook"] = {};
@@ -71,7 +68,7 @@ export function buildDecade(decade: number, seasons: Season[]): DecadeFile {
       sf: stats.sacrificeFlies,
       hbp: stats.hitByPitch,
       outs: stats.outs,
-      er: stats.unclassifiedRuns ? null : stats.earnedRuns,
+      er: stats.runsWithoutEarnedRecord ? null : stats.earnedRuns,
     };
   }
   for (const [key, names] of Object.entries(positions))
@@ -80,7 +77,9 @@ export function buildDecade(decade: number, seasons: Season[]): DecadeFile {
   return {
     scorebook,
     history: seasons.flatMap(({ year, stints }) =>
-      groupByTeam(stints).map((stint) => annualLine(year, stint, ratings)),
+      keepTeammatesTogether(stints).map((stint) =>
+        annualLine(year, stint, ratings),
+      ),
     ),
     rosters: Object.fromEntries(seasons.map((s) => [s.year, s.records])),
     annual: Object.fromEntries(seasons.map((s) => [s.year, s.totals])),
@@ -98,12 +97,11 @@ type Career = {
   positions: Set<string>;
 };
 
-/** Pool each player's seasons with one franchise in one role. */
 function groupCareers(seasons: Season[]) {
   const careers = new Map<string, Career>();
   for (const { year, stints } of seasons) {
-    for (const stint of groupByTeam(stints)) {
-      const { team, player, role, name, stats } = stint;
+    for (const stint of keepTeammatesTogether(stints)) {
+      const { franchise: team, player, role, name, stats } = stint;
       const career = getOrAdd(careers, splitKey(team, player, role), () => ({
         team,
         player,
@@ -122,17 +120,19 @@ function groupCareers(seasons: Season[]) {
   return careers;
 }
 
-/** List clubs in order of first appearance, keeping each club's players together. */
-function groupByTeam(stints: SeasonStint[]) {
+function keepTeammatesTogether(stints: SeasonStint[]) {
   const teams = new Map<string, SeasonStint[]>();
-  for (const stint of stints) getOrAdd(teams, stint.team, () => []).push(stint);
+  for (const stint of stints)
+    getOrAdd(teams, stint.franchise, () => []).push(stint);
   return [...teams.values()].flat();
 }
 
 function qualifies(role: PlayerRole, stats: PlayerStats, decade: number) {
-  if (role === "bat") return stats.pa >= minimumPlateAppearances;
+  if (role === "bat") return stats.pa >= minimumSeasonPlateAppearances;
   const { games, outs } =
-    role === "rp" && decade < 1910 ? earlyReliefWork : minimumWork[role];
+    role === "rp" && decade < 1910
+      ? minimumSeasonReliefWorkBefore1910
+      : minimumSeasonWork[role];
   return stats.games >= games && stats.outs >= outs;
 }
 
@@ -140,7 +140,7 @@ function describeRole(
   role: PlayerRole,
   player: string,
   stats: PlayerStats,
-  ratings: RunningRatings,
+  ratings: DecadeRunningRatings,
 ) {
   if (role === "bat") return { role, tendencies: ratings.tendencies(player) };
   return {
@@ -156,7 +156,7 @@ function describeRole(
 function annualLine(
   year: number,
   { player, stats, role, ...stint }: SeasonStint,
-  ratings: RunningRatings,
+  ratings: DecadeRunningRatings,
 ): AnnualLine {
   const usage =
     role === "bat"
@@ -169,7 +169,7 @@ function annualLine(
     games: stats.games,
     saves: stats.saves,
     holds: stats.holds,
-    team: stint.team,
+    team: stint.franchise,
     id: playerId(player),
     pa: stats.pa,
     hand: stint.hand,
@@ -186,8 +186,7 @@ function annualLine(
 
 type StealRecord = { caught: number; allowed: number };
 
-/** Steal and bunt ratings, pooled across every club a player had in a decade. */
-class RunningRatings {
+class DecadeRunningRatings {
   private readonly runners = new Map<string, PlayerStats>();
   private readonly league = emptyStats();
   private readonly stealSuccess: number;
@@ -198,7 +197,7 @@ class RunningRatings {
     const pitching = new Map<string, StealRecord>();
     const catching = new Map<string, StealRecord>();
     const noRecord = () => ({ caught: 0, allowed: 0 });
-    for (const { stints, catching: games } of seasons) {
+    for (const { stints, catcherGames } of seasons) {
       for (const { role, player, stats } of stints) {
         if (role === "bat") {
           addTo(getOrAdd(this.runners, player, emptyStats), stats);
@@ -210,23 +209,25 @@ class RunningRatings {
           });
         }
       }
-      for (const { catcher, caught, allowed } of games)
+      for (const { catcher, caught, allowed } of catcherGames)
         addTo(getOrAdd(catching, catcher, noRecord), { caught, allowed });
     }
-    const { trackedSteals, trackedAttempts } = this.league;
+    const { stealsWithCaughtRecorded, attemptsWithCaughtRecorded } =
+      this.league;
     this.stealSuccess =
-      trackedSteals > 0 && trackedSteals < trackedAttempts
-        ? trackedSteals / trackedAttempts
-        : typicalStealSuccess;
+      stealsWithCaughtRecorded > 0 &&
+      stealsWithCaughtRecorded < attemptsWithCaughtRecorded
+        ? stealsWithCaughtRecorded / attemptsWithCaughtRecorded
+        : stealSuccessWithoutRecords;
     this.pitchers = rateDefenders(
       pitching,
       poolAttempts(seasons, "P"),
-      priorPitcherAttempts,
+      leagueAveragePrior.pitcherAttempts,
     );
     this.catchers = rateDefenders(
       catching,
       poolAttempts(seasons, "C"),
-      priorCatcherAttempts,
+      leagueAveragePrior.catcherAttempts,
     );
   }
 
@@ -238,32 +239,34 @@ class RunningRatings {
     const { league, stealSuccess } = this;
     const runner = this.runners.get(player)!;
     const expectedAttempts =
-      (timesOnFirstToThird(runner) * league.stealAttempts) /
-      timesOnFirstToThird(league);
+      (timesReachedWithoutHomer(runner) * league.stealAttempts) /
+      timesReachedWithoutHomer(league);
     const expectedBunts = (runner.pa * league.sacrificeBunts) / league.pa;
     const success =
-      (runner.trackedSteals + priorAttempts * stealSuccess) /
-      (runner.trackedAttempts + priorAttempts);
+      (runner.stealsWithCaughtRecorded +
+        leagueAveragePrior.attempts * stealSuccess) /
+      (runner.attemptsWithCaughtRecorded + leagueAveragePrior.attempts);
     const catcher = this.catchers.get(player);
     return {
       ...(catcher && { catcher }),
-      stolen: runner.trackedSteals,
-      attempts: runner.trackedAttempts,
-      stealOdds: round(odds(success) / odds(stealSuccess), 4),
-      steal: round(
-        (runner.stealAttempts + priorSteals) / (expectedAttempts + priorSteals),
+      stolen: runner.stealsWithCaughtRecorded,
+      attempts: runner.attemptsWithCaughtRecorded,
+      stealOdds: roundHalfToEven(odds(success) / odds(stealSuccess), 4),
+      steal: roundHalfToEven(
+        (runner.stealAttempts + leagueAveragePrior.steals) /
+          (expectedAttempts + leagueAveragePrior.steals),
         3,
       ),
-      bunt: round(
-        (runner.sacrificeBunts + priorBunts) / (expectedBunts + priorBunts),
+      bunt: roundHalfToEven(
+        (runner.sacrificeBunts + leagueAveragePrior.bunts) /
+          (expectedBunts + leagueAveragePrior.bunts),
         3,
       ),
     };
   }
 }
 
-/** Times reaching base without a home run, as chances to steal. */
-function timesOnFirstToThird(stats: PlayerStats) {
+function timesReachedWithoutHomer(stats: PlayerStats) {
   return stats.hits - stats.homers + stats.walks + stats.hitByPitch;
 }
 
@@ -275,7 +278,7 @@ function poolAttempts(
   seasons: Season[],
   position: keyof PlayTotals["stealAttempts"],
 ) {
-  const pooled = new Map<string, AttemptRate>();
+  const pooled = new Map<string, StealAttemptsAgainst>();
   for (const { stealAttempts } of seasons)
     for (const [player, rate] of stealAttempts[position])
       addTo(
@@ -287,7 +290,7 @@ function poolAttempts(
 
 function rateDefenders(
   records: Map<string, StealRecord>,
-  attemptRates: Map<string, AttemptRate>,
+  attemptRates: Map<string, StealAttemptsAgainst>,
   prior: number,
 ) {
   const total = { caught: 0, allowed: 0 };
@@ -295,7 +298,7 @@ function rateDefenders(
   const league =
     total.caught && total.allowed
       ? total.caught / (total.caught + total.allowed)
-      : typicalCaughtRate;
+      : caughtRateWithoutRecords;
   const ratings = new Map<string, StealDefense>();
   for (const [player, { caught, allowed }] of records) {
     const attempts = caught + allowed;
@@ -305,13 +308,14 @@ function rateDefenders(
       expected: 0,
     };
     ratings.set(player, {
-      attemptRatio: round(
-        (actual + priorAttempts) / (expected + priorAttempts),
+      attemptRatio: roundHalfToEven(
+        (actual + leagueAveragePrior.attempts) /
+          (expected + leagueAveragePrior.attempts),
         4,
       ),
       caught,
       attempts,
-      caughtOdds: round(odds(rate) / odds(league), 4),
+      caughtOdds: roundHalfToEven(odds(rate) / odds(league), 4),
     });
   }
   return ratings;

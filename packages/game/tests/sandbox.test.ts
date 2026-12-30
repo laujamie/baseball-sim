@@ -17,8 +17,7 @@ import { gameData } from "@eras/data/windows";
 const data = gameData();
 const { windows } = data;
 const [now, then] = windows;
-// An outfielder who bats in both decades.
-const veteran = then.pool.find((c) => {
+const outfielderInBothDecades = then.pool.find((c) => {
   const later = now.pool.filter((other) => other.id === c.id);
   return (
     c.role === "bat" &&
@@ -31,40 +30,46 @@ test("a sandbox card keeps its source and can play in either league", () => {
   const g = blank(data);
   assert.throws(() => begin(data, g));
   const rows = empty();
-  const i = target(rows, veteran);
+  const i = target(rows, outfielderInBothDecades);
   assert.equal(rows[i].pos, "OF");
-  rows[i].c = veteran;
+  rows[i].c = outfielderInBothDecades;
   assert.equal(
     target(
       rows,
-      now.pool.find((c) => c.id === veteran.id)!,
+      now.pool.find((c) => c.id === outfielderInBothDecades.id)!,
     ),
     -1,
   );
-  assert.equal(target(rows, veteran, 0), -1);
-  assert.equal(target(empty(), veteran, 8), 8);
+  assert.equal(target(rows, outfielderInBothDecades, 0), -1);
+  assert.equal(target(empty(), outfielderInBothDecades, 8), 8);
   g.draft = rows;
   const saved = restore(data, serialize(g));
-  assert.equal(saved.draft![i].c, veteran);
+  assert.equal(saved.draft![i].c, outfielderInBothDecades);
   assert.equal(saved.era, now);
-  assert.notDeepEqual(cardStats(veteran, now), cardStats(veteran, then));
+  assert.notDeepEqual(
+    cardStats(outfielderInBothDecades, now),
+    cardStats(outfielderInBothDecades, then),
+  );
   assert.deepEqual(
-    cardStats(veteran, now, true),
-    cardStats(veteran, then, true),
+    cardStats(outfielderInBothDecades, now, true),
+    cardStats(outfielderInBothDecades, then, true),
   );
   assert.ok(
     Math.abs(
-      cardStats(veteran, now, true)["HR/600"] -
-        (veteran.totals[1] * 600) / veteran.pa,
+      cardStats(outfielderInBothDecades, now, true)["HR/600"] -
+        (outfielderInBothDecades.totals[1] * 600) / outfielderInBothDecades.pa,
     ) < 1e-6,
   );
   saved.draft = order(autofill(saved.draft!, now, "LAD"), now);
-  assert.ok(complete(saved.draft).some((p) => p.c === veteran));
+  assert.ok(complete(saved.draft).some((p) => p.c === outfielderInBothDecades));
   const started = begin(data, saved);
   started.run.advance(162);
   const resumed = restore(data, serialize(started));
   assert.deepEqual(resumed.run!.standings(), started.run.standings());
-  assert.equal(resumed.picks.find((p) => p.c.id === veteran.id)!.c, veteran);
+  assert.equal(
+    resumed.picks.find((p) => p.c.id === outfielderInBothDecades.id)!.c,
+    outfielderInBothDecades,
+  );
 });
 test("two-way picks are legal and repeated arms are blocked", () => {
   const twoWay = now.pool.find(
@@ -173,8 +178,7 @@ test("manager choices persist and replay the same season", () => {
   const game = begin(data, { ...initial, manager: "cashk001" });
   game.run.advance(5);
   const saved = serialize(game);
-  // A season stores setup and progress only. The current engine supplies all rules.
-  assert.deepEqual(Object.keys(JSON.parse(saved)).sort(), [
+  const setupAndProgressOnly = [
     "decade",
     "games",
     "hard",
@@ -184,7 +188,8 @@ test("manager choices persist and replay the same season", () => {
     "sandbox",
     "seed",
     "team",
-  ]);
+  ];
+  assert.deepEqual(Object.keys(JSON.parse(saved)).sort(), setupAndProgressOnly);
   const resumed = restore(data, saved);
   assert.equal(resumed.manager, "cashk001");
   assert.deepEqual(resumed.run!.boxes, game.run.boxes);

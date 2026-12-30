@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Download the generated game data from this project's GitHub release, so
-# hosted builds never contact Retrosheet. For new data, publish a new release
-# and update both values below.
 set -euo pipefail
 
+# Update both when publishing new data.
 tag="data-2026-12-30"
 sha256="063cc33c47ffda2a453924e5176d3cc996f17ef82e015c10c8a993be6c04c023"
 url="https://github.com/laujamie/baseball-sim/releases/download/$tag/retro-data.tar.gz"

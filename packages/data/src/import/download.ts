@@ -12,7 +12,7 @@ import { allYears, usesDailyLogs } from "./seasons.ts";
 
 const downloads = "https://www.retrosheet.org/downloads";
 const userAgent = "retrosheet-importer/1.0";
-// Retrosheet is a volunteer-run site. Pause after every download.
+// Retrosheet is run by volunteers.
 const downloadDelay = 5000;
 
 export const dailyLogs = [
@@ -22,18 +22,16 @@ export const dailyLogs = [
   "teamstats",
 ] as const;
 
-/** Download whatever is missing, one archive at a time. */
 export async function downloadArchives(names: readonly ArchiveName[]) {
   mkdirSync(dataDirectory, { recursive: true });
   for (const name of names) {
     const path = archivePath(name);
     if (existsSync(path)) continue;
     const source = typeof name === "number" ? `${name}/${name}csvs` : name;
-    // Rename a finished file so an interrupted run never leaves half of one.
-    const partial = new URL(name + ".part", dataDirectory);
-    fetchArchive(`${downloads}/${source}.zip`, partial);
-    verifyArchive(name, readFileSync(partial));
-    renameSync(partial, path);
+    const unfinished = new URL(name + ".part", dataDirectory);
+    fetchArchive(`${downloads}/${source}.zip`, unfinished);
+    verifyArchive(name, readFileSync(unfinished));
+    renameSync(unfinished, path);
     await sleep(downloadDelay);
   }
 }
@@ -43,12 +41,8 @@ export function downloadEverything() {
   return downloadArchives([...annual, ...dailyLogs]);
 }
 
-/**
- * Fetch one file with curl, which retries only temporary failures and waits as
- * long as the server asks. Any other failure stops the import.
- */
+/** curl retries only temporary failures and honors Retry-After. */
 export function fetchArchive(url: string, path: URL) {
-  // GitHub Actions, Cloudflare and Vercel all set CI.
   if (process.env.CI)
     throw Error(
       `Refusing to download ${url} in CI. Run pnpm data:fetch to use the published data instead.`,

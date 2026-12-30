@@ -6,10 +6,10 @@ import type {
   TransitionData,
 } from "@eras/engine";
 import type { Scorebook } from "../index.ts";
+import type { ByCount } from "../import/pitch-sequences.ts";
 import type { AnnualLine, RawProfile } from "../ratings/inputs.ts";
 import type { TeamRecords } from "./season-clubs.ts";
 
-/** League totals for one season. */
 export type AnnualTotals = {
   games: number;
   pa: number;
@@ -20,41 +20,39 @@ export type AnnualTotals = {
   runs: number;
   era: Rates;
 };
+type TeamPlayerRole = string;
+type DecadeTeamPlayer = string;
+type SidePlayer = `${"bat" | "arm"}/${number}`;
+type PostseasonRound = string;
+type ByBaseOutState<Value> = Value[];
+
 export type RetroCard = RawProfile & { retro: string };
 export type DecadeFile = {
   history: AnnualLine[];
   rosters: Record<number, TeamRecords>;
-  /** Keyed by team, player and role. */
-  scorebook: Record<string, Scorebook>;
+  scorebook: Record<TeamPlayerRole, Scorebook>;
   annual: Record<number, AnnualTotals>;
   cards: RetroCard[];
-  /** Keyed by decade, team and player. */
-  positions: Record<string, string[]>;
+  positions: Record<DecadeTeamPlayer, string[]>;
 };
 export type RunningFile = {
-  /** Totals from the recorded games, for calibration. */
   actual: Record<string, number>;
   tables: TransitionData;
   runnerPeriods?: RunningProfile["runnerPeriods"];
-  /** Plate appearance outcomes in each of the 24 base-out states. */
-  situations: Rates[];
+  situations: ByBaseOutState<Rates>;
 };
 export type PitchFile = {
-  /** Indexed by balls × 3 + strikes. */
-  counts: PitchCounts[];
-  /** Keyed by "bat" or "arm" and the player. */
-  profiles: Record<string, PitchProfile>;
+  counts: ByCount<PitchCounts>;
+  profiles: Record<SidePlayer, PitchProfile>;
 };
 export type CalendarFile = Record<
   number,
   {
     games: [day: number, away: string, home: string][];
-    /** Home and away teams in each postseason game, by round. */
-    hosts: Record<string, [home: string, away: string][]>;
+    hosts: Record<PostseasonRound, [home: string, away: string][]>;
   }
 >;
 
-/** Every file the Retrosheet import writes, by name. */
 export type SourceName =
   | "calendar"
   | `${number}s`

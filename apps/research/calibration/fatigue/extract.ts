@@ -1,7 +1,8 @@
 import {
-  countPitches,
+  countThrownPitches,
   type CsvRow,
   getOrAdd,
+  hasWholePitchSequence,
   openArchive,
   readBaseOutState,
   readCsv,
@@ -11,21 +12,16 @@ import {
 } from "@eras/data/import";
 import { byRole, type Metric, type Role } from "./study.ts";
 
-/** Plate appearances stored by column. Each array has one value per appearance. */
-export type Appearances = Record<Metric, number[]> & {
+export type AppearanceColumns = Record<Metric, number[]> & {
   pitcher: number[];
   hitter: number[];
-  /** Pitches thrown before this appearance. */
   priorPitches: number[];
-  /** Earlier meetings between this pitcher and hitter in the game. */
-  priorMeetings: number[];
-  /** Hitters the pitcher has already faced in the game. */
+  priorMeetingsInGame: number[];
   priorHitters: number[];
   baseOutState: number[];
   sameHand: number[];
 };
 
-/** A pitcher's running totals within one game. */
 type Outing = {
   role: Role;
   pitches: number;
@@ -65,9 +61,8 @@ export async function extractSeason(year: number) {
     }));
     const priorPitches = outing.pitches;
     const finished = row.isSet(play.pa);
-    // Count runner-only prefixes once, as in the roster import.
-    if (finished || row.equals(play.outs_post, "3"))
-      outing.pitches += countPitches(row, play.pitches);
+    if (hasWholePitchSequence(row, play))
+      outing.pitches += countThrownPitches(row, play.pitches);
     if (!finished) continue;
 
     const hitter = readPlayerId(row, play.batter);
@@ -75,19 +70,18 @@ export async function extractSeason(year: number) {
     const priorHitters = outing.hitters;
     outing.meetings.set(hitter, priorMeetings + 1);
     outing.hitters++;
-    // These still count toward workload and meetings, but not as outcomes.
-    const excluded =
+    const isExcludedOutcome =
       row.isSet(play.iw) ||
       row.isSet(play.bunt) ||
       row.isSet(play.xi) ||
       row.isEmpty(play.pitches);
-    if (excluded) continue;
+    if (isExcludedOutcome) continue;
 
     const sample = appearances[outing.role];
     sample.pitcher.push(pitcher);
     sample.hitter.push(hitter);
     sample.priorPitches.push(priorPitches);
-    sample.priorMeetings.push(priorMeetings);
+    sample.priorMeetingsInGame.push(priorMeetings);
     sample.priorHitters.push(priorHitters);
     sample.baseOutState.push(readBaseOutState(row, play.outs_pre, bases));
     sample.sameHand.push(
@@ -98,12 +92,12 @@ export async function extractSeason(year: number) {
   return appearances;
 }
 
-function emptyAppearances(): Appearances {
+function emptyAppearances(): AppearanceColumns {
   return {
     pitcher: [],
     hitter: [],
     priorPitches: [],
-    priorMeetings: [],
+    priorMeetingsInGame: [],
     priorHitters: [],
     baseOutState: [],
     sameHand: [],
@@ -115,7 +109,6 @@ function emptyAppearances(): Appearances {
   };
 }
 
-/** Starting pitchers in each game. */
 function readStarters(pitching: Buffer) {
   const line = selectColumns("gid", "id", "p_gs");
   const starters = new Map<string, Set<number>>();
@@ -128,7 +121,7 @@ function readStarters(pitching: Buffer) {
   return starters;
 }
 
-function addOutcomes(sample: Appearances, row: CsvRow) {
+function addOutcomes(sample: AppearanceColumns, row: CsvRow) {
   const count = (column: number) => Number(row.isSet(column));
   const walks = count(play.walk);
   const homers = count(play.hr);
