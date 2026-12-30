@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "audit:eras": "python3 baselines/opponents.py && python3 baselines/transitions.py && node calibration/era-audit.ts",
-    "audit:opponents": "python3 baselines/opponents.py && node calibration/opponent-audit.ts",
+    "audit:eras": "node calibration/era-audit.ts",
+    "audit:opponents": "node calibration/opponent-audit.ts",
     "audit:players": "node calibration/player-audit.ts",
     "test": "node --test tests/*.test.ts"
   },

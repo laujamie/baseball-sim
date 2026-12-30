@@ -1,17 +1,8 @@
-import { readFileSync } from "node:fs";
 import { alignment, members, seasonCode } from "../membership.ts";
 import type { Calendar } from "../index.ts";
+import { readSource } from "./source.ts";
 
-type Log = {
-  games: [number, string, string][];
-  hosts: Record<string, [string, string][]>;
-};
-const logs: Record<number, Log> = JSON.parse(
-  readFileSync(
-    new URL("../../../../data/retrosheet/calendar.json", import.meta.url),
-    "utf8",
-  ),
-);
+const logs = readSource("calendar");
 export function calendar(year: number): Calendar {
   const { games, hosts } = logs[year];
   const active = new Set(members(year));

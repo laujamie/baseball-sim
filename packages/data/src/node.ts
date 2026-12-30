@@ -8,6 +8,6 @@ export {
   annualRates,
 } from "./build/retrosheet.ts";
 export { pitchingProfile } from "./ratings/pitching.ts";
-export type { SeasonLine } from "./ratings/inputs.ts";
+export type { AnnualLine, SeasonLine } from "./ratings/inputs.ts";
 export { playerFactors } from "./ratings/regression.ts";
 export { platoonModel } from "./ratings/platoon.ts";

@@ -300,7 +300,7 @@
     "wins": 513,
     "losses": 715,
     "expectedWins": 527.95,
-    "battersPerStart": 25.0,
+    "battersPerStart": 25,
     "pinchHittersPerGame": 1.08,
     "starterAdjustment": -0.8,
     "stealRatio": 1.077,
@@ -389,7 +389,7 @@
     "starterAdjustment": -0.01,
     "stealRatio": 0.963,
     "buntRatio": 1.031,
-    "benchRatio": 1.0
+    "benchRatio": 1
   },
   "blacl101": {
     "name": "Lena Blackburne",
@@ -425,7 +425,7 @@
     "games": 772,
     "wins": 375,
     "losses": 394,
-    "expectedWins": 387.0,
+    "expectedWins": 387,
     "battersPerStart": 30.67,
     "pinchHittersPerGame": 0.88,
     "starterAdjustment": 0.94,
@@ -456,7 +456,7 @@
     "expectedWins": 193.36,
     "battersPerStart": 25.96,
     "pinchHittersPerGame": 1.61,
-    "starterAdjustment": 0.0,
+    "starterAdjustment": 0,
     "stealRatio": 1.161,
     "buntRatio": 0.693,
     "benchRatio": 0.976
@@ -649,7 +649,7 @@
     "games": 486,
     "wins": 202,
     "losses": 275,
-    "expectedWins": 214.0,
+    "expectedWins": 214,
     "battersPerStart": 36.19,
     "pinchHittersPerGame": 0.2,
     "starterAdjustment": 0.26,
@@ -777,7 +777,7 @@
     "losses": 161,
     "expectedWins": 153.29,
     "battersPerStart": 29.24,
-    "pinchHittersPerGame": 1.0,
+    "pinchHittersPerGame": 1,
     "starterAdjustment": -1.35,
     "stealRatio": 1.144,
     "buntRatio": 0.945,
@@ -957,7 +957,7 @@
     "games": 337,
     "wins": 174,
     "losses": 161,
-    "expectedWins": 174.0,
+    "expectedWins": 174,
     "battersPerStart": 30.01,
     "pinchHittersPerGame": 0.88,
     "starterAdjustment": -0.37,
@@ -1016,7 +1016,7 @@
     "expectedWins": 160.18,
     "battersPerStart": 25.72,
     "pinchHittersPerGame": 0.25,
-    "starterAdjustment": -4.0,
+    "starterAdjustment": -4,
     "stealRatio": 2.266,
     "buntRatio": 1.113,
     "benchRatio": 0.328
@@ -1478,7 +1478,7 @@
     "expectedWins": 381.71,
     "battersPerStart": 34.71,
     "pinchHittersPerGame": 0.18,
-    "starterAdjustment": -1.0,
+    "starterAdjustment": -1,
     "stealRatio": 1.111,
     "buntRatio": 1.227,
     "benchRatio": 1.148
@@ -1587,7 +1587,7 @@
     "games": 1520,
     "wins": 713,
     "losses": 792,
-    "expectedWins": 736.0,
+    "expectedWins": 736,
     "battersPerStart": 29.82,
     "pinchHittersPerGame": 0.93,
     "starterAdjustment": -0.64,
@@ -1630,7 +1630,7 @@
     "wins": 377,
     "losses": 371,
     "expectedWins": 391.09,
-    "battersPerStart": 27.0,
+    "battersPerStart": 27,
     "pinchHittersPerGame": 1.34,
     "starterAdjustment": -0.58,
     "stealRatio": 1.043,
@@ -1939,7 +1939,7 @@
     "losses": 192,
     "expectedWins": 145.18,
     "battersPerStart": 28.53,
-    "pinchHittersPerGame": 1.0,
+    "pinchHittersPerGame": 1,
     "starterAdjustment": 0.9,
     "stealRatio": 0.74,
     "buntRatio": 1.022,
@@ -2275,7 +2275,7 @@
     "losses": 230,
     "expectedWins": 187.38,
     "battersPerStart": 29.78,
-    "pinchHittersPerGame": 1.0,
+    "pinchHittersPerGame": 1,
     "starterAdjustment": -0.39,
     "stealRatio": 1.05,
     "buntRatio": 0.891,
@@ -2682,7 +2682,7 @@
     "expectedWins": 337.05,
     "battersPerStart": 28.73,
     "pinchHittersPerGame": 0.83,
-    "starterAdjustment": 1.0,
+    "starterAdjustment": 1,
     "stealRatio": 0.867,
     "buntRatio": 0.838,
     "benchRatio": 0.667
@@ -2767,7 +2767,7 @@
     "battersPerStart": 26.43,
     "pinchHittersPerGame": 0.78,
     "starterAdjustment": 0.18,
-    "stealRatio": 1.0,
+    "stealRatio": 1,
     "buntRatio": 1.147,
     "benchRatio": 0.963
   },
@@ -3399,7 +3399,7 @@
     "starterAdjustment": 0.48,
     "stealRatio": 0.919,
     "buntRatio": 1.06,
-    "benchRatio": 1.0
+    "benchRatio": 1
   },
   "mathe101": {
     "name": "Eddie Mathews",
@@ -3454,7 +3454,7 @@
     "pinchHittersPerGame": 1.42,
     "starterAdjustment": -0.08,
     "stealRatio": 1.039,
-    "buntRatio": 1.0,
+    "buntRatio": 1,
     "benchRatio": 0.944
   },
   "maucg101": {
@@ -3675,7 +3675,7 @@
     "losses": 153,
     "expectedWins": 106.73,
     "battersPerStart": 29.93,
-    "pinchHittersPerGame": 1.0,
+    "pinchHittersPerGame": 1,
     "starterAdjustment": -0.63,
     "stealRatio": 0.941,
     "buntRatio": 1.019,
@@ -3705,8 +3705,8 @@
     "battersPerStart": 38.34,
     "pinchHittersPerGame": 0.19,
     "starterAdjustment": 0.82,
-    "stealRatio": 1.0,
-    "buntRatio": 1.0,
+    "stealRatio": 1,
+    "buntRatio": 1,
     "benchRatio": 1.36
   },
   "mcrah001": {
@@ -3939,7 +3939,7 @@
     "games": 354,
     "wins": 163,
     "losses": 191,
-    "expectedWins": 164.0,
+    "expectedWins": 164,
     "battersPerStart": 25.22,
     "pinchHittersPerGame": 0.91,
     "starterAdjustment": -1.49,
@@ -4097,8 +4097,8 @@
     "battersPerStart": 35.95,
     "pinchHittersPerGame": 0.16,
     "starterAdjustment": 0.82,
-    "stealRatio": 1.0,
-    "buntRatio": 1.0,
+    "stealRatio": 1,
+    "buntRatio": 1,
     "benchRatio": 0.899
   },
   "nixor101": {
@@ -4533,7 +4533,7 @@
     "starterAdjustment": -0.34,
     "stealRatio": 0.848,
     "buntRatio": 1.091,
-    "benchRatio": 1.0
+    "benchRatio": 1
   },
   "rentr001": {
     "name": "Rich Renteria",
@@ -4782,7 +4782,7 @@
     "expectedWins": 207.21,
     "battersPerStart": 24.88,
     "pinchHittersPerGame": 0.63,
-    "starterAdjustment": -1.0,
+    "starterAdjustment": -1,
     "stealRatio": 0.966,
     "buntRatio": 1.119,
     "benchRatio": 0.899
@@ -4908,7 +4908,7 @@
     "expectedWins": 433.71,
     "battersPerStart": 27.33,
     "pinchHittersPerGame": 1.57,
-    "starterAdjustment": -0.0,
+    "starterAdjustment": 0,
     "stealRatio": 0.876,
     "buntRatio": 0.82,
     "benchRatio": 1.099
@@ -5242,7 +5242,7 @@
     "wins": 615,
     "losses": 517,
     "expectedWins": 623.59,
-    "battersPerStart": 31.0,
+    "battersPerStart": 31,
     "pinchHittersPerGame": 1.02,
     "starterAdjustment": 0.4,
     "stealRatio": 0.868,
@@ -5761,7 +5761,7 @@
     "losses": 220,
     "expectedWins": 240.34,
     "battersPerStart": 22.24,
-    "pinchHittersPerGame": 1.0,
+    "pinchHittersPerGame": 1,
     "starterAdjustment": 0.46,
     "stealRatio": 1.2,
     "buntRatio": 1.217,

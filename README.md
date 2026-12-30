@@ -4,7 +4,7 @@ Build a roster from 14 eras spanning 1895–2026, play your club’s historical 
 
 ## Getting started
 
-Use Node 24+, pnpm 12.11.2, Python 3.10+ and curl. Install Ruff for Python checks with `pipx install ruff==0.15.21` or install the same version in your virtual environment.
+Use Node 24+, pnpm 12.11.2 and curl.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -15,20 +15,20 @@ pnpm run build
 
 Run `pnpm run dev` for development. To deploy, serve the entire `dist/` directory over HTTP. The game loads player pools when you open the roster and requests opponents for the selected year when a season starts. Restoring a save loads its dependencies up front. The hashed files in `dist/ratings/` can be cached indefinitely.
 
-The first import downloads 100 annual Retrosheet archives and four consolidated files. Rerun the import only to regenerate data. Restart Vite after changing the ratings or data pipeline.
+The first import downloads 100 annual Retrosheet archives and four consolidated files, one at a time with a five-second pause after each. The pauses alone take about nine minutes. An interrupted import resumes from the cached archives. Rerun the import only to regenerate data. Restart Vite after changing the ratings or data pipeline.
 
 ## Development checks
 
-| Command                 | What it does                                                   |
-| ----------------------- | -------------------------------------------------------------- |
-| `pnpm run check`        | Runs lint, formatting checks, TypeScript and the game tests    |
-| `pnpm run lint`         | Checks TypeScript, React hooks and Python with Oxlint and Ruff |
-| `pnpm run format:check` | Checks formatting with Oxfmt and Ruff without writing files    |
-| `pnpm run format`       | Formats source, configuration and documentation                |
-| `pnpm run typecheck`    | Runs strict TypeScript checks                                  |
-| `pnpm test`             | Tests games, seasons, saves, rosters and all 14 eras           |
+| Command                 | What it does                                                |
+| ----------------------- | ----------------------------------------------------------- |
+| `pnpm run check`        | Runs lint, formatting checks, TypeScript and the game tests |
+| `pnpm run lint`         | Checks TypeScript and React hooks with Oxlint               |
+| `pnpm run format:check` | Checks formatting with Oxfmt without writing files          |
+| `pnpm run format`       | Formats source, configuration and documentation             |
+| `pnpm run typecheck`    | Runs strict TypeScript checks                               |
+| `pnpm test`             | Tests games, seasons, saves, rosters and all 14 eras        |
 
-Lint and formatting work before importing data. The full check needs the generated inputs.
+These checks work before importing data. Tests set `ERAS_DATA=fake` to run on [generated leagues](packages/data/src/build/fake.ts) with invented players and statistics. After importing, run `pnpm run test:real` to repeat the data, game and web tests on Retrosheet data and compare players with their recorded statistics. CI uses only the generated leagues, so run it after changing an importer.
 
 ## Workspaces
 
@@ -42,9 +42,9 @@ Lint and formatting work before importing data. The full check needs the generat
 
 Run `pnpm audit:opponents 500 2024` to compare single-season players with the previous blended opponents over 500 paired seasons. See the [comparison method](docs/calibration.md#single-season-opponents).
 
-The engine tests run without historical data. The data and game tests and the calibration audit need the Retrosheet import. Run each workspace’s tests with `pnpm --filter <name> test`.
+The tests run without historical data. The development server, production build and calibration audits need the Retrosheet import. Run each workspace’s tests with `pnpm --filter <name> test`.
 
-Import workspace packages by name. Node 24 and Vite consume their TypeScript entry points directly. The browser uses `@eras/data` for franchise metadata. Node-only loaders are exposed through `@eras/data/node` and `@eras/data/windows`. Research uses the same engine and ratings as the web build and can run without React.
+Import workspace packages by name. Node 24 and Vite consume their TypeScript entry points directly. The browser uses `@eras/data` for franchise metadata. Node-only loaders are exposed through `@eras/data/node` and `@eras/data/windows`. The [importers](packages/data/src/import) write the files those loaders read, and both sides share the types in [source-files.ts](packages/data/src/build/source-files.ts). Research scripts read the archives through `@eras/data/import`. Research uses the same engine and ratings as the web build and can run without React.
 
 ## Data credit
 
