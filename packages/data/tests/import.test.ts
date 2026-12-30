@@ -1,8 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { fetchArchive } from "../src/import/download.ts";
 import { round } from "../src/import/numbers.ts";
 import { decodePitches } from "../src/import/pitch-sequences.ts";
 import { playerId } from "../src/import/players.ts";
+
+test("CI never downloads archives", (t) => {
+  const { CI } = process.env;
+  t.after(() => {
+    if (CI === undefined) delete process.env.CI;
+    else process.env.CI = CI;
+  });
+  process.env.CI = "true";
+  // An unreachable address keeps a broken guard from contacting Retrosheet.
+  assert.throws(
+    () =>
+      fetchArchive("http://127.0.0.1:9/2025.zip", new URL("file:///dev/null")),
+    /in CI/,
+  );
+});
 
 test("exact ties round to the even digit", () => {
   assert.equal(round(38.5), 38);

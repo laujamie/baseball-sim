@@ -8,14 +8,16 @@ Use Node 24+, pnpm 12.11.2 and curl.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm run data:retro
+pnpm run data:fetch
 pnpm run check
 pnpm run build
 ```
 
 Run `pnpm run dev` for development. To deploy, serve the entire `dist/` directory over HTTP. The game loads player pools when you open the roster and requests opponents for the selected year when a season starts. Restoring a save loads its dependencies up front. The hashed files in `dist/ratings/` can be cached indefinitely.
 
-The first import downloads 100 annual Retrosheet archives and four consolidated files, one at a time with a five-second pause after each. The pauses alone take about nine minutes. An interrupted import resumes from the cached archives. Rerun the import only to regenerate data. Restart Vite after changing the ratings or data pipeline.
+`pnpm run data:fetch` downloads the generated data from this project's [GitHub release](https://github.com/laujamie/baseball-sim/releases) and verifies its checksum. Hosted builds should run it before `pnpm run build`. It stops if `data/retrosheet/` already has data. Pass `--force` to replace it.
+
+To regenerate the data from the original archives, run `pnpm run data:retro` on your own machine. The importer refuses to download in CI. The first import downloads 100 annual Retrosheet archives and four consolidated files, one at a time with a five-second pause after each. The pauses alone take about nine minutes. An interrupted import resumes from the cached archives. Rerun the import only to regenerate data. Restart Vite after changing the ratings or data pipeline.
 
 ## Development checks
 
@@ -42,7 +44,7 @@ These checks work before importing data. Tests set `ERAS_DATA=fake` to run on [g
 
 Run `pnpm audit:opponents 500 2024` to compare single-season players with the previous blended opponents over 500 paired seasons. See the [comparison method](docs/calibration.md#single-season-opponents).
 
-The tests run without historical data. The development server, production build and calibration audits need the Retrosheet import. Run each workspace’s tests with `pnpm --filter <name> test`.
+The tests run without historical data. The development server, production build and calibration audits need historical data. `pnpm run data:fetch` covers the server and build. Audits that read the original archives need the full import. Run each workspace’s tests with `pnpm --filter <name> test`.
 
 Import workspace packages by name. Node 24 and Vite consume their TypeScript entry points directly. The browser uses `@eras/data` for franchise metadata. Node-only loaders are exposed through `@eras/data/node` and `@eras/data/windows`. The [importers](packages/data/src/import) write the files those loaders read, and both sides share the types in [source-files.ts](packages/data/src/build/source-files.ts). Research scripts read the archives through `@eras/data/import`. Research uses the same engine and ratings as the web build and can run without React.
 
