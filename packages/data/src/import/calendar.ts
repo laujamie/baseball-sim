@@ -11,15 +11,7 @@ type Game = { date: string; id: string; away: string; home: string };
 /** Export dated fixtures and historical postseason hosting information. */
 export async function buildCalendar(): Promise<CalendarFile> {
   const archive = await openArchive("teamstats");
-  const line = selectColumns(
-    "gid",
-    "date",
-    "team",
-    "opp",
-    "gametype",
-    "stattype",
-    "vishome",
-  );
+  const line = selectColumns("gid date team opp gametype stattype vishome");
   const seasons = new Map<number, Map<string, Game[]>>();
   // Each home record supplies one game.
   for (const row of readCsv(await archive.read("teamstats.csv"), line)) {

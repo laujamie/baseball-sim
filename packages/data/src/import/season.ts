@@ -78,14 +78,7 @@ export async function readSeason(year: number): Promise<Season> {
 /** Starting pitcher and batting order for each game, with each club's wins. */
 function readRecords({ rows, year, games }: SeasonTables): TeamRecords {
   const order = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `start_l${n}` as const);
-  const line = selectColumns(
-    "gametype",
-    "stattype",
-    "team",
-    "win",
-    "start_f1",
-    ...order,
-  );
+  const line = selectColumns("gametype stattype team win start_f1", ...order);
   const lineup = [line.start_f1, ...order.map((slot) => line[slot])];
   const schedules: Record<string, number[][]> = {};
   const wins: Record<string, number> = {};

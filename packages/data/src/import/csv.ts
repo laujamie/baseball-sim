@@ -7,11 +7,20 @@ const zero = 0x30;
 const one = 0x31;
 const unwanted = -1;
 
-/** Number the columns to read, so rows can be queried as `row.text(columns.gid)`. */
-export function selectColumns<Name extends string>(...names: Name[]) {
+/** Split a list of names, so `"gid team"` becomes `"gid" | "team"`. */
+type Names<List extends string> = List extends `${infer Name} ${infer Rest}`
+  ? Name | Names<Rest>
+  : List;
+
+/**
+ * Number the columns to read, so rows can be queried as `row.text(columns.gid)`.
+ * Each argument lists one or more names, separated by spaces.
+ */
+export function selectColumns<List extends string>(...lists: List[]) {
+  const names = lists.flatMap((list) => list.split(" "));
   return Object.fromEntries(
     names.map((name, index) => [name, index]),
-  ) as Record<Name, number>;
+  ) as Record<Names<List>, number>;
 }
 
 /**

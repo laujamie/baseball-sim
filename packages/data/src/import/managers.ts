@@ -85,13 +85,7 @@ function readTable(name: "batting" | "pitching" | "teamstats") {
 
 /** Managers whose careers overlap the game's seasons. */
 async function readNames() {
-  const line = selectColumns(
-    "id",
-    "firstname",
-    "lastname",
-    "first_g",
-    "last_g",
-  );
+  const line = selectColumns("id firstname lastname first_g last_g");
   const archive = await openArchive("biodata");
   const names = new Map<string, Name>();
   for (const row of readCsv(await archive.read("managers0.csv"), line)) {
@@ -109,19 +103,7 @@ async function readNames() {
 
 async function readGames(earliest: number) {
   const line = selectColumns(
-    "gid",
-    "team",
-    "mgr",
-    "date",
-    "gametype",
-    "start_f10",
-    "win",
-    "loss",
-    "stattype",
-    "b_sb",
-    "b_cs",
-    "b_sh",
-    "b_r",
+    "gid team mgr date gametype start_f10 win loss stattype b_sb b_cs b_sh b_r",
   );
   const games = new Map<string, TeamGame>();
   const careers = new Map<string, ReturnType<typeof emptyCareer>>();
@@ -218,18 +200,7 @@ type Games = Awaited<ReturnType<typeof readGames>>;
 /** Estimate runs allowed, and add up how long starters were left in. */
 async function readPitching({ games, careers }: Games) {
   const line = selectColumns(
-    "gid",
-    "team",
-    "p_gs",
-    "stattype",
-    "id",
-    "p_bfp",
-    "p_h",
-    "p_d",
-    "p_t",
-    "p_hr",
-    "p_w",
-    "p_hbp",
+    "gid team p_gs stattype id p_bfp p_h p_d p_t p_hr p_w p_hbp",
   );
   const strength = new RosterStrength();
   for (const row of readCsv(await readTable("pitching"), line)) {
@@ -258,18 +229,7 @@ async function readPitching({ games, careers }: Games) {
 /** Estimate runs scored, and count pinch hitters. */
 async function readBatting({ games, careers }: Games) {
   const line = selectColumns(
-    "gid",
-    "team",
-    "ph",
-    "stattype",
-    "id",
-    "b_pa",
-    "b_h",
-    "b_d",
-    "b_t",
-    "b_hr",
-    "b_w",
-    "b_hbp",
+    "gid team ph stattype id b_pa b_h b_d b_t b_hr b_w b_hbp",
   );
   const strength = new RosterStrength();
   for (const row of readCsv(await readTable("batting"), line)) {

@@ -6,15 +6,7 @@ import {
 } from "@eras/data/import";
 
 const play = selectColumns(
-  "gid",
-  "event",
-  "gametype",
-  "ground",
-  "bunt",
-  "bathand",
-  "batter",
-  "loc",
-  "single",
+  "gid event gametype ground bunt bathand batter loc single",
 );
 /** First location digits on each side of the field. */
 const rightSide = "349";

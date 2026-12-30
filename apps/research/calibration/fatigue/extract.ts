@@ -34,29 +34,8 @@ type Outing = {
 };
 
 const play = selectColumns(
-  "gid",
-  "event",
-  "gametype",
-  "pa",
-  "pitcher",
-  "batter",
-  "pitches",
-  "outs_pre",
-  "outs_post",
-  "bathand",
-  "pithand",
-  "iw",
-  "bunt",
-  "xi",
-  "br1_pre",
-  "br2_pre",
-  "br3_pre",
-  "k",
-  "walk",
-  "hbp",
-  "single",
-  "double",
-  "triple",
+  "gid event gametype pa pitcher batter pitches outs_pre outs_post bathand",
+  "pithand iw bunt xi br1_pre br2_pre br3_pre k walk hbp single double triple",
   "hr",
 );
 

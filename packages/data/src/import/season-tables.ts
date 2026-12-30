@@ -51,15 +51,7 @@ async function openAnnualArchive(year: number): Promise<SeasonTables> {
 
   const positions: SeasonTables["positions"] = new Map();
   const catching: SeasonTables["catching"] = [];
-  const line = selectColumns(
-    "id",
-    "team",
-    "d_pos",
-    "d_cs",
-    "d_sb",
-    "gametype",
-    "stattype",
-  );
+  const line = selectColumns("id team d_pos d_cs d_sb gametype stattype");
   const fielding = await read("fielding");
   for (const row of regularRows(fielding, line, year)) {
     // Unknown positions are marked "?" and fail the checks below.
