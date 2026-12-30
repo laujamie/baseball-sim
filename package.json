@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --filter @eras/web run dev",
     "build": "pnpm --filter @eras/web run build",
+    "data:fetch": "bash scripts/fetch-data.sh",
     "data:retro": "node packages/data/src/import/retrosheet.ts && pnpm run data:running && pnpm run data:pitches",
     "data:pitches": "node packages/data/src/import/pitches.ts",
     "data:managers": "node packages/data/src/import/managers.ts",

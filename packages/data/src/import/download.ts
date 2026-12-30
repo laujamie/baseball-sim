@@ -47,7 +47,12 @@ export function downloadEverything() {
  * Fetch one file with curl, which retries only temporary failures and waits as
  * long as the server asks. Any other failure stops the import.
  */
-function fetchArchive(url: string, path: URL) {
+export function fetchArchive(url: string, path: URL) {
+  // GitHub Actions, Cloudflare and Vercel all set CI.
+  if (process.env.CI)
+    throw Error(
+      `Refusing to download ${url} in CI. Run pnpm data:fetch to use the published data instead.`,
+    );
   console.log("Downloading", url);
   const { status, error } = spawnSync(
     "curl",

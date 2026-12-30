@@ -29,6 +29,10 @@ Unknown hands default to right-handed. Where out types are sparse, the ground, f
 
 The import commands verify annual ZIP files against [the SHA-256 manifest](../packages/data/src/import/retrosheet.sha256). The era audit builds its 2025 baseline from the verified local archive. Both the era and opponent audits build blended teams from annual player lines when they run. If verification fails, check for a corrupt download or an upstream revision. Keep the original cached archives for rebuilding older versions. Update the manifest only after reviewing a new source revision.
 
+## Publishing data
+
+Hosted builds use a [GitHub release](https://github.com/laujamie/baseball-sim/releases) instead of downloading from Retrosheet. After regenerating the data, archive `data/retrosheet/*.json` with a `NOTICE.txt` containing the Retrosheet notice as `retro-data.tar.gz`. Publish it under a new `data-YYYY-MM-DD` tag, then update the tag and SHA-256 in [fetch-data.sh](../scripts/fetch-data.sh). Leave old releases in place so earlier commits still build.
+
 ## Pitch sequences
 
 The [pitch importer](../packages/data/src/import/pitches.ts) runs as part of `pnpm data:retro`. Use `pnpm data:pitches` to rebuild just the pitch files. It reads one completed regular-season plate appearance at a time because runner-only rows can repeat pitches. It skips intentional walks, unknown pitches, incomplete counts and endings inconsistent with the scored result. The matchup walk target still includes intentional walks, so simulated walks all play through the count.
