@@ -3,16 +3,15 @@ import assert from "node:assert/strict";
 import { history, annualRates, playerFactors } from "@eras/data/node";
 import { events } from "@eras/engine";
 
-// Arizona's best power hitter of 2017 by home runs per plate appearance.
-const slugger = history
+const [arizonaSlugger] = history
   .filter(
     (r) =>
       r.year === 2017 && r.team === "ARI" && r.role === "bat" && r.pa >= 200,
   )
-  .sort((a, b) => b.HR / b.pa - a.HR / a.pa)[0];
+  .sort((a, b) => b.HR / b.pa - a.HR / a.pa);
 
 test("history matters less as a stint gets longer and all event rates balance", () => {
-  const row = slugger;
+  const row = arizonaSlugger;
   const era = annualRates[row.year].era;
   const past = [{ ...row, HR: 0 }];
   function effect(n: number) {
@@ -28,7 +27,7 @@ test("history matters less as a stint gets longer and all event rates balance", 
 });
 
 test("career baseline includes distant seasons and discounts them symmetrically", () => {
-  const line = slugger;
+  const line = arizonaSlugger;
   const era = annualRates[2017].era;
   const annual = Object.fromEntries(
     [2007, 2016, 2017, 2018, 2022].map((year) => [year, { era }]),

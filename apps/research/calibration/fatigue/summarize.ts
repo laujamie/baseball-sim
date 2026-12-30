@@ -1,37 +1,26 @@
-import { type Appearances, extractSeason } from "./extract.ts";
+import { type AppearanceColumns, extractSeason } from "./extract.ts";
 import { FixedEffects, groupRows, type Grouping } from "./fixed-effects.ts";
 import {
   byRole,
+  laterWorkloadBandStarts,
   metrics,
-  repeatMeetings,
+  repeatMeetingGroups,
   type Role,
   workloadBand,
-  workloadCuts,
 } from "./study.ts";
 
-/**
- * For each pitcher, the sum of regressor × column over that pitcher's rows. The
- * columns are the regressors followed by the outcomes. Keeping pitchers apart
- * lets the final fit cluster its uncertainty by pitcher.
- */
-export type CrossProducts = {
+export type CrossProductsByPitcher = {
   pitchers: number[];
-  /** Indexed by pitcher, then regressor, then column. */
-  sums: Float64Array;
+  sumsByPitcherRegressorAndColumn: Float64Array;
 };
 
 export type SeasonSummary = {
-  /** Plate appearances in each workload band. */
-  appearances: number[];
-  /** Outcome totals by band, then metric. */
-  outcomes: number[][];
-  adjusted: CrossProducts;
-  /** Also holds the number of hitters already faced constant. */
-  sameHittersFaced: CrossProducts;
-  /** Appearances by the pitcher's exact prior pitch count. */
-  pitchCounts: number[];
-  /** Appearances by prior meetings, with the last entry open-ended. */
-  meetings: number[];
+  appearancesByBand: number[];
+  outcomesByBand: number[][];
+  adjusted: CrossProductsByPitcher;
+  adjustedForHittersFaced: CrossProductsByPitcher;
+  appearancesByPitchCount: number[];
+  appearancesByPriorMeetings: number[];
 };
 
 export type Season = Record<Role, SeasonSummary>;
@@ -41,52 +30,58 @@ export async function readSeasonSummary(year: number): Promise<Season> {
   return byRole((role) => summarize(role, appearances[role]));
 }
 
-function summarize(role: Role, rows: Appearances): SeasonSummary {
-  const cuts = workloadCuts[role];
-  const bands = rows.priorPitches.map((n) => workloadBand(cuts, n));
-  const meetings = rows.priorMeetings.map((n) => Math.min(n, repeatMeetings));
+function summarize(role: Role, rows: AppearanceColumns): SeasonSummary {
+  const laterBands = laterWorkloadBandStarts[role];
+  const bandCount = laterBands.length + 1;
+  const bands = rows.priorPitches.map((n) => workloadBand(laterBands, n));
+  const lastMeetingGroup = repeatMeetingGroups.length;
+  const meetings = rows.priorMeetingsInGame.map((n) =>
+    Math.min(n, lastMeetingGroup),
+  );
 
-  // The first band and first meeting are the reference groups.
   const regressors = [
-    ...cuts.map((_, i) => indicator(bands, i + 1)),
-    ...Array.from({ length: repeatMeetings }, (_, i) =>
-      indicator(meetings, i + 1),
-    ),
+    ...indicatorsAgainstFirstGroup(bands, bandCount),
+    ...indicatorsAgainstFirstGroup(meetings, lastMeetingGroup + 1),
   ];
   const outcomes = metrics.map((metric) => Float64Array.from(rows[metric]));
-  const columns = [...regressors, ...outcomes];
+  const regressorsThenOutcomes = [...regressors, ...outcomes];
 
   const pitchers = groupRows(rows.pitcher);
   const hitters = groupRows(rows.hitter);
   const [main, other] =
-    hitters.values.length > pitchers.values.length
+    hitters.sortedValues.length > pitchers.sortedValues.length
       ? [hitters, pitchers]
       : [pitchers, hitters];
-  // Hitters faced goes last so the main model can leave it out.
   const controls = [
     other,
     groupRows(rows.baseOutState),
     groupRows(rows.sameHand),
-    groupRows(rows.priorHitters),
   ];
-  const effects = new FixedEffects(main, controls);
-  effects.residualize(columns, controls.length - 1);
-  const adjusted = crossProducts(pitchers, regressors, columns);
-  effects.residualize(columns);
-  const sameHittersFaced = crossProducts(pitchers, regressors, columns);
+  const hittersFaced = groupRows(rows.priorHitters);
+  const effects = new FixedEffects(main, [...controls, hittersFaced]);
+  effects.replaceWithResiduals(regressorsThenOutcomes, controls.length);
+  const adjusted = crossProducts(pitchers, regressors, regressorsThenOutcomes);
+  effects.replaceWithResiduals(regressorsThenOutcomes);
+  const adjustedForHittersFaced = crossProducts(
+    pitchers,
+    regressors,
+    regressorsThenOutcomes,
+  );
 
   return {
-    appearances: countValues(bands, cuts.length + 1),
-    outcomes: totalsByBand(rows, bands, cuts.length + 1),
+    appearancesByBand: countValues(bands, bandCount),
+    outcomesByBand: totalsByBand(rows, bands, bandCount),
     adjusted,
-    sameHittersFaced,
-    pitchCounts: countValues(rows.priorPitches),
-    meetings: countValues(meetings, repeatMeetings + 1),
+    adjustedForHittersFaced,
+    appearancesByPitchCount: countValues(rows.priorPitches),
+    appearancesByPriorMeetings: countValues(meetings, lastMeetingGroup + 1),
   };
 }
 
-function indicator(values: number[], target: number) {
-  return Float64Array.from(values, (value) => (value === target ? 1 : 0));
+function indicatorsAgainstFirstGroup(groups: number[], groupCount: number) {
+  return Array.from({ length: groupCount - 1 }, (_, i) =>
+    Float64Array.from(groups, (group) => (group === i + 1 ? 1 : 0)),
+  );
 }
 
 function countValues(values: number[], length = 0) {
@@ -98,7 +93,11 @@ function countValues(values: number[], length = 0) {
   return counts;
 }
 
-function totalsByBand(rows: Appearances, bands: number[], bandCount: number) {
+function totalsByBand(
+  rows: AppearanceColumns,
+  bands: number[],
+  bandCount: number,
+) {
   const totals = Array.from({ length: bandCount }, () => metrics.map(() => 0));
   metrics.forEach((metric, m) => {
     rows[metric].forEach((value, row) => {
@@ -109,18 +108,18 @@ function totalsByBand(rows: Appearances, bands: number[], bandCount: number) {
 }
 
 function crossProducts(
-  { values: pitchers, groups }: Grouping,
+  { sortedValues: pitchers, groupOfRow }: Grouping,
   regressors: Float64Array[],
   columns: Float64Array[],
-): CrossProducts {
+): CrossProductsByPitcher {
   const perPitcher = regressors.length * columns.length;
   const sums = new Float64Array(pitchers.length * perPitcher);
   regressors.forEach((x, i) => {
     columns.forEach((y, j) => {
       const cell = i * columns.length + j;
-      for (let row = 0; row < groups.length; row++)
-        sums[groups[row] * perPitcher + cell] += x[row] * y[row];
+      for (let row = 0; row < groupOfRow.length; row++)
+        sums[groupOfRow[row] * perPitcher + cell] += x[row] * y[row];
     });
   });
-  return { pitchers, sums };
+  return { pitchers, sumsByPitcherRegressorAndColumn: sums };
 }

@@ -10,10 +10,17 @@ function season(
   year: number,
   club: string,
   wins: number,
-  expected: number,
-  previous: number,
+  winsExpectedFromRoster: number,
+  clubWinRateYearBefore: number,
 ): ManagerSeason {
-  return { year, club, wins, games: 162, expected, previous };
+  return {
+    year,
+    club,
+    wins,
+    decisions: 162,
+    winsExpectedFromRoster,
+    clubWinRateYearBefore,
+  };
 }
 const none = new Map<number, number>();
 

@@ -1,8 +1,9 @@
 import { once } from "node:events";
 import { Worker } from "node:worker_threads";
 
-// Each worker holds a season's play-by-play in memory, up to about 100 MB.
-const workerCount = 5;
+const memoryBudgetMB = 500;
+const largestPlayByPlayMB = 100;
+const workerCount = memoryBudgetMB / largestPlayByPlayMB;
 
 type Job<Input, Output> = {
   input: Input;
@@ -10,13 +11,7 @@ type Job<Input, Output> = {
   reject: (error: unknown) => void;
 };
 
-/**
- * Run a function on every input in worker threads. Workers import the function
- * by name, so `module` must export it and do nothing else when loaded.
- *
- * Returns one promise per input, in order, so callers can use early results
- * while later ones are still running.
- */
+/** `module` must export `task` by name and do nothing else when loaded. */
 export function runParallel<Input, Output>(
   module: URL,
   task: (input: Input) => Output | Promise<Output>,
@@ -29,6 +24,10 @@ export function runParallel<Input, Output>(
         queue.push({ input, resolve, reject });
       }),
   );
+  function abandonFrom(job: Job<Input, Output>, error: unknown) {
+    for (const unfinished of [job, ...queue.splice(0)])
+      unfinished.reject(error);
+  }
   async function runWorker() {
     const worker = new Worker(new URL("worker.ts", import.meta.url), {
       workerData: { module: module.href, name: task.name },
@@ -39,9 +38,7 @@ export function runParallel<Input, Output>(
         const [output] = await once(worker, "message");
         job.resolve(output);
       } catch (error) {
-        // Stop everything rather than import part of the data.
-        for (const unfinished of [job, ...queue.splice(0)])
-          unfinished.reject(error);
+        abandonFrom(job, error);
       }
     }
     await worker.terminate();

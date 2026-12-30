@@ -1,13 +1,11 @@
 import { readFileSync } from "node:fs";
 import type { SourceFile, SourceName } from "./source-files.ts";
 
-// Tests set ERAS_DATA=fake to run on generated leagues instead of the import.
-const fake =
-  process.env.ERAS_DATA === "fake"
-    ? (await import("./fake.ts")).fakeSources()
-    : undefined;
+const usesGeneratedLeagues = process.env.ERAS_DATA === "fake";
+const fake = usesGeneratedLeagues
+  ? (await import("./fake.ts")).fakeSources()
+  : undefined;
 
-/** Read a file written by the Retrosheet import. */
 export function readSource<Name extends SourceName>(
   name: Name,
 ): SourceFile<Name> {

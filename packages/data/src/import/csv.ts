@@ -7,26 +7,21 @@ const zero = 0x30;
 const one = 0x31;
 const unwanted = -1;
 
-/** Split a list of names, so `"gid team"` becomes `"gid" | "team"`. */
-type Names<List extends string> = List extends `${infer Name} ${infer Rest}`
-  ? Name | Names<Rest>
-  : List;
+type SplitOnSpaces<List extends string> =
+  List extends `${infer Name} ${infer Rest}`
+    ? Name | SplitOnSpaces<Rest>
+    : List;
 
-/**
- * Number the columns to read, so rows can be queried as `row.text(columns.gid)`.
- * Each argument lists one or more names, separated by spaces.
- */
-export function selectColumns<List extends string>(...lists: List[]) {
-  const names = lists.flatMap((list) => list.split(" "));
+export function selectColumns<List extends string>(
+  ...spaceSeparatedNames: List[]
+) {
+  const names = spaceSeparatedNames.flatMap((list) => list.split(" "));
   return Object.fromEntries(
     names.map((name, index) => [name, index]),
-  ) as Record<Names<List>, number>;
+  ) as Record<SplitOnSpaces<List>, number>;
 }
 
-/**
- * One record, stored as positions in the file. Play-by-play files have 183
- * columns, so fields only become strings on request.
- */
+/** Play-by-play files have 183 columns, so fields become strings on request. */
 export class CsvRow {
   readonly bytes: Buffer;
   readonly starts: Int32Array;
@@ -44,7 +39,6 @@ export class CsvRow {
     return this.starts[column] === this.ends[column];
   }
 
-  /** Whether a yes/no column contains "1". */
   isSet(column: number) {
     const start = this.starts[column];
     return this.ends[column] - start === 1 && this.bytes[start] === one;
@@ -59,8 +53,7 @@ export class CsvRow {
     return true;
   }
 
-  /** A whole number, or zero when the field is empty. */
-  integer(column: number) {
+  integerOrZero(column: number) {
     let value = 0;
     let sign = 1;
     for (let i = this.starts[column]; i < this.ends[column]; i++) {
@@ -79,7 +72,6 @@ export class CsvRow {
       .replaceAll('""', '"');
   }
 
-  /** The whole record apart from one column. */
   textWithout(column: number) {
     const before = this.bytes.toString("utf8", this.start, this.starts[column]);
     const after = this.bytes.toString("utf8", this.ends[column], this.end);
@@ -93,13 +85,13 @@ export class CsvRow {
   }
 }
 
-/**
- * Read the selected columns. Every iteration reuses the same row object, so
- * copy out anything needed later.
- */
+/** Yields the same row object every time, so copy out anything needed later. */
 export function* readCsv(bytes: Buffer, columns: Record<string, number>) {
   const headerEnd = findLineEnd(bytes, 0);
-  const fields = locateColumns(bytes.toString("utf8", 0, headerEnd), columns);
+  const fields = selectedColumnOfEachField(
+    bytes.toString("utf8", 0, headerEnd),
+    columns,
+  );
   const row = new CsvRow(bytes, Object.keys(columns).length);
   let nextQuote = bytes.indexOf(quote, headerEnd);
   let start = headerEnd + 1;
@@ -112,15 +104,17 @@ export function* readCsv(bytes: Buffer, columns: Record<string, number>) {
       nextQuote = bytes.indexOf(quote, row.end);
     } else {
       row.end = lineEnd;
-      readPlainRecord(row, fields);
+      readUnquotedRecord(row, fields);
     }
     yield row;
     start = row.end + 1;
   }
 }
 
-/** Map each field in the file to a selected column, up to the last one needed. */
-function locateColumns(header: string, columns: Record<string, number>) {
+function selectedColumnOfEachField(
+  header: string,
+  columns: Record<string, number>,
+) {
   const names = header
     .replace(/^\ufeff/, "")
     .trim()
@@ -129,7 +123,8 @@ function locateColumns(header: string, columns: Record<string, number>) {
     if (!names.includes(name)) throw Error("Missing column " + name);
   }
   const fields = names.map((name) => columns[name] ?? unwanted);
-  return fields.slice(0, fields.findLastIndex((c) => c !== unwanted) + 1);
+  const lastSelected = fields.findLastIndex((column) => column !== unwanted);
+  return fields.slice(0, lastSelected + 1);
 }
 
 function findLineEnd(bytes: Buffer, from: number) {
@@ -137,8 +132,7 @@ function findLineEnd(bytes: Buffer, from: number) {
   return end < 0 ? bytes.length : end;
 }
 
-/** Without quotes, every comma separates two fields. */
-function readPlainRecord(row: CsvRow, fields: number[]) {
+function readUnquotedRecord(row: CsvRow, fields: number[]) {
   const { bytes } = row;
   const end = bytes[row.end - 1] === carriageReturn ? row.end - 1 : row.end;
   let start = row.start;
@@ -151,7 +145,6 @@ function readPlainRecord(row: CsvRow, fields: number[]) {
   }
 }
 
-/** Quoted fields may contain commas and line breaks. Returns the record's end. */
 function readQuotedRecord(row: CsvRow, fields: number[]) {
   const { bytes } = row;
   let position = row.start;
@@ -178,9 +171,9 @@ function readQuotedRecord(row: CsvRow, fields: number[]) {
 }
 
 function findClosingQuote(bytes: Buffer, from: number) {
+  const isEscapedQuote = (at: number) => bytes[at + 1] === quote;
   let position = bytes.indexOf(quote, from);
-  // Two quotes in a row stand for a literal quote.
-  while (position >= 0 && bytes[position + 1] === quote)
+  while (position >= 0 && isEscapedQuote(position))
     position = bytes.indexOf(quote, position + 2);
   if (position < 0) throw Error("Unclosed quote at byte " + from);
   return position;

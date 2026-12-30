@@ -11,10 +11,12 @@ import type { RunningFile } from "../build/source-files.ts";
 import { addTo } from "./collections.ts";
 import { writeSource } from "./output.ts";
 import { runParallel } from "./parallel.ts";
+import { baseOutStates } from "./plays.ts";
 import {
   emptyActuals,
   readRunningSeason,
   type RunningSeason,
+  tabulatedEvents,
 } from "./running-season.ts";
 import {
   allYears,
@@ -25,8 +27,7 @@ import {
 import { poolTables } from "./running-tables.ts";
 
 const firstDecade = 1910;
-/** Pickoff limits and larger bases changed the running game. */
-const firstYearOfRunningRules = 2023;
+const firstYearWithPickoffLimitsAndLargerBases = 2023;
 
 function buildRunningFile(
   decade: number,
@@ -35,7 +36,7 @@ function buildRunningFile(
   const { annual } = readSource(`${decade}s`);
   const actual = emptyActuals();
   const situations: RunningFile["situations"] = Array.from(
-    { length: 24 },
+    { length: baseOutStates },
     emptyRates,
   );
   for (const season of seasons) {
@@ -51,8 +52,7 @@ function buildRunningFile(
   }
 
   const tables = poolTables(seasons);
-  // Every state has a table for runner-only events and six kinds of contact.
-  if (Object.keys(tables).length !== 24 * 7)
+  if (Object.keys(tables).length !== baseOutStates * tabulatedEvents.length)
     throw Error("Missing running tables for " + decade);
   const file: RunningFile = { tables, actual, situations };
   if (decade === 2020) {
@@ -64,10 +64,14 @@ function buildRunningFile(
       );
     file.runnerPeriods = {
       before2023: runnerTables(
-        seasons.filter((s) => s.year < firstYearOfRunningRules),
+        seasons.filter(
+          (s) => s.year < firstYearWithPickoffLimitsAndLargerBases,
+        ),
       ),
       since2023: runnerTables(
-        seasons.filter((s) => s.year >= firstYearOfRunningRules),
+        seasons.filter(
+          (s) => s.year >= firstYearWithPickoffLimitsAndLargerBases,
+        ),
       ),
     };
   }

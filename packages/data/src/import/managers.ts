@@ -1,6 +1,5 @@
 /**
- * Pool regular-season records and grade careers for managers active in the
- * game's seasons.
+ * Grade the careers of managers active in the game's seasons.
  *
  * The information used here was obtained free of charge from and is copyrighted
  * by Retrosheet. Interested parties may contact Retrosheet at
@@ -10,15 +9,17 @@ import { writeFileSync } from "node:fs";
 import { openArchive } from "./archives.ts";
 import {
   careerGrade,
+  championshipRound,
+  type FurthestRoundByYear,
   type ManagerSeason,
-  type PostseasonResults,
 } from "./careers.ts";
 import { getOrAdd } from "./collections.ts";
 import { type CsvRow, readCsv, selectColumns } from "./csv.ts";
 import { dailyLogs, downloadArchives } from "./download.ts";
-import { round } from "./numbers.ts";
+import { roundHalfToEven } from "./numbers.ts";
 import {
-  expectedShare,
+  evenOdds,
+  expectedWinShare,
   type ManagerStint,
   RosterStrength,
   stintKey,
@@ -36,26 +37,18 @@ const rounds: Record<string, number> = {
   lcs: 3,
   worldseries: 4,
 };
-const title = 5;
-/**
- * The forfeited second game in Chicago on July 12, 1979 has no lineup or plays,
- * so both clubs get even odds.
- */
-const forfeit = "CHA197907122";
-/** Average events added to steady ratios of rare events. */
-const priorEvents = 20;
+const forfeitWithoutLineup = "CHA197907122";
+const priorAverageEvents = 20;
 
 type Name = { first: string; last: string; debut: number };
 
-/** Usage totals, kept for each manager and for the league in similar games. */
 function emptyUsage() {
   return {
     games: 0,
     starts: 0,
     battersFaced: 0,
     pinchHitters: 0,
-    /** Games with complete steal and bunt records. */
-    recorded: 0,
+    gamesWithStealsAndBunts: 0,
     attempts: 0,
     bunts: 0,
   };
@@ -67,24 +60,21 @@ function emptyCareer() {
 
 type TeamGame = {
   stint: ManagerStint;
-  /** Games that season under the same DH rule. */
-  league: Usage;
-  recorded: boolean;
+  leagueUnderSameDHRule: Usage;
+  recordsStealsAndBunts: boolean;
 };
 type Decisions = {
   stint: ManagerStint;
   wins: number;
-  /** Decisions with a lineup, and forfeits without one. */
-  played: number;
-  forfeited: number;
+  decisionsWithLineup: number;
+  forfeitsWithoutLineup: number;
 };
 
 function readTable(name: "batting" | "pitching" | "teamstats") {
   return openArchive(name).then((archive) => archive.read(name + ".csv"));
 }
 
-/** Managers whose careers overlap the game's seasons. */
-async function readNames() {
+async function readNamesOfManagersInGameYears() {
   const line = selectColumns("id firstname lastname first_g last_g");
   const archive = await openArchive("biodata");
   const names = new Map<string, Name>();
@@ -111,36 +101,32 @@ async function readGames(earliest: number) {
   const scoring = new Map<number, { games: number; runs: number }>();
   const clubs = new Map<string, { wins: number; games: number }>();
   const decisions = new Map<string, Decisions>();
-  const postseason = new Map<string, PostseasonResults>();
-  const clinchers = new Map<number, string>();
+  const postseason = new Map<string, FurthestRoundByYear>();
+  const latestWorldSeriesWins = new Map<number, string>();
   const active = new Set<string>();
+  const firstInheritedYear = earliest - 1;
 
   for (const row of readCsv(await readTable("teamstats"), line)) {
     const date = row.text(line.date);
     const year = Number(date.slice(0, 4));
-    // The year before the first debut supplies inherited records.
-    const inRange = year >= earliest - 1 && year <= lastYear;
+    const inRange = year >= firstInheritedYear && year <= lastYear;
     if (!inRange || !row.equals(line.stattype, "value")) continue;
     const club = franchise(row.text(line.team));
     const manager = row.text(line.mgr);
-    const wins = row.integer(line.win);
-    const losses = row.integer(line.loss);
+    const wins = row.integerOrZero(line.win);
+    const losses = row.integerOrZero(line.loss);
     const kind = row.text(line.gametype);
     if (kind in rounds) {
       const results = getOrAdd(
         postseason,
         manager,
-        (): PostseasonResults => new Map(),
+        (): FurthestRoundByYear => new Map(),
       );
       results.set(year, Math.max(results.get(year) ?? 0, rounds[kind]));
-      // The last World Series win of the year clinched the title.
-      const winner = date + "/" + manager;
-      if (
-        kind === "worldseries" &&
-        wins &&
-        winner > (clinchers.get(year) ?? "")
-      )
-        clinchers.set(year, winner);
+      const win = date + "/" + manager;
+      const isLatestWin = win > (latestWorldSeriesWins.get(year) ?? "");
+      if (kind === "worldseries" && wins && isLatestWin)
+        latestWorldSeriesWins.set(year, win);
     }
     if (kind !== "regular") continue;
     const record = getOrAdd(clubs, `${year}/${club}`, () => ({
@@ -154,40 +140,51 @@ async function readGames(earliest: number) {
     if (year >= firstYear) active.add(manager);
     const season = getOrAdd(scoring, year, () => ({ games: 0, runs: 0 }));
     season.games++;
-    season.runs += row.integer(line.b_r);
+    season.runs += row.integerOrZero(line.b_r);
 
     const stint = { year, club, manager };
     const decided = getOrAdd(decisions, stintKey(stint), () => ({
       stint,
       wins: 0,
-      played: 0,
-      forfeited: 0,
+      decisionsWithLineup: 0,
+      forfeitsWithoutLineup: 0,
     }));
     const game = row.text(line.gid);
     decided.wins += wins;
-    if (game === forfeit) decided.forfeited++;
-    else decided.played += wins + losses;
+    if (game === forfeitWithoutLineup) decided.forfeitsWithoutLineup++;
+    else decided.decisionsWithLineup += wins + losses;
 
     const career = getOrAdd(careers, manager, emptyCareer);
     career.wins += wins;
     career.losses += losses;
     const designatedHitter = !row.isEmpty(line.start_f10);
-    const league = getOrAdd(leagues, `${year}/${designatedHitter}`, emptyUsage);
-    const recorded = [line.b_sb, line.b_cs, line.b_sh].every(
+    const leagueUnderSameDHRule = getOrAdd(
+      leagues,
+      `${year}/${designatedHitter}`,
+      emptyUsage,
+    );
+    const recordsStealsAndBunts = [line.b_sb, line.b_cs, line.b_sh].every(
       (column) => !row.isEmpty(column),
     );
-    for (const usage of [career, league]) {
+    for (const usage of [career, leagueUnderSameDHRule]) {
       usage.games++;
-      if (!recorded) continue;
-      usage.recorded++;
-      usage.attempts += row.integer(line.b_sb) + row.integer(line.b_cs);
-      usage.bunts += row.integer(line.b_sh);
+      if (!recordsStealsAndBunts) continue;
+      usage.gamesWithStealsAndBunts++;
+      usage.attempts +=
+        row.integerOrZero(line.b_sb) + row.integerOrZero(line.b_cs);
+      usage.bunts += row.integerOrZero(line.b_sh);
     }
-    games.set(gameKey(row, line), { stint, league, recorded });
+    games.set(gameKey(row, line), {
+      stint,
+      leagueUnderSameDHRule,
+      recordsStealsAndBunts,
+    });
   }
 
-  for (const [year, clincher] of clinchers)
-    postseason.get(clincher.split("/")[1])!.set(year, title);
+  for (const [year, clinchingWin] of latestWorldSeriesWins) {
+    const [, champion] = clinchingWin.split("/");
+    postseason.get(champion)!.set(year, championshipRound);
+  }
   return { games, careers, scoring, clubs, decisions, postseason, active };
 }
 
@@ -197,7 +194,6 @@ function gameKey(row: CsvRow, line: { gid: number; team: number }) {
 
 type Games = Awaited<ReturnType<typeof readGames>>;
 
-/** Estimate runs allowed, and add up how long starters were left in. */
 async function readPitching({ games, careers }: Games) {
   const line = selectColumns(
     "gid team p_gs stattype id p_bfp p_h p_d p_t p_hr p_w p_hbp",
@@ -207,18 +203,21 @@ async function readPitching({ games, careers }: Games) {
     if (!row.equals(line.stattype, "value")) continue;
     const game = games.get(gameKey(row, line));
     if (!game) continue;
-    const faced = row.integer(line.p_bfp);
+    const faced = row.integerOrZero(line.p_bfp);
     strength.add(game.stint, row.text(line.id), {
       pa: faced,
-      hits: row.integer(line.p_h),
-      doubles: row.integer(line.p_d),
-      triples: row.integer(line.p_t),
-      homers: row.integer(line.p_hr),
-      walks: row.integer(line.p_w),
-      hitByPitch: row.integer(line.p_hbp),
+      hits: row.integerOrZero(line.p_h),
+      doubles: row.integerOrZero(line.p_d),
+      triples: row.integerOrZero(line.p_t),
+      homers: row.integerOrZero(line.p_hr),
+      walks: row.integerOrZero(line.p_w),
+      hitByPitch: row.integerOrZero(line.p_hbp),
     });
     if (!row.isSet(line.p_gs) || row.isEmpty(line.p_bfp)) continue;
-    for (const usage of [game.league, careers.get(game.stint.manager)!]) {
+    for (const usage of [
+      game.leagueUnderSameDHRule,
+      careers.get(game.stint.manager)!,
+    ]) {
       usage.starts++;
       usage.battersFaced += faced;
     }
@@ -226,7 +225,6 @@ async function readPitching({ games, careers }: Games) {
   return strength;
 }
 
-/** Estimate runs scored, and count pinch hitters. */
 async function readBatting({ games, careers }: Games) {
   const line = selectColumns(
     "gid team ph stattype id b_pa b_h b_d b_t b_hr b_w b_hbp",
@@ -237,28 +235,28 @@ async function readBatting({ games, careers }: Games) {
     const game = games.get(gameKey(row, line));
     if (!game) continue;
     strength.add(game.stint, row.text(line.id), {
-      pa: row.integer(line.b_pa),
-      hits: row.integer(line.b_h),
-      doubles: row.integer(line.b_d),
-      triples: row.integer(line.b_t),
-      homers: row.integer(line.b_hr),
-      walks: row.integer(line.b_w),
-      hitByPitch: row.integer(line.b_hbp),
+      pa: row.integerOrZero(line.b_pa),
+      hits: row.integerOrZero(line.b_h),
+      doubles: row.integerOrZero(line.b_d),
+      triples: row.integerOrZero(line.b_t),
+      homers: row.integerOrZero(line.b_hr),
+      walks: row.integerOrZero(line.b_w),
+      hitByPitch: row.integerOrZero(line.b_hbp),
     });
     if (!row.isSet(line.ph)) continue;
-    game.league.pinchHitters++;
+    game.leagueUnderSameDHRule.pinchHitters++;
     careers.get(game.stint.manager)!.pinchHitters++;
   }
   return strength;
 }
 
-/** What an average manager would have done in the same games. */
-function expectedUsage(games: Games["games"]) {
+function averageManagerUsage(games: Games["games"]) {
   const managers = new Map<
     string,
-    Omit<Usage, "games" | "starts" | "recorded">
+    Omit<Usage, "games" | "starts" | "gamesWithStealsAndBunts">
   >();
-  for (const { stint, league, recorded } of games.values()) {
+  for (const game of games.values()) {
+    const { stint, leagueUnderSameDHRule: league } = game;
     const expected = getOrAdd(managers, stint.manager, () => ({
       battersFaced: 0,
       pinchHitters: 0,
@@ -267,9 +265,9 @@ function expectedUsage(games: Games["games"]) {
     }));
     expected.battersFaced += league.battersFaced / league.starts;
     expected.pinchHitters += league.pinchHitters / league.games;
-    if (!recorded) continue;
-    expected.attempts += league.attempts / league.recorded;
-    expected.bunts += league.bunts / league.recorded;
+    if (!game.recordsStealsAndBunts) continue;
+    expected.attempts += league.attempts / league.gamesWithStealsAndBunts;
+    expected.bunts += league.bunts / league.gamesWithStealsAndBunts;
   }
   return managers;
 }
@@ -279,37 +277,41 @@ function buildHistories(
   batting: RosterStrength,
   pitching: RosterStrength,
 ) {
-  const scored = batting.runsPerGame(scoring);
-  const allowed = pitching.runsPerGame(scoring);
+  const scored = batting.estimateRunsPerGame(scoring);
+  const allowed = pitching.estimateRunsPerGame(scoring);
   const histories = new Map<string, ManagerSeason[]>();
   const inOrder = [...decisions].sort(([a], [b]) => (a < b ? -1 : 1));
-  for (const [key, { stint, wins, played, forfeited }] of inOrder) {
-    const games = played + forfeited;
-    if (!games) continue;
+  for (const [key, decided] of inOrder) {
+    const { stint, wins, decisionsWithLineup, forfeitsWithoutLineup } = decided;
+    const decisions = decisionsWithLineup + forfeitsWithoutLineup;
+    if (!decisions) continue;
     const { year, club, manager } = stint;
     const before = clubs.get(`${year - 1}/${club}`);
     getOrAdd(histories, manager, () => []).push({
       year,
       club,
       wins,
-      games,
-      expected:
-        played * expectedShare(scored.get(key), allowed.get(key)) +
-        forfeited / 2,
-      previous: before?.games ? before.wins / before.games : 0.5,
+      decisions,
+      winsExpectedFromRoster:
+        decisionsWithLineup *
+          expectedWinShare(scored.get(key), allowed.get(key)) +
+        forfeitsWithoutLineup * evenOdds,
+      clubWinRateYearBefore: before?.games
+        ? before.wins / before.games
+        : evenOdds,
     });
   }
   return histories;
 }
 
 async function buildCareers() {
-  const names = await readNames();
+  const names = await readNamesOfManagersInGameYears();
   const earliest = Math.min(...[...names.values()].map(({ debut }) => debut));
   const totals = await readGames(earliest);
   const pitching = await readPitching(totals);
   const batting = await readBatting(totals);
   const histories = buildHistories(totals, batting, pitching);
-  const averages = expectedUsage(totals.games);
+  const averages = averageManagerUsage(totals.games);
 
   const managers = [...totals.active]
     .flatMap((id) => {
@@ -329,20 +331,29 @@ async function buildCareers() {
     const average = averages.get(id)!;
     const perStart = career.battersFaced / career.starts;
     const ratio = (events: number, expected: number) =>
-      round((events + priorEvents) / (expected + priorEvents), 3);
+      roundHalfToEven(
+        (events + priorAverageEvents) / (expected + priorAverageEvents),
+        3,
+      );
     const summary = {
       name: `${first} ${last}`,
       grade: careerGrade(history, totals.postseason.get(id) ?? new Map()),
       games: career.games,
       wins: career.wins,
       losses: career.losses,
-      expectedWins: round(
-        history.reduce((total, season) => total + season.expected, 0),
+      expectedWins: roundHalfToEven(
+        history.reduce(
+          (total, season) => total + season.winsExpectedFromRoster,
+          0,
+        ),
         2,
       ),
-      battersPerStart: round(perStart, 2),
-      pinchHittersPerGame: round(career.pinchHitters / career.games, 2),
-      starterAdjustment: round(
+      battersPerStart: roundHalfToEven(perStart, 2),
+      pinchHittersPerGame: roundHalfToEven(
+        career.pinchHitters / career.games,
+        2,
+      ),
+      starterAdjustment: roundHalfToEven(
         perStart - average.battersFaced / career.games,
         2,
       ),
@@ -350,7 +361,7 @@ async function buildCareers() {
       buntRatio: ratio(career.bunts, average.bunts),
       benchRatio:
         average.pinchHitters && career.pinchHitters
-          ? round(career.pinchHitters / average.pinchHitters, 3)
+          ? roundHalfToEven(career.pinchHitters / average.pinchHitters, 3)
           : 1,
     };
     return [[id, summary] as const];

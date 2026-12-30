@@ -8,15 +8,14 @@ const millisecondsPerDay = 86_400_000;
 const postseason = ["worldseries", "lcs", "divisionseries"];
 type Game = { date: string; id: string; away: string; home: string };
 
-/** Export dated fixtures and historical postseason hosting information. */
 export async function buildCalendar(): Promise<CalendarFile> {
   const archive = await openArchive("teamstats");
   const line = selectColumns("gid date team opp gametype stattype vishome");
   const seasons = new Map<number, Map<string, Game[]>>();
-  // Each home record supplies one game.
   for (const row of readCsv(await archive.read("teamstats.csv"), line)) {
-    if (!row.equals(line.vishome, "h") || !row.equals(line.stattype, "value"))
-      continue;
+    const isAcceptedHomeRecord =
+      row.equals(line.vishome, "h") && row.equals(line.stattype, "value");
+    if (!isAcceptedHomeRecord) continue;
     const kind = row.text(line.gametype);
     if (kind !== "regular" && !postseason.includes(kind)) continue;
     const date = row.text(line.date);
@@ -68,7 +67,6 @@ function sortBy(games: Game[], fields: (game: Game) => string[]) {
   });
 }
 
-/** Count days from January 1. */
 function dayOfYear(date: string) {
   const year = Number(date.slice(0, 4));
   const month = Number(date.slice(4, 6));

@@ -1,26 +1,31 @@
 import { getOrAdd } from "./collections.ts";
 import { sum } from "./numbers.ts";
 
-/** A manager's year with one club. */
 export type ManagerSeason = {
   year: number;
   club: string;
   wins: number;
-  /** Games with a decision. */
-  games: number;
-  /** Wins expected from the roster's estimated runs scored and allowed. */
-  expected: number;
-  /** The club's winning percentage the year before. */
-  previous: number;
+  decisions: number;
+  winsExpectedFromRoster: number;
+  clubWinRateYearBefore: number;
 };
-/** The furthest postseason round reached each year, with 5 for a title. */
-export type PostseasonResults = Map<number, number>;
-type SeasonRecord = Pick<ManagerSeason, "wins" | "games" | "expected">;
+export const championshipRound = 5;
+export type FurthestRoundByYear = Map<number, number>;
+type SeasonRecord = Pick<
+  ManagerSeason,
+  "wins" | "decisions" | "winsExpectedFromRoster"
+>;
 
 const fullSeason = 162;
-/** Neutral decisions added to career totals to steady short careers. */
-const priorGames = 324;
-const roundPoints = [0, 0.25, 0.5, 1, 2, 4];
+const priorNeutralDecisions = 324;
+const maximumDeficitPerSeason = 8;
+const rebuildingYears = 2;
+const rebuildingPenaltyShare = 0.5;
+const peakYears = 5;
+const winsInFullPeak = 50;
+const decisionsInFullCareer = 1620;
+const creditPerExtraWinningClub = 0.2;
+const pointsByRound = [0, 0.25, 0.5, 1, 2, 4];
 const weights = {
   results: 35,
   improvement: 25,
@@ -29,37 +34,46 @@ const weights = {
   longevity: 5,
 };
 
-/** Five signals on a common -1 to 1 scale, with zero neutral. */
 export function careerFactors(
   history: ManagerSeason[],
-  playoffs: PostseasonResults,
+  playoffs: FurthestRoundByYear,
 ): Record<keyof typeof weights, number> {
   const tenures = followTenures(history);
-  const games = sum(history.map((season) => season.games));
-  const surplus = sum(tenures.map(rosterSurplus));
-  const later = tenures.filter(({ season, start }) => season.year > start);
-  const growth = sum(later.map(improvement));
-  const growthGames = sum(later.map(({ season }) => season.games));
-  // A projected 97-win roster should reach the division series.
-  const playoffTarget = sum(
-    history.map(
-      ({ games, expected }) =>
-        Math.max(0, 0.2 * games + 3 * (expected - games / 2)) / fullSeason,
-    ),
+  const decisions = sum(history.map((season) => season.decisions));
+  const surplus = sum(tenures.map(winsAboveRoster));
+  const later = tenures.filter(
+    ({ season, tenureStart }) => season.year > tenureStart,
   );
-  const points = sum([...playoffs.values()].map((round) => roundPoints[round]));
+  const growth = sum(later.map(winsAboveInherited));
+  const growthDecisions = sum(later.map(({ season }) => season.decisions));
+  const pointsExpected = sum(history.map(postseasonPointsExpectedFromRoster));
+  const points = sum(
+    [...playoffs.values()].map((round) => pointsByRound[round]),
+  );
   return {
-    results: bounded((fullSeason * surplus) / (games + priorGames) / 4),
-    improvement: bounded(growth / (growthGames + priorGames) / 0.07),
-    postseason: bounded((points - playoffTarget) / 5),
-    peak: bounded(bestStretch(poolBy(history, (season) => season.year))),
+    results: clampToUnitScale(
+      (fullSeason * surplus) / (decisions + priorNeutralDecisions) / 4,
+    ),
+    improvement: clampToUnitScale(
+      growth / (growthDecisions + priorNeutralDecisions) / 0.07,
+    ),
+    postseason: clampToUnitScale((points - pointsExpected) / 5),
+    peak: clampToUnitScale(peak(poolBy(history, (season) => season.year))),
     longevity: longevity(history),
   };
 }
 
+function postseasonPointsExpectedFromRoster({
+  decisions,
+  winsExpectedFromRoster,
+}: ManagerSeason) {
+  const winsAboveEven = winsExpectedFromRoster - decisions / 2;
+  return Math.max(0, 0.2 * decisions + 3 * winsAboveEven) / fullSeason;
+}
+
 export function careerGrade(
   history: ManagerSeason[],
-  playoffs: PostseasonResults,
+  playoffs: FurthestRoundByYear,
 ) {
   const factors = careerFactors(history, playoffs);
   const score = sum(
@@ -74,43 +88,47 @@ export function careerGrade(
   return "F";
 }
 
-/** A season with the year the manager took over and the record they inherited. */
-type TenureSeason = { season: ManagerSeason; start: number; inherited: number };
+type TenureSeason = {
+  season: ManagerSeason;
+  tenureStart: number;
+  inheritedWinRate: number;
+};
 
 function followTenures(history: ManagerSeason[]) {
   const latest = new Map<string, TenureSeason>();
   return history.map((season): TenureSeason => {
     const last = latest.get(season.club);
-    // A year away from the club starts a new tenure.
-    const continues = last && season.year <= last.season.year + 1;
+    const stayedWithClub = last && season.year <= last.season.year + 1;
     const tenure = {
       season,
-      start: continues ? last.start : season.year,
-      inherited: continues ? last.inherited : season.previous,
+      tenureStart: stayedWithClub ? last.tenureStart : season.year,
+      inheritedWinRate: stayedWithClub
+        ? last.inheritedWinRate
+        : season.clubWinRateYearBefore,
     };
     latest.set(season.club, tenure);
     return tenure;
   });
 }
 
-/** Wins beyond what the roster should have managed. */
-function rosterSurplus({ season, start, inherited }: TenureSeason) {
-  const { wins, expected, games, year } = season;
-  // Limit one disastrous season's influence and ease the first two years of a
-  // rebuild. Positive surprises still count in full.
-  const surplus = Math.max(wins - expected, (-8 * games) / fullSeason);
-  const rebuilding = inherited < 0.5 && year - start < 2;
-  return surplus < 0 && rebuilding ? surplus * 0.5 : surplus;
+function winsAboveRoster(tenure: TenureSeason) {
+  const { season, tenureStart, inheritedWinRate } = tenure;
+  const { wins, winsExpectedFromRoster, decisions, year } = season;
+  const largestDeficit = (-maximumDeficitPerSeason * decisions) / fullSeason;
+  const surplus = Math.max(wins - winsExpectedFromRoster, largestDeficit);
+  const isRebuilding =
+    inheritedWinRate < 0.5 && year - tenureStart < rebuildingYears;
+  return surplus < 0 && isRebuilding
+    ? surplus * rebuildingPenaltyShare
+    : surplus;
 }
 
-/** Wins beyond the record the manager inherited. */
-function improvement({ season, inherited }: TenureSeason) {
-  const { wins, expected, games } = season;
-  // Discount rebounds from unusually weak inherited records.
-  const baseline = Math.max(inherited, (0.5 + inherited) / 2);
-  // Give no credit below the inherited bar, but forgive declines attributable
-  // to a weaker roster.
-  return Math.max(wins - baseline * games, Math.min(0, wins - expected));
+function winsAboveInherited({ season, inheritedWinRate }: TenureSeason) {
+  const { wins, winsExpectedFromRoster, decisions } = season;
+  const naturalRebound = (0.5 + inheritedWinRate) / 2;
+  const winRateToBeat = Math.max(inheritedWinRate, naturalRebound);
+  const shortfallAgainstRoster = Math.min(0, wins - winsExpectedFromRoster);
+  return Math.max(wins - winRateToBeat * decisions, shortfallAgainstRoster);
 }
 
 function poolBy<Key>(
@@ -121,52 +139,53 @@ function poolBy<Key>(
   for (const season of history) {
     const record = getOrAdd(pooled, key(season), () => ({
       wins: 0,
-      games: 0,
-      expected: 0,
+      decisions: 0,
+      winsExpectedFromRoster: 0,
     }));
     record.wins += season.wins;
-    record.games += season.games;
-    record.expected += season.expected;
+    record.decisions += season.decisions;
+    record.winsExpectedFromRoster += season.winsExpectedFromRoster;
   }
   return pooled;
 }
 
-/** The best five consecutive years, or the whole of a shorter career. */
-function bestStretch(seasons: Map<number, SeasonRecord>) {
+function peak(seasons: Map<number, SeasonRecord>) {
   const first = Math.min(...seasons.keys());
   const last = Math.max(...seasons.keys());
-  const span = Math.min(5, last - first + 1);
+  const span = Math.min(peakYears, last - first + 1);
   let best = -1;
   for (let end = first + span - 1; end <= last; end++) {
     const stretch = [...seasons]
       .filter(([year]) => year > end - span && year <= end)
       .map(([, record]) => record);
     if (!stretch.length) continue;
-    const games = sum(stretch.map((record) => record.games));
+    const decisions = sum(stretch.map((record) => record.decisions));
     const wins = sum(stretch.map((record) => record.wins));
-    const expected = sum(stretch.map((record) => record.expected));
-    // Pad incomplete stretches with average results.
-    best = Math.max(best, (wins - (games / 2 + expected) / 2) / 50);
+    const fromRoster = sum(
+      stretch.map((record) => record.winsExpectedFromRoster),
+    );
+    const winsToBeat = (decisions / 2 + fromRoster) / 2;
+    best = Math.max(best, (wins - winsToBeat) / winsInFullPeak);
   }
   return best;
 }
 
-/** Ten winning seasons, with credit for winning at more than one club. */
 function longevity(history: ManagerSeason[]) {
-  const isWinning = ({ wins, games }: SeasonRecord) => wins > games / 2;
+  const isWinning = ({ wins, decisions }: SeasonRecord) => wins > decisions / 2;
   const winningYears = [
     ...poolBy(history, (season) => season.year).values(),
   ].filter(isWinning);
   const winningClubs = [
     ...poolBy(history, (season) => season.club).values(),
-  ].filter((club) => club.games >= fullSeason && isWinning(club));
+  ].filter((club) => club.decisions >= fullSeason && isWinning(club));
   return Math.min(
     1,
-    sum(winningYears.map((record) => record.games)) / 1620 +
-      0.2 * Math.max(0, winningClubs.length - 1),
+    sum(winningYears.map((record) => record.decisions)) /
+      decisionsInFullCareer +
+      creditPerExtraWinningClub * Math.max(0, winningClubs.length - 1),
   );
 }
 
-function bounded(value: number) {
+function clampToUnitScale(value: number) {
   return Math.max(-1, Math.min(1, value));
 }

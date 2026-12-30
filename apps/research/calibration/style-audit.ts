@@ -1,6 +1,5 @@
 /**
- * Forward test of pitching styles against a binary batter/pitcher odds baseline.
- * Each season is predicted from the four before it.
+ * Test how well pitching styles predict the next season, beyond player odds.
  *
  * --contact    Test home runs per contact and hits per non-homer in play
  * --hr-per-pa  Check home runs per completed plate appearance
@@ -16,6 +15,7 @@ import {
   firstCompleteYear,
   getOrAdd,
   lastYear,
+  matchupOdds,
   type PitchSeason,
   playerProfiles,
   poolPitchSeasons,
@@ -35,13 +35,12 @@ const plateTests: Tests = {
   K: { event: "K", opportunity: "pa", priors: platePriors },
   BB: { event: "BB", opportunity: "pa", priors: platePriors },
 };
-// Separate homers from hits in play so a change to the strikeout or walk rate
-// cannot masquerade as an improvement in contact outcomes.
+// Conditioning on contact keeps strikeout and walk changes out of these results.
 const contactTests: Tests = {
-  HR: { event: "HR", opportunity: "contact", priors: homerPriors },
+  HR: { event: "HR", opportunity: "fairContact", priors: homerPriors },
   hit: {
-    event: "hitsInPlay",
-    opportunity: "inPlay",
+    event: "nonHomerHits",
+    opportunity: "nonHomerContact",
     priors: { hitter: 450, pitcher: 900 },
   },
 };
@@ -60,7 +59,6 @@ function emptyScore() {
   };
 }
 
-/** Compare predictions with and without style adjustments on a new season. */
 function score(history: PitchSeason, season: PitchSeason, test: StyleEvent) {
   const { event, opportunity } = test;
   const styles = profileStyles(playerProfiles("pitchers", history.pitchers));
@@ -78,7 +76,7 @@ function score(history: PitchSeason, season: PitchSeason, test: StyleEvent) {
     const style = styles.get(pitcher);
     if (!opportunities || !response || !style) continue;
     const adjustment = response[style] ?? 0;
-    const baseline = odds.hitters.get(hitter)! * odds.pitchers.get(pitcher)!;
+    const baseline = matchupOdds(odds, hitter, pitcher);
     const adjusted = baseline * Math.exp(adjustment);
     const before = baseline / (1 + baseline);
     const after = adjusted / (1 + adjusted);

@@ -15,17 +15,13 @@ import type { AnnualLine, SplitCounts } from "../ratings/inputs.ts";
 import { codes } from "../teams.ts";
 import { schedule } from "./schedule.ts";
 
-// Invented leagues in the same shape as the files the Retrosheet import writes.
-// Real clubs and years keep the schedule and playoff rules honest. Players and
-// statistics are made up, and every run produces the same numbers.
 const firstYear = 1895;
 const lastYear = 2026;
 const franchises: string[] = [...codes, "BLN", "CL4", "LS3"];
 const careerLength = 10;
 const startsPerSeason = 60;
 
-// Eight fielders, the DH, then a bench covering every position.
-const fielding = [
+const fielders = [
   ["C"],
   ["1B"],
   ["2B"],
@@ -34,13 +30,11 @@ const fielding = [
   ["OF"],
   ["OF"],
   ["OF"],
-  ["1B"],
-  ["C"],
-  ["2B", "3B", "SS"],
-  ["OF"],
-  ["1B", "3B"],
 ];
-const regulars = 9;
+const designatedHitter = ["1B"];
+const bench = [["C"], ["2B", "3B", "SS"], ["OF"], ["1B", "3B"]];
+const fielding = [...fielders, designatedHitter, ...bench];
+const regulars = fielders.length + 1;
 const substitutes: Record<number, number> = {
   0: 9,
   1: 12,
@@ -54,6 +48,11 @@ const substitutes: Record<number, number> = {
 };
 const starterCount = 7;
 const relieverCount = 10;
+const defaultClub = "LAD";
+const edgeToReachLaterRounds = 0.15;
+const clubWithTwoWayPlayer = "LAA";
+const batter = 0;
+const homePlate = 4;
 const firstStarter = 20;
 const firstReliever = 40;
 
@@ -86,17 +85,18 @@ function leagueRates(year: number) {
 }
 type Skill = ReturnType<typeof leagueRates>;
 
-// Each roster slot turns over every ten years, at a different time from its
-// neighbors. Every fourth player is traded to a paired club in mid-career.
 function occupant(team: string, slot: number, year: number) {
-  const elapsed = year - 1880 + ((slot * 3) % careerLength);
+  const staggeredStart = (slot * 3) % careerLength;
+  const elapsed = year - 1880 + staggeredStart;
   const index = franchises.indexOf(team);
-  const partner = franchises[index ^ 1];
-  const traded =
-    slot % 4 === 1 &&
-    elapsed % careerLength >= careerLength / 2 &&
-    members(year).includes(partner);
-  const origin = traded ? index ^ 1 : index;
+  const pairedIndex = index ^ 1;
+  const isTradedMidCareer = slot % 4 === 1;
+  const isLateInCareer = elapsed % careerLength >= careerLength / 2;
+  const arrivedByTrade =
+    isTradedMidCareer &&
+    isLateInCareer &&
+    members(year).includes(franchises[pairedIndex]);
+  const origin = arrivedByTrade ? pairedIndex : index;
   return (
     (origin + 1) * 100_000 + slot * 100 + Math.floor(elapsed / careerLength)
   );
@@ -144,8 +144,7 @@ function stealDefense(random: () => number, prior: number): StealDefense {
   };
 }
 
-// These describe a player's whole decade, so every club and role shares them.
-function running(id: number, decade: number, catcher: boolean) {
+function runningInDecade(id: number, decade: number, catcher: boolean) {
   const random = seeded(id * 7 + decade);
   const attempts = Math.floor(random() ** 3 * 120);
   const stolen = Math.round(attempts * (0.55 + 0.35 * random()));
@@ -178,8 +177,7 @@ function annualLine(
   const pitcher = role !== "bat" || !!options.pitcherBatting;
   const { name, hand, skill } = person(id, pitcher);
   const league = leagueRates(year);
-  // The default club is strong enough to reach the later playoff rounds.
-  const edge = team === "LAD" ? 0.15 : 0;
+  const edge = team === defaultClub ? edgeToReachLaterRounds : 0;
   function rates(side: "L" | "R") {
     const same = hand === side || (hand === "B" && side === "R");
     const result = { ...league };
@@ -202,7 +200,11 @@ function annualLine(
     (n, i) => n + splits[1][i],
   );
   const decade = Math.floor(year / 10) * 10;
-  const { tendencies, holdRunners } = running(id, decade, !!options.catcher);
+  const { tendencies, holdRunners } = runningInDecade(
+    id,
+    decade,
+    !!options.catcher,
+  );
   const base = {
     year,
     name,
@@ -233,10 +235,11 @@ function club(team: string, year: number, pitchersBat: boolean) {
   const starters = Array.from({ length: starterCount }, (_, i) =>
     occupant(team, firstStarter + i, year),
   );
-  // One club carries a player who both starts and bats every day.
-  const twoWay = team === "LAA" && year >= 2010;
+  const hasTwoWayPlayer = team === clubWithTwoWayPlayer && year >= 2010;
   const hitters = fielding.map((_, slot) =>
-    twoWay && slot === regulars - 1 ? starters[0] : occupant(team, slot, year),
+    hasTwoWayPlayer && slot === regulars - 1
+      ? starters[0]
+      : occupant(team, slot, year),
   );
   for (const [slot, id] of hitters.entries()) {
     const pa = Math.round((slot < regulars ? 610 - slot * 15 : 260) * share);
@@ -266,7 +269,6 @@ function club(team: string, year: number, pitchersBat: boolean) {
   const relievers = Array.from({ length: relieverCount }, (_, i) =>
     occupant(team, firstReliever + i, year),
   );
-  // The last starter also works in relief.
   for (const [i, id] of [...relievers, starters.at(-1)!].entries()) {
     const games = Math.max(4, Math.round((64 - i * 4) * share));
     lines.push(
@@ -342,8 +344,9 @@ function compileCards(lines: AnnualLine[], decade: number) {
   const scorebook: Record<string, object> = {};
   for (const [key, rows] of groups) {
     const [first] = rows;
-    // Pitchers' own batting lines never qualify for a card.
-    if (first.role === "bat" && rows.every((r) => r.pa < 80)) continue;
+    const isPitcherBatting =
+      first.role === "bat" && rows.every((r) => r.pa < 80);
+    if (isPitcherBatting) continue;
     const total = (value: (row: AnnualLine) => number) => sum(rows, value);
     cards.push({
       decade,
@@ -371,13 +374,13 @@ function compileCards(lines: AnnualLine[], decade: number) {
             holds: total((r) => r.holds),
           }),
     });
+    const hasUnclassifiedRuns = decade < 1910;
     scorebook[key] = {
       ab: total((r) => column(r, 8)),
       sf: total((r) => column(r, 9)),
       hbp: total((r) => r.HBP),
       outs: first.role === "bat" ? 0 : total(outs),
-      // Early box scores often leave runs unclassified.
-      er: decade < 1910 ? null : total(earnedRuns),
+      er: hasUnclassifiedRuns ? null : total(earnedRuns),
     };
   }
   return { cards, scorebook };
@@ -421,35 +424,37 @@ function postseasonHosts(year: number) {
   return hosts;
 }
 
-// Runner indices are 0 for the batter and 1–3 for the occupied bases.
+type BaseReachedByRunner = Record<number, number>;
+
 function transitions() {
   const tables: TransitionData = {};
   for (let state = 0; state < 24; state++) {
     const before = Math.floor(state / 8);
     const on = [1, 2, 3].filter((base) => state & (1 << (base - 1)));
     const has = (base: number) => on.includes(base);
-    // Moves map each surviving player to a base, with four meaning a run.
     function play(
       count: number,
       added: number,
-      moves: Record<number, number>,
+      moves: BaseReachedByRunner,
       tag = "",
     ): TransitionData[string][number] {
       if (before + added >= 3)
         return [count, 3 - before, [-1, -1, -1], [], 0, tag];
       const destinations = [-1, -1, -1];
       const scored: number[] = [];
-      for (const player of [3, 2, 1, 0]) {
+      for (const player of [3, 2, 1, batter]) {
         const base = moves[player];
         if (base === undefined) continue;
-        if (base === 4) scored.push(player);
+        if (base === homePlate) scored.push(player);
         else destinations[base - 1] = player;
       }
       const rbi = tag === "wp" || tag === "gdp" ? 0 : scored.length;
       return [count, added, destinations, scored, rbi, tag];
     }
     const advance = (move: (base: number) => number) =>
-      Object.fromEntries(on.map((base) => [base, Math.min(4, move(base))]));
+      Object.fromEntries(
+        on.map((base) => [base, Math.min(homePlate, move(base))]),
+      );
     const hold = advance((base) => base);
     const up = advance((base) => base + 1);
 
@@ -467,12 +472,18 @@ function transitions() {
     if (on.length) run.push(play(100, 0, up, "wp"));
 
     const singles = [
-      play(400, 0, { ...advance((b) => (b === 1 ? 2 : 4)), 0: 1 }),
-      play(300, 0, { ...up, 0: 1 }),
+      play(400, 0, {
+        ...advance((b) => (b === 1 ? 2 : homePlate)),
+        [batter]: 1,
+      }),
+      play(300, 0, { ...up, [batter]: 1 }),
     ];
     if (has(1))
       singles.push(
-        play(200, 0, { ...advance((b) => (b === 1 ? 3 : 4)), 0: 1 }),
+        play(200, 0, {
+          ...advance((b) => (b === 1 ? 3 : homePlate)),
+          [batter]: 1,
+        }),
       );
 
     const grounders = [play(600, 1, hold)];
@@ -485,15 +496,19 @@ function transitions() {
       }
     }
     const flies = [play(700, 1, hold)];
-    if (has(3) && before < 2) flies.push(play(400, 1, { ...hold, 3: 4 }, "sf"));
+    if (has(3) && before < 2)
+      flies.push(play(400, 1, { ...hold, 3: homePlate }, "sf"));
 
     Object.assign(tables, {
       [state + ":run"]: run,
       [state + ":K"]: [play(1000, 1, hold)],
       [state + ":1B"]: singles,
       [state + ":2B"]: [
-        play(600, 0, { ...advance((b) => (b === 1 ? 3 : 4)), 0: 2 }),
-        play(400, 0, { ...advance(() => 4), 0: 2 }),
+        play(600, 0, {
+          ...advance((b) => (b === 1 ? 3 : homePlate)),
+          [batter]: 2,
+        }),
+        play(400, 0, { ...advance(() => homePlate), [batter]: 2 }),
       ],
       [state + ":GO"]: grounders,
       [state + ":FO"]: flies,
@@ -519,7 +534,6 @@ function runningTables(decade: number) {
       ]),
     ) as Rates;
   });
-  // The later rules favor runners, but both periods add up to the full table.
   const period = (share: (count: number) => number): TransitionData =>
     Object.fromEntries(
       Object.entries(tables)
@@ -532,11 +546,16 @@ function runningTables(decade: number) {
           ),
         ]),
     );
-  const early = (count: number) =>
-    Math.floor(count * (count > 1000 ? 0.5 : 0.4));
+  const countBefore2023 = (count: number) => {
+    const isRunnerEvent = count <= 1000;
+    return Math.floor(count * (isRunnerEvent ? 0.4 : 0.5));
+  };
   const runnerPeriods: RunningProfile["runnerPeriods"] =
     decade === 2020
-      ? { before2023: period(early), since2023: period((n) => n - early(n)) }
+      ? {
+          before2023: period(countBefore2023),
+          since2023: period((count) => count - countBefore2023(count)),
+        }
       : undefined;
   return { actual: {}, tables, situations, runnerPeriods };
 }

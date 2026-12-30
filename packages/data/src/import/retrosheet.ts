@@ -6,7 +6,7 @@
  * "www.retrosheet.org".
  */
 import { buildCalendar } from "./calendar.ts";
-import { removeDailyLogs, splitDailyLogs } from "./daily-logs.ts";
+import { removeTemporaryDailyLogs, splitDailyLogs } from "./daily-logs.ts";
 import { buildDecade } from "./decade.ts";
 import { downloadEverything } from "./download.ts";
 import { writeSource } from "./output.ts";
@@ -32,4 +32,4 @@ for (const decade of allDecades) {
   writeSource(`${decade}s`, file);
   console.log(decade, file.cards.length, "cards");
 }
-removeDailyLogs();
+removeTemporaryDailyLogs();

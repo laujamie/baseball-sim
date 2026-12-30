@@ -10,14 +10,11 @@ export function multiply(a: number[][], b: number[][]) {
   );
 }
 
-/** Gauss-Jordan elimination with partial pivoting. */
-export function invert(matrix: number[][]) {
+export function invertByGaussJordan(matrix: number[][]) {
   const size = matrix.length;
-  // Reduce the left half to the identity. The right half becomes the inverse.
-  const rows = matrix.map((row, i) => [
-    ...row,
-    ...row.map((_, j) => (i === j ? 1 : 0)),
-  ]);
+  const identityRow = (i: number) =>
+    Array.from({ length: size }, (_, j) => (i === j ? 1 : 0));
+  const rows = matrix.map((row, i) => [...row, ...identityRow(i)]);
   for (let column = 0; column < size; column++) {
     let best = column;
     for (let i = column + 1; i < size; i++) {
@@ -34,5 +31,6 @@ export function invert(matrix: number[][]) {
       rows[i] = rows[i].map((value, j) => value - factor * rows[column][j]);
     }
   }
-  return rows.map((row) => row.slice(size));
+  const inverse = rows.map((row) => row.slice(size));
+  return inverse;
 }

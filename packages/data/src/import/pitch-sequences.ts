@@ -3,18 +3,31 @@ import type { Archive } from "./archives.ts";
 import { type CsvRow, selectColumns } from "./csv.ts";
 import { readPlays } from "./plays.ts";
 
-/** Columns available on every row from `readPitchedAppearances`. */
 export const appearance = selectColumns(
   "gid event gametype pa iw pitches batter pitcher k walk hbp",
   "single double triple hr bunt xi hittype othout",
 );
 
-/** A pitch and the count it was thrown in, as balls × 3 + strikes. */
+export type ByCount<Value> = Value[];
 type CountedPitch = { count: number; pitch: Pitch };
 
-// Group pitchouts and bunt attempts with their corresponding pitch outcomes.
-// Pickoffs, runner markers, blocked-pitch markers and no-pitch codes are dropped.
-const ignored = new Set("+*.123>N");
+function countIndex(balls: number, strikes: number) {
+  return balls * 3 + strikes;
+}
+
+const pickoffsAndMarkers = new Set("+*.123>N");
+const retrosheetCode = {
+  pitchout: "P",
+  automaticBall: "V",
+  automaticStrike: "A",
+  swingOnPitchout: "Q",
+  missedBunt: "M",
+  foulTip: "T",
+  foulTipOnBunt: "O",
+  fouledPitchout: "R",
+  pitchoutInPlay: "Y",
+  foulBunt: "L",
+} as const;
 const outcomes: Record<string, Pitch> = {
   B: "B",
   C: "C",
@@ -22,32 +35,30 @@ const outcomes: Record<string, Pitch> = {
   F: "F",
   X: "X",
   H: "H",
-  P: "B", // Pitchout
-  V: "B", // Automatic ball
-  A: "C", // Automatic strike
-  Q: "S", // Swing on pitchout
-  M: "S", // Missed bunt
-  T: "S", // Foul tip
-  O: "S", // Foul tip on bunt
-  R: "F", // Fouled pitchout
-  Y: "X", // Pitchout put in play
+  [retrosheetCode.pitchout]: "B",
+  [retrosheetCode.automaticBall]: "B",
+  [retrosheetCode.automaticStrike]: "C",
+  [retrosheetCode.swingOnPitchout]: "S",
+  [retrosheetCode.missedBunt]: "S",
+  [retrosheetCode.foulTip]: "S",
+  [retrosheetCode.foulTipOnBunt]: "S",
+  [retrosheetCode.fouledPitchout]: "F",
+  [retrosheetCode.pitchoutInPlay]: "X",
 };
-const foulBunt = "L";
 
-/** Replay a pitch sequence. Returns nothing if it is unknown or unfinished. */
-export function decodePitches(sequence: string) {
+export function decodePitches(sequence: string): CountedPitch[] | undefined {
   let balls = 0;
   let strikes = 0;
   let finished = false;
   const pitches: CountedPitch[] = [];
   for (const code of sequence) {
-    if (ignored.has(code)) continue;
+    if (pickoffsAndMarkers.has(code)) continue;
     if (finished) return;
-    // A foul bunt with two strikes is a strikeout.
-    const twoStrikeFoul = strikes === 2 ? "S" : "F";
-    const pitch = code === foulBunt ? twoStrikeFoul : outcomes[code];
+    const foulBuntOutcome = strikes === 2 ? "S" : "F";
+    const pitch =
+      code === retrosheetCode.foulBunt ? foulBuntOutcome : outcomes[code];
     if (!pitch) return;
-    pitches.push({ count: balls * 3 + strikes, pitch });
+    pitches.push({ count: countIndex(balls, strikes), pitch });
     if (pitch === "B") balls++;
     else if (pitch === "C" || pitch === "S") strikes++;
     else if (pitch === "F") strikes = Math.min(2, strikes + 1);
@@ -56,24 +67,21 @@ export function decodePitches(sequence: string) {
   if (finished) return pitches;
 }
 
-/**
- * Read completed regular-season plate appearances whose pitches are known and
- * agree with the scored result. Intentional walks are left out.
- */
 export async function readPitchedAppearances(archive: Archive, year: number) {
   return withPitches(await readPlays(archive, year, appearance));
 }
 
 function* withPitches(plays: Iterable<CsvRow>) {
   for (const row of plays) {
-    // Runner-only rows can repeat the prefix of the completed appearance.
     const completed =
       row.equals(appearance.gametype, "regular") && row.isSet(appearance.pa);
-    if (!completed || row.isSet(appearance.iw)) continue;
+    const isIntentionalWalk = row.isSet(appearance.iw);
+    if (!completed || isIntentionalWalk) continue;
     const pitches = decodePitches(row.text(appearance.pitches));
     if (!pitches) continue;
     const last = pitches[pitches.length - 1].pitch;
-    if (possibleEndings(row).includes(last)) yield { row, pitches, last };
+    const agreesWithResult = possibleEndings(row).includes(last);
+    if (agreesWithResult) yield { row, pitches, last };
   }
 }
 
@@ -84,9 +92,8 @@ function possibleEndings(row: CsvRow) {
   return "X";
 }
 
-/** Fair contact excludes bunts and interference. */
 export function isFairContact(row: CsvRow, last: Pitch) {
-  return (
-    last === "X" && !row.isSet(appearance.bunt) && !row.isSet(appearance.xi)
-  );
+  const isBunt = row.isSet(appearance.bunt);
+  const isInterference = row.isSet(appearance.xi);
+  return last === "X" && !isBunt && !isInterference;
 }

@@ -38,7 +38,7 @@ test("numbers treat blanks as zero and reject other text", () => {
   const columns = selectColumns("n");
   const values = (text: string) =>
     Array.from(readCsv(Buffer.from(text), columns), (row) =>
-      row.integer(columns.n),
+      row.integerOrZero(columns.n),
     );
   assert.deepEqual(values("n,x\n12,\n,\n-3,\n"), [12, 0, -3]);
   assert.throws(() => values("n\n?\n"), /Expected a number, found \?/);

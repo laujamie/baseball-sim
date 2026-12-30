@@ -19,7 +19,6 @@ import { blendSlots, type Slot } from "./workload-slots.ts";
 
 const roles = { bat: lineupSize, sp: rotationSize, rp: bullpenSize };
 
-/** Blend every club's players into a full lineup, rotation and bullpen. */
 function blendClubs(decade: number) {
   const clubs = new Map<string, AnnualLine[]>();
   for (const line of readSource(`${decade}s`).history)
@@ -27,15 +26,19 @@ function blendClubs(decade: number) {
   return (year: number, team: string) => {
     const players = clubs.get(year + team);
     if (!players) throw Error("Missing club " + year + " " + team);
-    // Starters and relievers cannot share a name. Hitters can match either.
-    const staff = new Set<string>();
-    const blend = (role: keyof typeof roles) =>
+    const usedHitterNames = new Set<string>();
+    const usedPitcherNames = new Set<string>();
+    const blend = (role: keyof typeof roles, usedNames: Set<string>) =>
       blendSlots(
         players.filter((player) => player.role === role),
         roles[role],
-        role === "bat" ? new Set() : staff,
+        usedNames,
       );
-    return { bat: blend("bat"), sp: blend("sp"), rp: blend("rp") };
+    return {
+      bat: blend("bat", usedHitterNames),
+      sp: blend("sp", usedPitcherNames),
+      rp: blend("rp", usedPitcherNames),
+    };
   };
 }
 

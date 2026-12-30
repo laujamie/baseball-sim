@@ -1,45 +1,55 @@
 import { pitcherStyles, type PitchProfile } from "@eras/engine";
 import { getOrAdd } from "./collections.ts";
-import { round } from "./numbers.ts";
+import { roundHalfToEven } from "./numbers.ts";
 import type { Matchup, PitchLine, ResultLine } from "./pitch-season.ts";
 
 export type PitcherStyle = (typeof pitcherStyles)[number];
 export type StyleResponses = Partial<Record<PitcherStyle, number>>;
-/** An outcome, the opportunities it is measured against, and their priors. */
 export type StyleEvent = {
   event: keyof ResultLine;
   opportunity: keyof ResultLine;
   priors: { hitter: number; pitcher: number };
 };
 
-/** Information added to keep noisy splits close to neutral. */
-const priorInformation = 500;
+const priorNeutralInformation = 500;
+const notableDeparture: Record<PitcherStyle, number> = {
+  whiff: 0.18,
+  called: 0.12,
+  ground: 0.12,
+  fly: 0.12,
+  control: 0.05,
+  contact: 0.1,
+};
 
-/**
- * Pick a pitcher's most distinctive trait. Departures from the decade's mix are
- * scaled so rare outcomes can compete with common ones. These are descriptive
- * labels, not pitch types.
- */
-export function pitcherStyle(profile: PitchProfile): PitcherStyle {
-  const scores: Record<PitcherStyle, number> = {
-    whiff: (profile.S - 1) / 0.18,
-    called: (profile.C - 1) / 0.12,
-    ground: (profile.ground - 1) / 0.12,
-    fly: (profile.fly - 1) / 0.12,
-    control: (1 - profile.B) / 0.05,
-    contact: (profile.X - 1) / 0.1,
+export function mostDistinctiveStyle(profile: PitchProfile): PitcherStyle {
+  const departures: Record<PitcherStyle, number> = {
+    whiff: profile.S - 1,
+    called: profile.C - 1,
+    ground: profile.ground - 1,
+    fly: profile.fly - 1,
+    control: 1 - profile.B,
+    contact: profile.X - 1,
   };
+  const distinctiveness = (style: PitcherStyle) =>
+    departures[style] / notableDeparture[style];
   return pitcherStyles.reduce((best, style) =>
-    scores[style] > scores[best] ? style : best,
+    distinctiveness(style) > distinctiveness(best) ? style : best,
   );
 }
 
 export type BaselineOdds = {
   hitters: Map<string, number>;
-  pitchers: Map<string, number>;
+  pitchersRelativeToLeague: Map<string, number>;
 };
 
-/** Multiply a hitter's odds by a pitcher's to predict their matchup. */
+export function matchupOdds(
+  { hitters, pitchersRelativeToLeague }: BaselineOdds,
+  hitter: string,
+  pitcher: string,
+) {
+  return hitters.get(hitter)! * pitchersRelativeToLeague.get(pitcher)!;
+}
+
 export function baselineOdds(
   players: Record<"hitters" | "pitchers", Map<string, PitchLine>>,
   { event, opportunity, priors }: StyleEvent,
@@ -58,8 +68,7 @@ export function baselineOdds(
   const leagueOdds = league / (1 - league);
   return {
     hitters: mapValues(players.hitters, (line) => odds(line, priors.hitter)),
-    // A pitcher's odds are relative to the league.
-    pitchers: mapValues(
+    pitchersRelativeToLeague: mapValues(
       players.pitchers,
       (line) => odds(line, priors.pitcher) / leagueOdds,
     ),
@@ -73,19 +82,22 @@ function mapValues<Value, Result>(
   return new Map(Array.from(map, ([key, value]) => [key, change(value)]));
 }
 
-/** Results above expectation, and how much evidence they rest on. */
-type Residual = { difference: number; information: number };
-const noResidual = (): Residual => ({ difference: 0, information: 0 });
+type Residual = { eventsAboveExpected: number; information: number };
+const noResidual = (): Residual => ({ eventsAboveExpected: 0, information: 0 });
 
-function addResidual(total: Residual, { difference, information }: Residual) {
-  total.difference += difference;
-  total.information += information;
+function addResidual(total: Residual, residual: Residual) {
+  total.eventsAboveExpected += residual.eventsAboveExpected;
+  total.information += residual.information;
 }
 
-/**
- * Estimate how each hitter fares against each style, in log odds. This is one
- * regularized logistic update, centered within hitter and style.
- */
+function withoutSharedResidual(residual: Residual, shared: Residual) {
+  return (
+    residual.eventsAboveExpected -
+    (residual.information * shared.eventsAboveExpected) / shared.information
+  );
+}
+
+/** One regularized logistic update in log odds, centered by hitter and style. */
 export function styleResponses(
   matchups: Iterable<Matchup>,
   styles: Map<string, PitcherStyle>,
@@ -98,10 +110,10 @@ export function styleResponses(
     const style = styles.get(pitcher);
     const opportunities = results[opportunity];
     if (!style || !opportunities) continue;
-    const matchupOdds = odds.hitters.get(hitter)! * odds.pitchers.get(pitcher)!;
-    const rate = matchupOdds / (1 + matchupOdds);
+    const expectedOdds = matchupOdds(odds, hitter, pitcher);
+    const rate = expectedOdds / (1 + expectedOdds);
     const residual = {
-      difference: results[event] - opportunities * rate,
+      eventsAboveExpected: results[event] - opportunities * rate,
       information: opportunities * rate * (1 - rate),
     };
     const cells = getOrAdd(
@@ -115,28 +127,27 @@ export function styleResponses(
 
   const responses = new Map<string, StyleResponses>();
   for (const [hitter, cells] of hitters) {
-    // Remove baseline misses shared by everyone facing that style.
-    const total = noResidual();
+    const acrossStyles = noResidual();
     for (const [style, cell] of cells) {
-      const shared = byStyle.get(style)!;
-      cell.difference -=
-        (cell.information * shared.difference) / shared.information;
-      addResidual(total, cell);
+      const acrossHitters = byStyle.get(style)!;
+      cell.eventsAboveExpected = withoutSharedResidual(cell, acrossHitters);
+      addResidual(acrossStyles, cell);
     }
-    // Then remove the hitter's own average miss.
     let center = 0;
     const values = Array.from(cells, ([style, cell]) => {
-      const difference =
-        cell.difference -
-        (cell.information * total.difference) / total.information;
-      const value = difference / (cell.information + priorInformation);
-      center += (value * cell.information) / total.information;
+      const value =
+        withoutSharedResidual(cell, acrossStyles) /
+        (cell.information + priorNeutralInformation);
+      center += (value * cell.information) / acrossStyles.information;
       return [style, value] as const;
     });
     responses.set(
       hitter,
       Object.fromEntries(
-        values.map(([style, value]) => [style, round(value - center, 6)]),
+        values.map(([style, value]) => [
+          style,
+          roundHalfToEven(value - center, 6),
+        ]),
       ),
     );
   }

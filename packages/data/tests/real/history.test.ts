@@ -1,4 +1,3 @@
-// Recorded facts. Run with pnpm test:real after importing the Retrosheet data.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
