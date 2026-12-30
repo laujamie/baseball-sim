@@ -63,15 +63,6 @@ export function Standings({ run }: { run: SeasonSnapshot }) {
         </>
       ) : (
         <>
-          <p>
-            Division winners take seeds 1–3. The next three clubs earn Wild
-            Cards.{" "}
-            {view === "Wild Card"
-              ? "GB is relative to the last Wild Card spot."
-              : "GB is relative to the division leader."}{" "}
-            E# estimates the combined losses and rival wins needed for
-            elimination, assuming ties stay alive.
-          </p>
           {tables.map((t) => (
             <section key={t.label}>
               <h3 className="wide">{t.label}</h3>
@@ -91,10 +82,22 @@ export function Standings({ run }: { run: SeasonSnapshot }) {
               />
             </section>
           ))}
-          <p>
-            Ties use head-to-head, division and other same-league records, then
-            run differential and a draw.
-          </p>
+          <details>
+            <summary>Playoff seeds and tiebreakers</summary>
+            <p>
+              Division winners take seeds 1–3. The next three clubs earn Wild
+              Cards.{" "}
+              {view === "Wild Card"
+                ? "GB is relative to the last Wild Card spot."
+                : "GB is relative to the division leader."}{" "}
+              E# estimates the combined losses and rival wins needed for
+              elimination, assuming ties stay alive.
+            </p>
+            <p>
+              Ties use head-to-head, division and other same-league records,
+              then run differential and a draw.
+            </p>
+          </details>
         </>
       )}
     </>

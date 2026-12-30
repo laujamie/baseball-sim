@@ -1,24 +1,48 @@
 .building .park {
-  height: 165px;
+  min-height: 145px;
   margin-top: 15px;
+  height: auto;
+}
+.building .flag {
+  position: relative;
+  min-height: inherit;
+  padding-block: 16px;
 }
 .building h1 {
   font-size: 48px;
   max-width: 17ch;
   overflow-wrap: anywhere;
 }
-.building .controls {
-  grid-template-columns: 1.4fr 0.85fr 1fr 1.3fr 1.25fr;
-  gap: 12px;
-  padding: 14px 18px 18px;
+.setup {
+  background: white;
+  border-radius: 0 0 9px 9px;
 }
-.building .controls .primary {
-  padding: 6px 9px;
-  font-size: 15px;
-  opacity: 1;
+.setupBar {
+  display: flex;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 12px 18px;
+}
+.settingsToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settingsToggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.setupBar .primary {
+  margin-left: auto;
+  padding: 10px 20px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.controls[hidden] {
+  display: none;
 }
 .building button.primary:disabled {
-  background: #dce5f2;
+  opacity: 1;
+  background: var(--ice);
   color: #4a6388;
   box-shadow: none;
 }
@@ -40,7 +64,6 @@
 .bar,
 .switchrow,
 .pages,
-.rosterActions,
 .slot,
 .lineup h3 {
   display: flex;
@@ -48,32 +71,28 @@
   justify-content: space-between;
 }
 .bar {
-  background: var(--ink);
-  color: white;
-  padding: 14px 18px;
+  padding: 12px 16px;
+  min-height: 64px;
+  gap: 10px;
+  justify-content: flex-start;
 }
 .bar span {
-  color: #cfdefb;
-  font-size: 15px;
-  font-weight: 700;
+  color: var(--muted);
+  font-size: 14px;
 }
-.bar h2 {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-.bar h2:before {
-  content: "";
-  background: var(--gold);
-  width: 7px;
-  height: 21px;
-  transform: skew(-14deg);
+.bar button {
+  margin-left: auto;
+  color: var(--blue);
+  background: #edf4ff;
+  border: none;
+  font-size: 14px;
+  padding: 8px 12px;
 }
 .filters {
   display: grid;
   grid-template-columns: minmax(150px, 1fr) repeat(3, auto);
   gap: 8px;
-  padding: 15px 15px 10px;
+  padding: 0 16px 10px;
 }
 .filters select,
 .filters input {
@@ -95,8 +114,7 @@
   padding-left: 33px;
 }
 .switchrow,
-.pages,
-.rosterActions {
+.pages {
   padding: 0 15px;
 }
 .desk .link {
@@ -106,8 +124,18 @@
   padding: 5px;
   background: transparent;
 }
+.switchrow {
+  padding-bottom: 14px;
+  justify-content: flex-start;
+}
+.switchrow .link {
+  margin-left: auto;
+}
+.feedback:empty {
+  display: none;
+}
 .feedback {
-  padding: 9px 16px;
+  padding: 0 16px 10px;
   color: var(--muted);
   font-size: 14px;
   min-height: 40px;
@@ -184,22 +212,15 @@
   background: #eff4f6;
   color: #536d75;
 }
-.pages,
-.rosterActions {
+.pages {
   padding-block: 12px;
   font-size: 14px;
 }
-.rosterActions button,
 .pages button {
   padding: 7px 11px;
 }
-.rosterActions button:first-child {
-  color: var(--blue);
-  background: #edf4ff;
-  border-color: #ccddf6;
-}
 .lineup h3 {
-  background: #dce7f7;
+  background: var(--ice);
   padding: 7px 14px;
   justify-content: flex-start;
   gap: 9px;
@@ -225,7 +246,7 @@
   text-align: center;
   width: 32px;
   font-size: 13px;
-  color: var(--blue);
+  color: var(--ink);
 }
 .slot .who {
   flex: 1;
@@ -248,12 +269,17 @@
 .chosen {
   background: #fff4c8;
 }
-.lineup p,
 .empty,
 .desk details {
   padding: 15px;
   font-size: 14px;
   margin: 0;
+}
+.explorer details ul {
+  margin-top: 8px;
+  padding-left: 1.25em;
+  list-style: disc;
+  line-height: 1.5;
 }
 .mobileTabs {
   display: none;
@@ -274,11 +300,26 @@
   }
 }
 @media (max-width: 950px) {
-  .building .controls {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .setupBar {
+    flex-wrap: wrap;
+    gap: 6px 12px;
   }
-  .building .controls button.primary {
-    grid-column: span 2;
+  .explorer .bar {
+    display: none;
+  }
+  .lineup .bar:not(:has(button)) {
+    display: none;
+  }
+  .lineup .bar h2,
+  .lineup .bar span {
+    display: none;
+  }
+  .lineup .bar button {
+    margin: 0;
+    width: 100%;
+  }
+  .filters {
+    padding-top: 14px;
   }
   .desk {
     display: block;
@@ -316,17 +357,26 @@
   header > div {
     padding: 8px 0;
   }
+  .setupBar {
+    padding: 10px;
+    gap: 4px;
+  }
+  .setupBar .primary,
+  .settingsToggle {
+    font-size: 14px;
+    padding: 9px 8px;
+  }
+  .setupBar .managerPicker {
+    order: 3;
+    width: 100%;
+  }
   .building .controls {
-    grid-template-columns: 1.22fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     padding: 10px;
   }
-  .building .controls button.primary {
-    font-size: 13px;
-    height: 37px;
-  }
   .building .park {
-    height: 126px;
+    min-height: 110px;
     margin-top: 9px;
   }
   .building h1 {
@@ -368,10 +418,10 @@
     box-shadow: -2px 0 4px #0c214512;
   }
   .explorer th:last-child {
-    background: #dce7f7;
+    background: var(--ice);
   }
   .switchrow {
-    padding: 0 9px;
+    padding: 0 9px 12px;
   }
 }
 .pinned {
@@ -404,36 +454,17 @@
 .explorer .ranked {
   font-weight: 700;
   color: var(--blue);
-  background: #f6f9fe;
 }
 .explorer th button {
   white-space: nowrap;
 }
 
-.lineup .bar {
-  gap: 10px;
-}
-.lineup .clearRoster {
-  margin-left: auto;
-  border: 0;
-  background: transparent;
-  color: #cfdefb;
-  font-size: 14px;
-  padding: 4px;
-}
-.lineup .clearRoster:hover {
-  color: white;
-  text-decoration: underline;
-}
-.lineup .rosterActions {
-  gap: 12px;
-}
-.rosterActions small {
+.clearRoster {
+  margin: 0 15px 14px;
   color: var(--muted);
-  font-size: 13px;
-}
-.rosterActions button {
-  white-space: nowrap;
+  border: none;
+  padding: 4px 0;
+  font-size: 14px;
 }
 .slot .who {
   min-width: 0;

@@ -101,6 +101,7 @@ export type Pitcher = Player & {
   holdRunners: StealDefense;
 };
 export type Decision = {
+  minimumBatters?: 1 | 3;
   upcoming?: Player[];
   era?: Rates;
   inning: number;

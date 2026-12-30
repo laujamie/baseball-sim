@@ -107,19 +107,66 @@ function checkedTotal(weights: Rates) {
   return total;
 }
 
-// Bullpen comparisons need only on-base and hit probabilities. Reuse the
-// neutral weights and skip redistributing batted outs for both scores.
-export function platoonAdvantage(era: Rates, batter: Player, pitcher: Player) {
+// Use the same style adjustment on both sides of a platoon comparison.
+// A league-average opponent has no style, so neutral projections stay intact.
+function matchupWeights(era: Rates, batter: Player, pitcher: Player) {
   const weights = multiplyRates(era, batter.factors, pitcher.factors);
-  const neutral = offense(weights, checkedTotal(weights));
+  const style = pitcher.pitchProfile?.style;
+  const profile = batter.pitchProfile;
+  if (style && profile) {
+    weights.K *= Math.exp(profile.KByStyle?.[style] ?? 0);
+    weights.BB *= Math.exp(profile.BBByStyle?.[style] ?? 0);
+  }
+  return weights;
+}
+
+// Half the log-odds estimates from audit:batted --mode outs. The two
+// models condition on fair contact and non-homer balls in play respectively.
+const contactEffects = { homer: -8.58, hit: -4.02 };
+
+function contactMatchup(weights: Rates, batter: Player, pitcher: Player) {
+  const total = checkedTotal(weights);
+  const interaction =
+    (batter.pitchProfile?.flyGroundBalance ?? 0) *
+    (pitcher.pitchProfile?.flyGroundBalance ?? 0);
+  if (!interaction) return total;
+
+  const hits = weights["1B"] + weights["2B"] + weights["3B"];
+  const outs = weights.GO + weights.FO + weights.LO;
+  const inPlay = hits + outs;
+  if (!inPlay) return total;
+
+  // Reserve the same total contact weight. First split off homers, then
+  // share the remainder between hits and outs without changing either mix.
+  const homer = weights.HR * Math.exp(contactEffects.homer * interaction);
+  const contactScale = (weights.HR + inPlay) / (homer + inPlay);
+  weights.HR = homer * contactScale;
+  const hitOdds = Math.exp(contactEffects.hit * interaction);
+  const outScale = (inPlay * contactScale) / (hits * hitOdds + outs);
+  const hitScale = outScale * hitOdds;
+  weights["1B"] *= hitScale;
+  weights["2B"] *= hitScale;
+  weights["3B"] *= hitScale;
+  weights.GO *= outScale;
+  weights.FO *= outScale;
+  weights.LO *= outScale;
+  return total;
+}
+
+// Evaluate contact after the split on each side of the comparison.
+export function platoonAdvantage(era: Rates, batter: Player, pitcher: Player) {
+  const weights = matchupWeights(era, batter, pitcher);
+  const neutral = { ...weights };
   applySplits(weights, batter, pitcher);
-  return neutral - offense(weights, checkedTotal(weights));
+  const neutralTotal = contactMatchup(neutral, batter, pitcher);
+  const total = contactMatchup(weights, batter, pitcher);
+  return offense(neutral, neutralTotal) - offense(weights, total);
 }
 
 export function matchup(era: Rates, batter: Player, pitcher: Player): Rates {
-  const weights = multiplyRates(era, batter.factors, pitcher.factors);
+  const weights = matchupWeights(era, batter, pitcher);
   applySplits(weights, batter, pitcher);
-  const total = checkedTotal(weights);
+  const total = contactMatchup(weights, batter, pitcher);
   if (batter.pitchProfile || pitcher.pitchProfile)
     distributeBattedOuts(weights, batter, pitcher);
   return normalize(weights, total);

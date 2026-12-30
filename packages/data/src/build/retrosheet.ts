@@ -3,6 +3,7 @@ import {
   type PitchCounts,
   type PitchProfile,
   type TransitionData,
+  type RunningProfile,
   events,
   type Rates,
 } from "@eras/engine";
@@ -62,6 +63,14 @@ function readDecade(decade: number) {
       "utf8",
     ),
   );
+  if (!Object.values(pitches.profiles).some((p) => p.KByStyle && p.BBByStyle))
+    throw Error("Missing pitching styles. Run pnpm data:pitches.");
+  if (
+    Object.values(pitches.profiles).some(
+      (p) => p.flyGroundBalance === undefined,
+    )
+  )
+    throw Error("Missing fly-ground ratings. Run pnpm data:pitches.");
   for (const player of [...input.cards, ...input.history]) {
     const side = player.role === "bat" ? "bat" : "arm";
     player.pitchProfile = pitches.profiles[side + "/" + player.id];
@@ -148,6 +157,7 @@ export function loadDecade(decade: number) {
   const running: {
     actual: Record<string, number>;
     tables: TransitionData;
+    runnerPeriods?: RunningProfile["runnerPeriods"];
     situations: Rates[];
   } = JSON.parse(
     readFileSync(
@@ -158,6 +168,8 @@ export function loadDecade(decade: number) {
       "utf8",
     ),
   );
+  if (decade === 2020 && !running.runnerPeriods)
+    throw Error("Missing 2020s running tables. Run pnpm data:running.");
   return {
     average: platoons.average,
     actual: running.actual,
@@ -166,6 +178,7 @@ export function loadDecade(decade: number) {
     running: {
       pitchCounts: input.pitchCounts,
       tables: running.tables,
+      runnerPeriods: running.runnerPeriods,
       situations: situationWeights(running.situations, era, decade),
     },
     decade,

@@ -10,34 +10,33 @@ import {
 
 export function usePlatoon(game: Setup, setGame: (game: Setup) => void) {
   const [selected, select] = useState<"L" | "R">("R");
-  const rows = game.draft ?? game.picks;
-  const ready = rows.every((row) => row.c);
-  const side = ready ? selected : "R";
-  const right = ready ? complete(rows) : [];
-  const left = game.vsLeft && ready ? withOrder(right, game.vsLeft) : right;
-  const [active, other] = side === "L" ? [left, right] : [right, left];
+  const { draft, era } = game;
+
+  function editDraft(rows: Slot[]) {
+    setGame({ ...game, draft: rows, vsLeft: undefined });
+  }
+  if (draft.some((row) => !row.c)) {
+    return { ready: false, rows: draft, update: editDraft } as const;
+  }
+
+  const right = complete(draft);
+  const left = game.vsLeft ? withOrder(right, game.vsLeft) : right;
+  const [active, other] = selected === "L" ? [left, right] : [right, left];
 
   function update(next: Slot[]) {
-    if (game.draft && (!ready || next.some((row) => !row.c))) {
-      setGame({ ...game, draft: next, vsLeft: undefined });
-      return;
-    }
-    const { right, vsLeft } = syncLineups(active, other, next, side, game.era);
-    setGame({
-      ...game,
-      vsLeft,
-      ...(game.draft ? { draft: right } : { picks: right }),
-    });
+    if (next.some((row) => !row.c)) return editDraft(next);
+    const { right, vsLeft } = syncLineups(active, other, next, selected, era);
+    setGame({ ...game, draft: right, vsLeft });
   }
+
   return {
-    ready,
-    side,
+    ready: true,
+    side: selected,
     select,
-    rows: ready ? active : rows,
-    picks: active,
+    rows: active,
     update,
-    optimize: () => update(optimize(active, game.era, side)),
+    optimize: () => update(optimize(active, era, selected)),
     copy: () => update(other),
-  };
+  } as const;
 }
 export type Platoon = ReturnType<typeof usePlatoon>;

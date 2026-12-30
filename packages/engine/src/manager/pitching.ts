@@ -6,7 +6,8 @@ import {
 } from "../workload.ts";
 import { regulationInnings, outsPerInning, bullpenSize } from "../rules.ts";
 import { seeded } from "../random.ts";
-import { platoonAdvantage } from "../matchup.ts";
+import { offense } from "./offense.ts";
+import { matchup, platoonAdvantage } from "../matchup.ts";
 import type { Pitcher, Decision } from "../model.ts";
 export type Staff = Pitcher & {
   id: number;
@@ -27,7 +28,6 @@ const starter = {
   runLimit: 5,
   runnersInTrouble: 2,
 };
-const minimumBatters = 3;
 const relief = {
   extraPitches: 15,
   singleInningPitches: 19,
@@ -179,6 +179,7 @@ export function preparePitching(
     const { inning, outs, runners, current, lines, lead } = decision;
     const line = lines[current];
     const finishedInning = outs === 0 && line.outs > 0;
+    const minimumBatters = decision.minimumBatters ?? 3;
     if (!finishedInning && line.BF < minimumBatters) return current;
     const pressure =
       inning >= leverage.lateInning &&
@@ -187,7 +188,27 @@ export function preparePitching(
       current === 0
         ? keepStarter(line, limit, pressure, runners)
         : keepReliever(line, staff[current], pressure, finishedInning);
-    if (keep) return current;
+    // Before 2020 a short reliever can hand off a bad platoon matchup
+    // in a close game. Only spend a fresh arm if it reverses the split.
+    let improvesMatchup: ((candidate: Staff) => boolean) | undefined;
+    if (keep) {
+      const next = decision.upcoming?.[0];
+      const era = decision.era;
+      if (
+        minimumBatters !== 1 ||
+        !pressure ||
+        !current ||
+        !next ||
+        !era ||
+        staff[current].pitchesPerGame >= relief.singleInningPitches ||
+        platoonAdvantage(era, next, staff[current]) >= 0
+      )
+        return current;
+      const expected = offense(matchup(era, next, staff[current]), 1);
+      improvesMatchup = (candidate) =>
+        platoonAdvantage(era, next, candidate) > 0 &&
+        offense(matchup(era, next, candidate), 1) < expected;
+    }
     const save =
       inning >= regulationInnings && lead > 0 && lead <= leverage.saveMargin;
     const weights =
@@ -197,6 +218,8 @@ export function preparePitching(
     for (let i = 1; i < staff.length; i++) {
       if (lines[i].BF || i === current) continue;
       const p = staff[i];
+      if (improvesMatchup && (pool[i - 1].fatigue || !improvesMatchup(p)))
+        continue;
       const platoon = weights.platoon * lineupAdvantage(p, decision);
       const role = roleScore(p, save, pressure, inning);
       const quality = weights.quality * p.quality;

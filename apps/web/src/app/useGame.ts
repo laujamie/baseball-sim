@@ -59,5 +59,29 @@ export function useGame(data: Data) {
       setSlot({ status, controller: slot.controller });
     }
   }, [slot, snapshot]);
-  return { ...snapshot, controller, slot, reset, reload };
+  function recoveryAction() {
+    switch (slot.status) {
+      case "blocked":
+        return {
+          title: "Couldn’t open your save",
+          message: "Reset this save to start over.",
+          label: "Reset save",
+          onClick: reset,
+        };
+      case "conflict":
+        return {
+          title: "Your save changed in another tab",
+          message:
+            "Autosave paused. Loading the current save will discard this tab’s changes.",
+          label: "Load current save",
+          onClick: reload,
+        };
+    }
+  }
+  return {
+    ...snapshot,
+    controller,
+    recovery: recoveryAction(),
+    storageUnavailable: slot.status === "unavailable",
+  };
 }

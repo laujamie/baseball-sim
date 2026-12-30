@@ -6,6 +6,7 @@ export {
 } from "./workload.ts";
 export * from "./model.ts";
 export * from "./random.ts";
+export { pitcherStyles } from "./pitches.ts";
 export type { Pitch, PitchCounts, PitchProfile } from "./pitches.ts";
 export { matchup, sample } from "./matchup.ts";
 export { resolve } from "./baserunning.ts";

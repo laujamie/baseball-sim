@@ -36,7 +36,10 @@ export type Game = {
   draft?: Slot[];
   nickname?: string;
 };
-export function blank(data: Data): Game {
+
+export type SandboxGame = Game & { draft: Slot[]; nickname: string };
+
+export function blank(data: Data): SandboxGame {
   return { ...restore(data, null), picks: [], draft: empty(), nickname: "" };
 }
 

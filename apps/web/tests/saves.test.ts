@@ -76,7 +76,7 @@ test("opening and advancing a stale season preserve the other tab's progress", (
   const setup = initial.getSnapshot().game;
   initial.updateSetup({
     ...setup,
-    draft: autofill(setup.draft!, setup.era, setup.team),
+    draft: autofill(setup.draft, setup.era, setup.team),
   });
   initial.start();
   const original = JSON.stringify(JSON.parse(initial.save()), null, 2);

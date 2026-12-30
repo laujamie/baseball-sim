@@ -23,7 +23,19 @@ The [pitch importer](../scripts/imports/pitches.py) runs as part of `pnpm data:r
 
 Each era has twelve rows indexed by `balls × 3 + strikes`. Entries count balls, called strikes, swinging strikes, fouls, balls in play and hit batters. Foul tips, missed bunts and strikeout bunts count as swinging strikes. Automatic calls count toward the modeled pitch total.
 
-Player profiles pool teams and seasons in each source decade, separately for hitting and pitching. Starters and relievers share a pitching profile. Each multiplier compares a player’s share with the league share, adding 600 league-average pitches or 400 classified batted outs to smooth small samples. These are modeling choices. Popups are grouped with flies because their classification varies across years. Missing profiles use the league mix. Contact outcomes use the existing hit and home-run ratings. The model does not infer exit velocity or pitch location.
+Player profiles pool teams and seasons in each source decade, separately for hitting and pitching. Starters and relievers share a pitching profile. Each multiplier compares a player’s share with the league share, adding 600 league-average pitches or 400 classified batted outs to smooth small samples. These are modeling choices. Popups are grouped with flies because their classification varies across years. Missing profiles use the league mix. Contact outcomes start from the existing hit and home-run ratings. The model does not infer exit velocity or pitch location.
+
+## Fly-ball and ground-ball matchups
+
+For each hitter and pitcher, calculate the difference between fly and ground shares of classified batted outs, subtract the same difference for their source decade, and divide by two. The 400-out prior above applies once. Multiply the two players’ balances to get a single interaction. A missing or average profile gives zero.
+
+After handedness adjustments, the engine multiplies home run odds on contact by `exp(−8.58 × interaction)`. Among the remaining balls in play it multiplies hit odds by `exp(−4.02 × interaction)`. It preserves total contact probability and the proportions of singles, doubles and triples. The existing batted-out distribution still determines ground, fly and line outs. See the [calibration results](calibration.md#batted-ball-tendencies).
+
+## Pitching styles
+
+The [style model](../scripts/imports/styles.py) uses the same completed plate appearances as the pitch profiles. A pitcher with at least 100 such appearances gets the style with the largest scaled departure from the decade average. The six scores use excess swinging strikes, called strikes, ground outs, fly outs, fewer balls and excess balls in play. Their respective scales of 0.18, 0.12, 0.12, 0.12, 0.05 and 0.10 are modeling choices. The labels describe outcomes. They do not measure velocity, movement or pitch selection.
+
+For strikeouts and walks separately, estimate each batter’s odds and each pitcher’s odds relative to the league after adding 100 and 150 league-average appearances respectively. Multiply the two to predict each matchup. Group observed minus expected counts by hitter and opposing style. Remove the shared error for that style and the hitter's overall error, weighting by the sum of `p × (1 − p)` over appearances. Divide the remaining count difference by that weight plus 500 to shrink sparse estimates. Recenter the resulting log weights within each hitter using the same information weights. An unseen style or unclassified arm produces no adjustment.
 
 ## Pitcher workload
 

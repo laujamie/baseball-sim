@@ -38,11 +38,17 @@ export type TransitionData = Record<string, Entry[]>;
 export type RunningProfile = {
   pitchCounts?: Rules["pitchCounts"];
   tables: TransitionData;
+  runnerPeriods?: { before2023: TransitionData; since2023: TransitionData };
   situations: NonNullable<Rules["situations"]>;
 };
-export function eraRules(profile: RunningProfile): Rules {
+export function eraRules(profile: RunningProfile, year?: number): Rules {
+  const period =
+    year === undefined
+      ? undefined
+      : profile.runnerPeriods?.[year < 2023 ? "before2023" : "since2023"];
   return {
-    ...runnerRules(profile.tables),
+    ...runnerRules(period ? { ...profile.tables, ...period } : profile.tables),
+    minimumBatters: year !== undefined && year < 2020 ? 1 : 3,
     situations: profile.situations,
     pitchCounts: profile.pitchCounts,
   };

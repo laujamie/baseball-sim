@@ -1,5 +1,6 @@
 import {
   events,
+  pitcherStyles,
   lineupSize,
   benchSize,
   rotationSize,
@@ -86,6 +87,29 @@ function checkPlayer(player: Player) {
   checkPlatoon(player);
   const profile = player.pitchProfile;
   if (profile) {
+    const balance = profile.flyGroundBalance;
+    if (
+      balance !== undefined &&
+      (!Number.isFinite(balance) || Math.abs(balance) > 1)
+    )
+      throw Error("Invalid fly-ground balance for " + player.name);
+    if (profile.style !== undefined && !pitcherStyles.includes(profile.style))
+      throw Error("Invalid pitching style for " + player.name);
+    for (const effects of [profile.KByStyle, profile.BBByStyle]) {
+      if (effects === undefined) continue;
+      if (
+        !effects ||
+        typeof effects !== "object" ||
+        Array.isArray(effects) ||
+        Object.entries(effects).some(
+          ([key, value]) =>
+            !pitcherStyles.some((style) => style === key) ||
+            !Number.isFinite(value) ||
+            Math.abs(value) > 1,
+        )
+      )
+        throw Error("Invalid style effects for " + player.name);
+    }
     const factors = [
       profile.B,
       profile.C,

@@ -15,6 +15,10 @@ import { PlayerDialog } from "./PlayerDialog";
 import { Lineup } from "./Lineup";
 import { SeasonSettings } from "./SeasonSettings";
 
+export type RosterAction =
+  | { label: "Add" | "Swap"; position: string; apply: () => void }
+  | { label: "On team" | "Selected" | "Full"; position?: never; apply?: never };
+
 export function Sandbox({
   data,
   game,
@@ -62,9 +66,7 @@ export function Sandbox({
     desk.current?.scrollIntoView({ block: "start" });
   }
 
-  function add(c: Card) {
-    const i = target(rows, c, selectedSlot);
-    if (i < 0) return;
+  function add(c: Card, i: number) {
     update(
       rows.map((r, j) => (j === i ? { ...r, c } : r)),
       c.name + " added at " + rows[i].pos,
@@ -76,21 +78,23 @@ export function Sandbox({
     }
   }
 
-  function action(c: Card) {
-    if (duplicate(rows, c, selectedSlot)) return "On team";
-    if (selectedSlot >= 0 && rows[selectedSlot].c === c) return "Selected";
+  function action(c: Card): RosterAction {
+    if (rows[selectedSlot]?.c === c) return { label: "Selected" };
     const i = target(rows, c, selectedSlot);
-    if (i < 0) return "Full";
-    return rows[i].c ? "Swap" : "Add";
+    if (i < 0)
+      return { label: duplicate(rows, c, selectedSlot) ? "On team" : "Full" };
+    return {
+      label: rows[i].c ? "Swap" : "Add",
+      position: rows[i].pos,
+      apply: () => add(c, i),
+    };
   }
   const playerActions = {
     era: game.era,
-    rows,
     pinned,
     setPinned,
     action,
     setActiveCard,
-    add,
   };
   return (
     <>
@@ -113,6 +117,7 @@ export function Sandbox({
         <PlayerExplorer
           {...playerActions}
           data={data}
+          rows={rows}
           explorer={explorer}
           focus={focus}
           message={message}
@@ -136,7 +141,6 @@ export function Sandbox({
         side={explorer.side}
         {...playerActions}
         activeCard={activeCard}
-        selectedSlot={selectedSlot}
       />
     </>
   );

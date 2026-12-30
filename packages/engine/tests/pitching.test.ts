@@ -199,3 +199,47 @@ test("recent pitches carry over for effectiveness without inflating recorded tot
   assert.equal(carryover(2, 40), 10);
   assert.equal(carryover(3, 40), 0);
 });
+
+test("only the old rule allows a one-batter specialist swap in a close inning", async () => {
+  const { era } = await import("./fixtures.ts");
+  const { team, staff } = manage(
+    {
+      name: "Test",
+      lineup: [],
+      starter: pitcher(1),
+      bullpen: [
+        { ...pitcher(2), hand: "L", pitchesPerGame: 12 },
+        { ...pitcher(3), hand: "R", pitchesPerGame: 12 },
+      ],
+    },
+    new Map(),
+    10,
+    42,
+  );
+  const current = staff.findIndex((p) => p.hand === "L");
+  function choice(minimumBatters: 1 | 3, contrast: number, lead = 1) {
+    return team.selectPitcher!({
+      ...ninth,
+      lead,
+      current,
+      minimumBatters,
+      era,
+      upcoming: [
+        {
+          name: "Righty",
+          hand: "R",
+          factors: neutralFactors,
+          share: 0.3,
+          contrast: [0, 0, 0, 0, 0, 0, contrast],
+        },
+      ],
+      lines: staff.map((_, i) =>
+        i === current ? { ...unused, BF: 1, pitches: 5, outs: 1 } : unused,
+      ),
+    });
+  }
+  assert.equal(staff[choice(1, 1)].hand, "R");
+  assert.equal(choice(3, 1), current);
+  assert.equal(choice(1, -1), current);
+  assert.equal(choice(1, 1, 7), current);
+});

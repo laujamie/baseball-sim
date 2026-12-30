@@ -5,9 +5,16 @@ import {
 } from "@eras/game";
 import { useEffect, useRef } from "react";
 import { ballpark } from "./park.ts";
-import { teams } from "@eras/data";
 
-export function Banner({ game, run }: { game: Setup; run?: SeasonSnapshot }) {
+export function Banner({
+  game,
+  run,
+  teamName,
+}: {
+  teamName: string;
+  game: Setup;
+  run?: SeasonSnapshot;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => ballpark(canvas.current!, game.team), [game.team]);
   const us = run?.record;
@@ -19,13 +26,15 @@ export function Banner({ game, run }: { game: Setup; run?: SeasonSnapshot }) {
         : run.year + " opponents";
       return period + " / " + opponents;
     }
-    return game.team + " / " + period;
+    return (
+      period + (game.hard ? " · All-decade opponents" : " · Single season")
+    );
   }
   return (
     <section className="park">
       <canvas ref={canvas} width={400} height={96} aria-hidden />
       <div className="flag">
-        <h1>{game.nickname?.trim() || teams[game.team]}</h1>
+        <h1>{teamName}</h1>
         <div className="sub">{subtitle()}</div>
       </div>
       {us && (

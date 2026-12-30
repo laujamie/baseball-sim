@@ -39,8 +39,9 @@
   background: transparent;
 }
 .split button[aria-pressed="true"] {
-  background: var(--blue);
-  color: white;
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 1px 3px #0c214526;
 }
 .lineupActions button {
   display: inline-flex;
@@ -122,13 +123,10 @@
 }
 
 .managerPicker {
-  grid-column: 1 / -1;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px 18px;
-  border-top: 1px solid var(--rule);
-  padding-top: 10px;
+  gap: 4px 8px;
 }
 .managerPicker::before {
   content: "Manager";
@@ -139,8 +137,11 @@
 .managerTrigger {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  background: var(--ice);
+  gap: 6px;
+  padding: 6px 2px;
+  font-size: 15px;
+  background: transparent;
+  border: 0;
   color: var(--blue);
 }
 .managerDialog[data-slot="dialog-content"] {

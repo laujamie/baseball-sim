@@ -6,7 +6,17 @@ test("each decade has valid transitions and situational weights in all 24 states
   for (const era of windows) {
     const { tables, situations, pitchCounts } = era.running;
     assert.equal(pitchCounts?.length, 12);
-    assert.ok(era.pool.every((card) => card.pitchProfile));
+    assert.ok(
+      era.pool.every((card) =>
+        Number.isFinite(card.pitchProfile?.flyGroundBalance),
+      ),
+    );
+    for (const side of [
+      era.seasons[era.draws[0]].LAD.hitters,
+      era.seasons[era.draws[0]].LAD.starters,
+    ]) {
+      assert.ok(side.some((player) => player.pitchProfile?.flyGroundBalance));
+    }
     assert.ok(era.legends.LAD.rotation[0].pitchProfile);
     assert.ok(era.seasons[era.draws[0]].LAD.hitters[0].pitchProfile);
     assert.equal(situations.length, 24);
@@ -130,6 +140,9 @@ test("game data import rejects invalid rosters and ratings", () => {
   window.running.pitchCounts![0].X = 0;
   assert.throws(load, /Invalid pitch counts/);
   window = sample();
+  window.pool[0].pitchProfile!.flyGroundBalance = 1.5;
+  assert.throws(load, /Invalid fly-ground balance/);
+  window = sample();
   window.pool[0].pitchProfile!.S = -1;
   assert.throws(load, /Invalid pitch profile/);
   window = sample();
@@ -183,4 +196,54 @@ test("game data import rejects invalid rosters and ratings", () => {
   window = sample();
   window.legends.LAD.rotation[0].limit = 0;
   assert.throws(load, /Invalid pitching ratings/);
+});
+
+test("the 2023 split accounts for every runner-only observation in each state", () => {
+  const { tables, runnerPeriods } = windows.find((w) => w.d === 2020)!.running;
+  assert.ok(runnerPeriods);
+  for (let state = 0; state < 24; state++) {
+    const key = state + ":run";
+    const counts = (rows: (typeof tables)[string]) => {
+      const totals = new Map<string, number>();
+      for (const [count, ...play] of rows) {
+        const id = JSON.stringify(play);
+        totals.set(id, (totals.get(id) ?? 0) + count);
+      }
+      return totals;
+    };
+    assert.deepEqual(
+      counts([
+        ...runnerPeriods.before2023[key],
+        ...runnerPeriods.since2023[key],
+      ]),
+      counts(tables[key]),
+    );
+  }
+});
+
+test("each decade supplies pitching styles and hitter responses to the season engine", () => {
+  for (const { pool, seasons, draws } of windows) {
+    const arms = pool.filter((c) => c.role !== "bat");
+    const styles = new Set(
+      arms.map((c) => c.pitchProfile?.style).filter(Boolean),
+    );
+    assert.deepEqual(
+      styles,
+      new Set(["whiff", "called", "ground", "fly", "control", "contact"]),
+    );
+    const club = seasons[draws[0]].LAD;
+    assert.ok(club.starters.some((p) => p.pitchProfile?.style));
+    for (const event of ["KByStyle", "BBByStyle"] as const) {
+      assert.ok(
+        club.hitters.some((b) =>
+          Object.values(b.pitchProfile?.[event] ?? {}).some((x) => x > 0),
+        ),
+      );
+      assert.ok(
+        pool.some((b) =>
+          Object.values(b.pitchProfile?.[event] ?? {}).some((x) => x < 0),
+        ),
+      );
+    }
+  }
 });

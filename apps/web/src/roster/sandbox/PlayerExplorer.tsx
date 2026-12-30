@@ -1,7 +1,7 @@
+import type { RosterAction } from "./Sandbox";
 import { formatStat } from "@/lib/playerStats";
 import {
   type Card,
-  target,
   period,
   cardKey,
   type Slot,
@@ -24,7 +24,6 @@ export function PlayerExplorer({
   setPinned,
   action,
   setActiveCard,
-  add,
 }: {
   data: Data;
   era: Setup["era"];
@@ -34,9 +33,8 @@ export function PlayerExplorer({
   message: string;
   pinned: Card | null;
   setPinned: (c: Card | null) => void;
-  action: (c: Card) => string;
+  action: (c: Card) => RosterAction;
   setActiveCard: (c: Card) => void;
-  add: (c: Card) => void;
 }) {
   const {
     fields,
@@ -66,8 +64,7 @@ export function PlayerExplorer({
             <X size={14} />
           </button>
         ) : (
-          message ||
-          "Select a name to inspect a card, or add it to an open slot."
+          message
         )}
       </div>
       {pinned && (
@@ -90,14 +87,14 @@ export function PlayerExplorer({
                   </button>
                 </th>
               ))}
-              <th>Roster</th>
+              <th>Team</th>
             </tr>
           </thead>
           <tbody>
             {list.slice(page * size, (page + 1) * size).map(({ c, values }) => {
-              const a = action(c),
-                can = a === "Add" || a === "Swap";
-              const unavailable = a === "Full" ? "Full" : <Check size={17} />;
+              const { label, position, apply } = action(c);
+              const unavailable =
+                label === "Full" ? "Full" : <Check size={17} />;
               return (
                 <tr key={cardKey(c)}>
                   <td>
@@ -116,16 +113,12 @@ export function PlayerExplorer({
                   <td>
                     <button
                       className="add"
-                      aria-label={a + " " + c.name}
-                      title={
-                        can
-                          ? a + " at " + rows[target(rows, c, selectedSlot)].pos
-                          : a
-                      }
-                      disabled={!can}
-                      onClick={() => add(c)}
+                      aria-label={label + " " + c.name}
+                      title={apply ? label + " at " + position : label}
+                      disabled={!apply}
+                      onClick={apply}
                     >
-                      {can ? <Plus size={17} /> : unavailable}
+                      {apply ? <Plus size={17} /> : unavailable}
                     </button>
                   </td>
                 </tr>
@@ -150,20 +143,33 @@ export function PlayerExplorer({
       </div>
       <details>
         <summary>How to read the numbers</summary>
-        <p>
-          AVG, OBP and SLG are batting average, on-base percentage and slugging.
-          OPS adds OBP and SLG. Lower ERA, FIP and WHIP are better. FIP measures
-          pitching based on home runs, walks, hit batters and strikeouts. WHIP
-          counts walks and hits per inning. K/9, BB/9 and HR/9 are per nine
-          innings.
-        </p>
-        <p>
-          PA and BF show the actual sample against the selected side. Pitcher
-          split rates use batters faced (BF). K-BB% is strikeout rate minus walk
-          rate. S means switch hitter. Projections estimate rates against an
-          average opponent in your league. HR/600 is home runs per 600 plate
-          appearances.
-        </p>
+        <ul>
+          <li><strong>AVG</strong> — Batting average</li>
+          <li><strong>OBP</strong> — On-base percentage</li>
+          <li><strong>SLG</strong> — Slugging percentage</li>
+          <li><strong>OPS</strong> — OBP + SLG</li>
+          <li><strong>HR/600</strong> — Home runs per 600 plate appearances</li>
+          <li><strong>S</strong> — Switch hitter</li>
+          <li><strong>ERA</strong> — Earned runs per nine innings. Lower is better.</li>
+          <li>
+            <strong>FIP</strong> — Estimates ERA from home runs, walks, hit
+            batters and strikeouts. Lower is better.
+          </li>
+          <li><strong>WHIP</strong> — Walks and hits per inning. Lower is better.</li>
+          <li>
+            <strong>K/9, BB/9, HR/9</strong> — Strikeouts, walks and home runs
+            per nine innings
+          </li>
+          <li><strong>K-BB%</strong> — Strikeout rate minus walk rate</li>
+          <li>
+            <strong>PA, BF</strong> — Actual plate appearances and batters faced
+            against the selected side. Pitcher split rates use BF.
+          </li>
+          <li>
+            <strong>Projections</strong> — Expected rates against an average
+            opponent in your league
+          </li>
+        </ul>
       </details>
     </section>
   );

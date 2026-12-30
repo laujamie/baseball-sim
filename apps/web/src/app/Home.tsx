@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { period, type Data, type Setup, type SeasonSnapshot } from "@eras/game";
-import { teams } from "@eras/data";
 import { Star, Play } from "lucide-react";
 import { Guide } from "./Header";
 import { ballpark } from "./park";
@@ -9,6 +8,7 @@ import "./home.css";
 export function Home({
   data,
   game,
+  teamName,
   run,
   recovery,
   resume,
@@ -16,6 +16,7 @@ export function Home({
 }: {
   data: Data;
   game: Setup;
+  teamName: string;
   run?: SeasonSnapshot;
   recovery: boolean;
   resume: () => void;
@@ -24,19 +25,14 @@ export function Home({
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => ballpark(canvas.current!), []);
   const saved =
-    run || game.draft?.some((row) => row.c) || game.nickname?.trim();
+    !!run || game.draft.some((row) => row.c) || !!game.nickname.trim();
   return (
     <main className="opening">
       <canvas ref={canvas} width="400" height="200" aria-hidden />
       <Guide />
       <div className="intro">
         <h1>Baseball Eras</h1>
-        {!saved && (
-          <p>
-            Draft players from any decade and take your team through a 162-game
-            season.
-          </p>
-        )}
+        {!saved && <p>Draft across decades and play a 162-game season.</p>}
         {recovery ? (
           <button className="primary" onClick={resume}>
             Recover saved game
@@ -46,13 +42,12 @@ export function Home({
             {saved && (
               <button className="resume" onClick={resume}>
                 <Play size={16} fill="currentColor" />
-                Continue {run ? "season" : "roster"} ·{" "}
-                {game.nickname?.trim() || teams[game.team]} (
+                Continue {run ? "season" : "roster"} · {teamName} (
                 {period(game.era.d)})
               </button>
             )}
             <h2 id="choose">
-              {run ? "New season? Choose an era" : "Choose your league era"}
+              {run ? "New season? Choose an era" : "Choose your opponents’ era"}
             </h2>
             <div className="eras" role="group" aria-labelledby="choose">
               {data.windows.toReversed().map((era) => (
@@ -64,11 +59,7 @@ export function Home({
                 </button>
               ))}
             </div>
-            <small>
-              {run
-                ? "Starting over replaces your saved season."
-                : "Your era sets who you face and how they play."}
-            </small>
+            {run && <small>Starting over replaces your saved season.</small>}
           </>
         )}
       </div>

@@ -6,7 +6,13 @@ import {
   stealFactor,
   type Situation,
 } from "../src/manager/tactics.ts";
-import { averagePlayer, neutralTendencies, runnerRules } from "@eras/engine";
+import {
+  averagePlayer,
+  neutralTendencies,
+  runnerRules,
+  eraRules,
+  type RunningProfile,
+} from "@eras/engine";
 
 const rules = runnerRules({
   "1:run": [
@@ -225,4 +231,32 @@ test("pitchers deter more attempts than catchers without changing success on an 
     counts("GO", 1, 1, { ...tied, pitcherAttempts: 2, catcherAttempts: 2 }),
     counts("GO", 1, 1, tied),
   );
+});
+
+test("season year selects the pitching minimum and runner-only plays", () => {
+  const profile: RunningProfile = {
+    situations: [],
+    tables: { "1:run": [[1]], "1:GO": [[1, 1, [0, -1, -1], [], 0, "fc"]] },
+    runnerPeriods: {
+      before2023: { "1:run": [[1, 1, [-1, -1, -1], [], 0, "cs2"]] },
+      since2023: { "1:run": [[1, 0, [-1, 1, -1], [], 0, "sb2"]] },
+    },
+  };
+  const runner = { owner: 0, slot: 0 };
+  function play(year?: number, event: "run" | "GO" = "run") {
+    return eraRules(profile, year).transition(
+      event,
+      [runner, null, null],
+      0,
+      { owner: 0, slot: 1 },
+      () => 0,
+      Infinity,
+    )?.tag;
+  }
+  assert.equal(eraRules(profile, 2019).minimumBatters, 1);
+  assert.equal(eraRules(profile, 2020).minimumBatters, 3);
+  assert.equal(play(), undefined);
+  assert.equal(play(2022), "cs2");
+  assert.equal(play(2023), "sb2");
+  assert.equal(play(2023, "GO"), "fc");
 });

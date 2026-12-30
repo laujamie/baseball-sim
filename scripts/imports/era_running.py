@@ -118,6 +118,10 @@ def build():
             years = range(decade, min(decade + 10, LAST_YEAR + 1))
             annual = json.loads((ROOT / f"{decade}s.json").read_text())["annual"]
             counts = defaultdict(Counter)
+            periods = {
+                "before2023": defaultdict(Counter),
+                "since2023": defaultdict(Counter),
+            }
             totals = Counter()
             by_state = [Counter() for _ in range(24)]
             for year, (tables, actual, situations) in zip(
@@ -135,11 +139,24 @@ def build():
                 totals["games"] += line["games"]
                 for key, c in tables.items():
                     counts[key].update(c)
+                    if decade == 2020 and key.endswith(":run"):
+                        periods["before2023" if year < 2023 else "since2023"][
+                            key
+                        ].update(c)
             assert len(counts) == 168
             out = {k: [[n, *t] for t, n in c.most_common()] for k, c in counts.items()}
+            payload = dict(tables=out, actual=totals, situations=by_state)
+            if decade == 2020:
+                payload["runnerPeriods"] = {
+                    period: {
+                        key: [[n, *t] for t, n in rows.most_common()]
+                        for key, rows in states.items()
+                    }
+                    for period, states in periods.items()
+                }
             (ROOT / f"{decade}-running.json").write_text(
                 json.dumps(
-                    dict(tables=out, actual=totals, situations=by_state),
+                    payload,
                     separators=(",", ":"),
                 )
             )

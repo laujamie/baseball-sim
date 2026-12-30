@@ -11,6 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 from play_rows import play_rows
 from retrosheet import DECADES, LAST_YEAR, ROOT, player_id, verify_archive
+from styles import baseline_odds, responses, style
 
 # Group pitchouts and bunt attempts with their corresponding pitch outcomes.
 # Drop pickoffs, runner markers, blocked-pitch markers and no-pitch codes.
@@ -54,11 +55,12 @@ def decode(sequence):
         return path
 
 
-def collect(year):
+def collect(year, *, contact_audit=False):
     archive = ROOT / f"{year}.zip"
     verify_archive(archive, year)
     counts = [Counter() for _ in range(12)]
     players = defaultdict(Counter)
+    pairs = defaultdict(Counter)
     with zipfile.ZipFile(archive) as z:
         rows = play_rows(z, year)
         header = next(rows)
@@ -66,6 +68,10 @@ def collect(year):
             header.index,
             "gametype pa iw pitches batter pitcher hittype othout k walk hbp".split(),
         )
+        if contact_audit:
+            single, double, triple, hr, bunt, xi = map(
+                header.index, "single double triple hr bunt xi".split()
+            )
         for row in rows:
             # Runner-only rows can repeat the prefix of the completed PA.
             if row[game] != "regular" or row[pa] != "1" or row[iw] == "1":
@@ -83,8 +89,21 @@ def collect(year):
                 expected = "H"
             if last not in expected:
                 continue
+            pair = pairs[row[bat], row[arm]]
             batter = players["bat", row[bat]]
             pitcher = players["arm", row[arm]]
+            for line in (batter, pitcher, pair):
+                line["pa"] += 1
+                line["K"] += int(row[k])
+                line["BB"] += int(row[bb])
+            if contact_audit and last == "X" and row[bunt] != "1" and row[xi] != "1":
+                homer = int(row[hr])
+                hit_in_play = int(row[single]) + int(row[double]) + int(row[triple])
+                for line in (batter, pitcher, pair):
+                    line["contact"] += 1
+                    line["HR"] += homer
+                    line["in_play"] += 1 - homer
+                    line["hit"] += hit_in_play
             for state, pitch in path:
                 counts[state][pitch] += 1
                 if pitch in "BCSFX":
@@ -95,7 +114,7 @@ def collect(year):
                 kind = {"G": "ground", "F": "fly", "P": "fly", "L": "line"}[row[hit]]
                 batter[kind] += 1
                 pitcher[kind] += 1
-    return counts, dict(players)
+    return counts, dict(players), dict(pairs)
 
 
 def relative_mix(line, league, fields, prior):
@@ -118,11 +137,33 @@ def player_profiles(players):
         league = Counter()
         for line in group.values():
             league.update(line)
+        if not group:
+            continue
+        # Match the outs-only audit. Center in the source decade before
+        # comparing players from different periods.
+        out_fields = ("ground", "fly", "line")
+        population = sum(league[key] for key in out_fields)
+        league_gap = (league["fly"] - league["ground"]) / population
+        out_prior = 400
         for pid, line in group.items():
             pitches = relative_mix(line, league, "BCSFX", prior=600)
-            outs = relative_mix(line, league, ("ground", "fly", "line"), prior=400)
-            profiles[f"{role}/{player_id(pid)}"] = {**pitches, **outs}
+            outs = relative_mix(line, league, out_fields, prior=out_prior)
+            n = sum(line[key] for key in out_fields)
+            gap = line["fly"] - line["ground"] - n * league_gap
+            balance = gap / (2 * (n + out_prior))
+            profile = {**pitches, **outs, "flyGroundBalance": round(balance, 7)}
+            if role == "arm" and line["pa"] >= 100:
+                profile["style"] = style(profile)
+            profiles[role, pid] = profile
     return profiles
+
+
+def pitcher_styles(profiles):
+    return {
+        pid: profile["style"]
+        for (role, pid), profile in profiles.items()
+        if role == "arm" and "style" in profile
+    }
 
 
 def build():
@@ -131,12 +172,24 @@ def build():
             years = range(decade, min(decade + 10, LAST_YEAR + 1))
             counts = [Counter() for _ in range(12)]
             players = defaultdict(Counter)
-            for annual, lines in pool.map(collect, years):
+            pairs = defaultdict(Counter)
+            for annual, lines, matchups in pool.map(collect, years):
                 for state, row in enumerate(annual):
                     counts[state].update(row)
+                for key, line in matchups.items():
+                    pairs[key].update(line)
                 for key, line in lines.items():
                     players[key].update(line)
             profiles = player_profiles(players)
+            styles = pitcher_styles(profiles)
+            for event in ("K", "BB"):
+                effects = responses(pairs, styles, baseline_odds(players, event), event)
+                for bat, values in effects.items():
+                    profiles["bat", bat][event + "ByStyle"] = values
+            profiles = {
+                f"{role}/{player_id(pid)}": profile
+                for (role, pid), profile in profiles.items()
+            }
             assert all(set(row) == set("BCSFXH") for row in counts)
             (ROOT / f"{decade}-pitches.json").write_text(
                 json.dumps(

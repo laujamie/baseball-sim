@@ -126,9 +126,11 @@ export function ExplorerFilters({
             setPage(0);
           }}
         />
-        <button className="link" onClick={clear}>
-          Clear filters
-        </button>
+        {explorer.hasFilters && (
+          <button className="link" onClick={clear}>
+            Clear filters
+          </button>
+        )}
       </div>
     </>
   );

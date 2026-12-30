@@ -8,10 +8,11 @@ import {
   serialize,
   type Data,
   type Game,
+  type SandboxGame,
   type Run,
 } from "./save.ts";
 
-export type Setup = Omit<Game, "run">;
+export type Setup = Omit<SandboxGame, "run">;
 
 type Immutable<T> = { readonly [K in keyof T]: Immutable<T[K]> };
 
@@ -63,7 +64,9 @@ function seasonSnapshot(run: Run) {
 }
 export type SeasonSnapshot = Immutable<ReturnType<typeof seasonSnapshot>>;
 
-function snapshot({ run, ...game }: Game) {
+function snapshot({ run, draft, nickname, ...rest }: Game) {
+  if (!draft || typeof nickname !== "string") throw Error("Invalid roster");
+  const game: Setup = { ...rest, draft, nickname };
   const season: SeasonSnapshot | undefined = run && seasonSnapshot(run);
   let phase = "Clubhouse";
   if (season) phase = season.regularSeason ? "Regular season" : "Postseason";
@@ -78,7 +81,6 @@ export function createController(
 ) {
   freezeTree(data);
   let session = save === null ? blank(data) : restore(data, save);
-  if (!session.draft) throw Error("Invalid roster");
   const cards = new Map(
     data.windows.flatMap((era) => era.pool).map((c) => [cardKey(c), c]),
   );
@@ -90,8 +92,8 @@ export function createController(
   let current = snapshot(session);
   const listeners = new Set<() => void>();
   function publish(next: Game) {
+    current = snapshot(next);
     session = next;
-    current = snapshot(session);
     for (const notify of listeners) notify();
   }
   function activeSeason() {

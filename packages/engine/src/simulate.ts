@@ -21,6 +21,7 @@ export type Transition = ReturnType<typeof resolve> & {
   rbi?: number;
 };
 export type Rules = {
+  minimumBatters?: 1 | 3;
   automaticRunner: boolean;
   pitchCounts?: import("./pitches.ts").PitchCounts[];
   // Event multipliers indexed by baseOutState, before normalization.
@@ -114,6 +115,7 @@ export function simulate(
           return hitters[side][order[side][slot]];
         }
         const choice = select({
+          minimumBatters: rules?.minimumBatters,
           inning,
           outs,
           lead: defense.runs - offense.runs,

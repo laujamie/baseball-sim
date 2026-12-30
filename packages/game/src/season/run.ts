@@ -27,9 +27,9 @@ export function season(
   vsLeft?: Order,
   managerId?: Manager,
 ) {
-  const rules = eraRules(eraWindow.running);
   const random = seeded(seed);
   const year = eraWindow.draws[Math.floor(random() * eraWindow.draws.length)];
+  const rules = eraRules(eraWindow.running, year);
   const field = {
     ...eraWindow.legends,
     [team]: roster(picks),

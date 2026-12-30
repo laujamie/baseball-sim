@@ -95,36 +95,42 @@ function bracket(run: SeasonSnapshot) {
   const rounds = run.activeRound
     ? [...run.rounds, run.activeRound]
     : run.rounds;
+  function matchup(round: number, index: number) {
+    const played = rounds[round]?.[index];
+    if (played) return { high: played.high, low: played.low, played };
+    if (round === run.rounds.length) {
+      const [high, low] = run.nextSeries[index];
+      return { high, low };
+    }
+
+    // Future rounds can have a known winner on just one side.
+    const previous = rounds[round - 1];
+    function winner(i: number, pending: string) {
+      return previous?.[i]?.winner || pending;
+    }
+    if (round === 1) {
+      const league = run.races[Math.floor(index / 2)];
+      return {
+        high: league.seeds[index % 2],
+        low: winner(index, index % 2 ? "3 / 6 winner" : "4 / 5 winner"),
+      };
+    }
+    if (round === 2)
+      return {
+        high: winner(index * 2, "DS winner"),
+        low: winner(index * 2 + 1, "DS winner"),
+      };
+    return { high: winner(0, "AL champion"), low: winner(1, "NL champion") };
+  }
+
   return run.stages.map((stage, i) => {
     const count = [4, 4, 2, 1][i];
     const series = Array.from({ length: count }, (_, j) => {
-      const played = rounds[i]?.[j];
-      const pair = i === run.rounds.length ? run.nextSeries[j] : undefined;
-      const league = run.races[Math.floor(j / 2)];
-      let high = played?.high ?? pair?.[0] ?? "TBD";
-      let low = played?.low ?? pair?.[1] ?? "TBD";
-      if (!pair && !played) {
-        if (i === 1) {
-          high = league.seeds[j % 2];
-          low =
-            rounds[0]?.[j]?.winner || (j % 2 ? "3 / 6 winner" : "4 / 5 winner");
-        }
-        if (i === 2) {
-          high = rounds[1]?.[j * 2]?.winner || "DS winner";
-          low = rounds[1]?.[j * 2 + 1]?.winner || "DS winner";
-        }
-        if (i === 3) {
-          high = rounds[2]?.[0]?.winner || "AL champion";
-          low = rounds[2]?.[1]?.winner || "NL champion";
-        }
-      }
       let label = "";
       if (count > 1) label = j < count / 2 ? "AL" : "NL";
       return {
-        high,
-        low,
+        ...matchup(i, j),
         label,
-        played,
         key: i + "-" + j,
         length: stage.hosts.length,
       };
@@ -133,19 +139,22 @@ function bracket(run: SeasonSnapshot) {
   });
 }
 
-export function Playoffs({ run }: { run: SeasonSnapshot }) {
-  const columns = bracket(run);
-  const latestRound = run.activeRound
-    ? run.rounds.length
-    : run.rounds.length - 1;
-  const latest = columns[latestRound]?.series ?? [];
-  const lastDay = Math.max(...latest.map((s) => s.played?.results.length ?? 0));
-  const current = latest.filter((s) => s.played?.results.length === lastDay);
+function featuredSeries(run: SeasonSnapshot) {
+  const latest = run.activeRound ?? run.rounds.at(-1);
+  if (!latest) return undefined;
+  const round = run.activeRound ? run.rounds.length : run.rounds.length - 1;
+  const lastDay = Math.max(...latest.map((s) => s.results.length));
+  const current = latest.filter((s) => s.results.length === lastDay);
   const featured =
     current.find((s) => [s.high, s.low].includes(run.team)) ?? current[0];
-  const [choice, choose] = useState(featured?.key);
+  return round + "-" + latest.indexOf(featured);
+}
+
+export function Playoffs({ run }: { run: SeasonSnapshot }) {
+  const [choice, choose] = useState(() => featuredSeries(run));
   const [index, select] = useState(-1);
   if (run.regularSeason) return <p>Finish the season to set the bracket.</p>;
+  const columns = bracket(run);
   const focus = columns.flatMap((c) => c.series).find((s) => s.key === choice);
   const series = focus?.played;
   const selected = series?.results.at(index);

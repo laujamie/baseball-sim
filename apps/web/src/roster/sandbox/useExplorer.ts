@@ -54,13 +54,25 @@ export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
   const pool = usePlayerPool(data, era, historical, side);
   const filter = selectedSlot < 0 ? pos : rows[selectedSlot].pos;
   const bat = !["SP", "RP", "pitchers"].includes(filter);
-  const fields = columns(bat, historical, side);
+
+  const hasFilters = Boolean(
+    query ||
+    source ||
+    club ||
+    side ||
+    !["hitters", "pitchers"].includes(filter),
+  );
   const pitching = side ? "K-BB%" : "FIP";
-  const fallback = bat ? "OPS" : pitching;
+  const defaultField = bat ? "OPS" : pitching;
+  // Keep the default ranking visible beside the player on narrow screens.
+  const fields = [
+    defaultField,
+    ...columns(bat, historical, side).filter((f) => f !== defaultField),
+  ];
   const { field, dir } =
     fields.includes(selectedSort.field) || selectedSort.field === "Player"
       ? selectedSort
-      : { field: fallback, dir: direction(fallback) };
+      : { field: defaultField, dir: direction(defaultField) };
   const term = normalizeSearch(query.trim());
   const match = pool.filter(
     ({ c, text }) =>
@@ -113,6 +125,7 @@ export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
     source,
     setSource,
     filter,
+    hasFilters,
     setPosition,
     historical,
     setHistorical,

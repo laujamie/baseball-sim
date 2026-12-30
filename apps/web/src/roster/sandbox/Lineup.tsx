@@ -50,24 +50,10 @@ export function Lineup({
     <section className="lineup">
       <div className="bar">
         <h2>My team</h2>
-        <button
-          className="clearRoster"
-          disabled={!count}
-          onClick={() => {
-            if (confirm("Clear your roster?")) {
-              update(empty(), "Roster cleared");
-              clear();
-            }
-          }}
-        >
-          Clear
-        </button>
         <span>
           {count} / {rosterSize}
         </span>
-      </div>
-      {!plan.ready && (
-        <div className="rosterActions">
+        {!plan.ready && (
           <button
             onClick={() => {
               update(
@@ -78,9 +64,8 @@ export function Lineup({
           >
             Fill open slots
           </button>
-          <small>Fill all slots for separate lineups</small>
-        </div>
-      )}
+        )}
+      </div>
       {groups.map(([title, start, end]) => (
         <div key={title}>
           <h3>
@@ -88,10 +73,10 @@ export function Lineup({
             <small>
               {rows.slice(start, end).filter((r) => r.c).length}/{end - start}
             </small>
-            {!start && (
+            {!start && rows.slice(0, lineupSize).some((r) => r.c) && (
               <button
                 className="link"
-                disabled={!rows.slice(0, lineupSize).some((r) => r.c)}
+
                 title="Order by hits, walks and total bases per 100 plate appearances"
                 onClick={() => {
                   update(
@@ -117,6 +102,7 @@ export function Lineup({
                 <b>{slotLabel(i, pos)}</b>
                 <button
                   className="who"
+                  aria-label={c ? undefined : "Add " + slotLabel(i, pos)}
                   data-slot-index={i}
                   onClick={() => focus(i)}
                 >
@@ -141,7 +127,7 @@ export function Lineup({
                       </small>
                     </>
                   ) : (
-                    <>+ Add {pos === "BN" ? "bench hitter" : pos}</>
+                    <>+ Add player</>
                   )}
                 </button>
                 {c && (
@@ -171,11 +157,31 @@ export function Lineup({
           })}
         </div>
       ))}
-      <p>
-        Fill open slots keeps your picks and prefers {game.team} players. Your
-        team uses {game.team} in the standings. Removing a card resets separate
-        batting orders. Use Replace to keep both when eligible.
-      </p>
+      <details>
+        <summary>How lineups work</summary>
+        <p>
+          Fill open slots keeps your picks and prefers {game.team} players. Your
+          team uses {game.team} in the standings.
+        </p>
+        <p>
+          Fill all 26 slots to set separate batting orders. Removing a player
+          resets both orders. Swap players to keep eligible lineups.
+        </p>
+      </details>
+      {count > 0 && (
+        <button
+          className="clearRoster"
+
+          onClick={() => {
+            if (confirm("Clear your roster?")) {
+              update(empty(), "Roster cleared");
+              clear();
+            }
+          }}
+        >
+          Clear roster
+        </button>
+      )}
     </section>
   );
 }

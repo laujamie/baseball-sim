@@ -2,7 +2,23 @@ import type { Event, Player, Random, Rates } from "./model.ts";
 
 export type Pitch = "B" | "C" | "S" | "F" | "X" | "H";
 export type PitchCounts = Record<Pitch, number>;
+export const pitcherStyles = [
+  "whiff",
+  "called",
+  "ground",
+  "fly",
+  "control",
+  "contact",
+] as const;
+type PitcherStyle = (typeof pitcherStyles)[number];
+type StyleEffects = Partial<Record<PitcherStyle, number>>;
+
 export type PitchProfile = Omit<PitchCounts, "H"> & {
+  // Half the centered difference in fly and ground shares among batted outs.
+  flyGroundBalance?: number;
+  style?: PitcherStyle;
+  KByStyle?: StyleEffects;
+  BBByStyle?: StyleEffects;
   ground: number;
   fly: number;
   line: number;

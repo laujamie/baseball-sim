@@ -7,7 +7,7 @@ const data = gameData();
 function filledController() {
   const controller = createController(data);
   const setup = controller.getSnapshot().game;
-  const draft = autofill(setup.draft!, setup.era, setup.team);
+  const draft = autofill(setup.draft, setup.era, setup.team);
   controller.updateSetup({ ...setup, draft });
   return controller;
 }
@@ -53,7 +53,7 @@ test("sandbox edits and progress survive independent controller restores", () =>
   assert.throws(() => sandbox.start());
   sandbox.updateSetup({
     ...setup,
-    draft: autofill(setup.draft!, setup.era, setup.team),
+    draft: autofill(setup.draft, setup.era, setup.team),
     nickname: "Seals",
   });
   sandbox.start();
@@ -69,7 +69,7 @@ test("sandbox edits and progress survive independent controller restores", () =>
 test("published rosters, cards and results cannot mutate a running session", () => {
   const controller = filledController();
   const original = controller.getSnapshot().game;
-  const picks = structuredClone(original.draft!);
+  const picks = structuredClone(original.draft);
   controller.updateSetup({ ...original, draft: picks });
   const initialSave = controller.save();
   picks.reverse();
@@ -95,12 +95,12 @@ test("published rosters, cards and results cannot mutate a running session", () 
 test("the controller copies editable draft rows before publishing", () => {
   const controller = createController(data);
   const original = controller.getSnapshot().game;
-  const draft = original.draft!.map((row) => ({ ...row }));
+  const draft = original.draft.map((row) => ({ ...row }));
   controller.updateSetup({ ...original, draft });
   draft[0].pos = "RP";
   const game = controller.getSnapshot().game;
-  assert.equal(game.draft![0].pos, "C");
-  assert.throws(() => game.draft!.reverse(), TypeError);
+  assert.equal(game.draft[0].pos, "C");
+  assert.throws(() => game.draft.reverse(), TypeError);
 });
 
 test("single-game playoffs resume mid-series and match full rounds without spoilers", () => {

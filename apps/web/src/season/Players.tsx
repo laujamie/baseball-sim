@@ -19,58 +19,66 @@ export function Players({
   picks: Pick[];
 }) {
   const stats = postseason ? run.postseason : run;
-  const rate = (v: number, n: number, d = 3) => (n ? (v / n).toFixed(d) : "—");
+  if (bat) {
+    const hitters = picks.filter(({ c }) => c.role === "bat");
+    const rows = hitters.map(({ c }, i) => {
+      const line = stats.batting[i];
+      const slash = Object.entries(slashLine(line)).map(([name, value]) =>
+        formatStat(name, value),
+      );
+      return [
+        c.name,
+        line.PA,
+        ...slash,
+        line.HR,
+        line.RBI,
+        line.R,
+        line.BB,
+        line.K,
+      ];
+    });
+    return (
+      <>
+        <p>All roster hitters</p>
+        <Stats
+          head={[
+            "Player",
+            "PA",
+            "AVG",
+            "OBP",
+            "SLG",
+            "OPS",
+            "HR",
+            "RBI",
+            "R",
+            "BB",
+            "K",
+          ]}
+          rows={rows}
+        />
+      </>
+    );
+  }
+
+  const pitchers = picks.filter(({ c }) => c.role !== "bat");
+  const rows = pitchers.map(({ c }) => {
+    const line = stats.pitching[c.id];
+    if (!line) return [c.name, "0.0", "—", "—", "—", "—", 0, 0, 0];
+    const { outs, R, H, HR, BB, K } = line;
+    const { era, fip } = pitchingRates(line, run.fipConstant);
+    const ra9 = outs ? ((27 * R) / outs).toFixed(2) : "—";
+    const whip = outs ? ((3 * (BB + H)) / outs).toFixed(2) : "—";
+    return [c.name, inningsPitched(outs), era, fip, ra9, whip, HR, BB, K];
+  });
   return (
     <>
       <p>
-        {bat
-          ? "All roster hitters"
-          : "ERA estimates earned runs. RA9 includes all runs. FIP focuses on strikeouts, walks, hit batters and home runs."}
+        ERA estimates earned runs. RA9 includes all runs. FIP focuses on
+        strikeouts, walks, hit batters and home runs.
       </p>
       <Stats
-        head={
-          bat
-            ? [
-                "Player",
-                "PA",
-                "AVG",
-                "OBP",
-                "SLG",
-                "OPS",
-                "HR",
-                "RBI",
-                "R",
-                "BB",
-                "K",
-              ]
-            : ["Player", "IP", "ERA", "FIP", "RA9", "WHIP", "HR", "BB", "K"]
-        }
-        rows={picks
-          .filter((p) => (p.c.role === "bat") === bat)
-          .map(({ c }, i) => {
-            const a = bat ? stats.batting[i] : (stats.pitching[c.id] ?? {});
-            const slash = bat
-              ? Object.entries(slashLine(a)).map(([name, value]) =>
-                  formatStat(name, value),
-                )
-              : [];
-            const rates = pitchingRates(a, run.fipConstant);
-            return [
-              c.name,
-              ...(bat
-                ? [a.PA, ...slash, a.HR, a.RBI, a.R]
-                : [
-                    inningsPitched(a.outs || 0),
-                    rates.era,
-                    rates.fip,
-                    rate(27 * a.R, a.outs, 2),
-                    rate(3 * (a.BB + a.H), a.outs, 2),
-                    a.HR || 0,
-                  ]),
-              a.BB || 0,
-              a.K || 0,
-            ];
-          })}
+        head={["Player", "IP", "ERA", "FIP", "RA9", "WHIP", "HR", "BB", "K"]}
+        rows={rows}
       />
     </>
   );
