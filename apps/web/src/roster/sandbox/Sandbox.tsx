@@ -1,6 +1,8 @@
 import { usePlatoon } from "../usePlatoon";
 import {
   rosterSize,
+  draftPlayer,
+  reroll,
   type Card,
   target,
   duplicate,
@@ -8,7 +10,7 @@ import {
   type Setup,
   type Data,
 } from "@eras/game";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useExplorer } from "./useExplorer";
 import { PlayerExplorer } from "./PlayerExplorer";
 import { PlayerDialog } from "./PlayerDialog";
@@ -16,25 +18,37 @@ import { Lineup } from "./Lineup";
 import { SeasonSettings } from "./SeasonSettings";
 
 export type RosterAction =
-  | { label: "Add" | "Swap"; position: string; apply: () => void }
+  | { label: "Add" | "Swap" | "Draft"; position: string; apply: () => void }
   | { label: "On team" | "Selected" | "Full"; position?: never; apply?: never };
 
+function motionAllowed() {
+  return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export function Sandbox({
+  openingDraw,
   data,
   game,
   setGame,
   start,
 }: {
+  openingDraw: boolean;
   data: Data;
   game: Setup;
   setGame: (game: Setup) => void;
   start: () => void;
 }) {
+  const [rolling, setRolling] = useState(() => openingDraw && motionAllowed());
+  useEffect(() => {
+    if (!rolling) return;
+    const timer = window.setTimeout(() => setRolling(false), 1200);
+    return () => window.clearTimeout(timer);
+  }, [rolling]);
   const plan = usePlatoon(game, setGame);
   const rows = plan.rows,
     count = rows.filter((r) => r.c).length;
   const [pinned, setPinned] = useState<Card | null>(null);
-  const explorer = useExplorer(data, game.era, rows);
+  const explorer = useExplorer(data, game.era, rows, game.draftMode);
   const { selectedSlot, selectSlot, setPage, clear } = explorer;
   const [activeCard, setActiveCard] = useState<Card | null>(null),
     [showingTeam, showTeam] = useState(false),
@@ -66,7 +80,26 @@ export function Sandbox({
     desk.current?.scrollIntoView({ block: "start" });
   }
 
+  function nextDraw(next: Setup, feedback: string) {
+    setRolling(!!next.draftMode?.offer && motionAllowed());
+    setGame(next);
+    clear();
+    setPinned(null);
+    setActiveCard(null);
+    setMessage(feedback);
+    showTeam(!next.draftMode?.offer);
+    if (next.draftMode?.offer) desk.current?.scrollIntoView({ block: "start" });
+    else window.scrollTo(0, 0);
+  }
+
   function add(c: Card, i: number) {
+    if (game.draftMode) {
+      nextDraw(
+        draftPlayer(data, game, c, i),
+        c.name + " drafted at " + rows[i].pos,
+      );
+      return;
+    }
     update(
       rows.map((r, j) => (j === i ? { ...r, c } : r)),
       c.name + " added at " + rows[i].pos,
@@ -79,16 +112,21 @@ export function Sandbox({
   }
 
   function action(c: Card): RosterAction {
+    if (game.draftMode && rows.some((row) => row.c === c))
+      return { label: "On team" };
     if (rows[selectedSlot]?.c === c) return { label: "Selected" };
     const i = target(rows, c, selectedSlot);
     if (i < 0)
       return { label: duplicate(rows, c, selectedSlot) ? "On team" : "Full" };
+    const label = rows[i].c ? "Swap" : "Add";
     return {
-      label: rows[i].c ? "Swap" : "Add",
+      label: game.draftMode ? "Draft" : label,
       position: rows[i].pos,
       apply: () => add(c, i),
     };
   }
+  const finished = game.draftMode && plan.ready;
+  const tab = showingTeam ? "showTeam" : "";
   const playerActions = {
     era: game.era,
     pinned,
@@ -105,24 +143,46 @@ export function Sandbox({
         start={start}
         count={count}
       />
-      <div ref={desk} className={"desk " + (showingTeam ? "showTeam" : "")}>
-        <div className="mobileTabs">
-          <button aria-pressed={!showingTeam} onClick={() => showTeam(false)}>
-            Player explorer
-          </button>
-          <button aria-pressed={showingTeam} onClick={() => showTeam(true)}>
-            My team {count}/{rosterSize}
-          </button>
-        </div>
-        <PlayerExplorer
-          {...playerActions}
-          data={data}
-          rows={rows}
-          explorer={explorer}
-          focus={focus}
-          message={message}
-        />
+      <div ref={desk} className={"desk " + (finished ? "draftComplete" : tab)}>
+        {finished ? (
+          <section className="explorer draftSummary" role="status">
+            <h2>Draft complete</h2>
+            <p>{message}</p>
+            <p>
+              All {rosterSize} players are locked in. Set your batting orders,
+              rotation and bullpen, then start the season.
+            </p>
+          </section>
+        ) : (
+          <>
+            <div className="mobileTabs">
+              <button
+                aria-pressed={!showingTeam}
+                onClick={() => showTeam(false)}
+              >
+                {game.draftMode ? "Draft" : "Player explorer"}
+              </button>
+              <button aria-pressed={showingTeam} onClick={() => showTeam(true)}>
+                My team {count}/{rosterSize}
+              </button>
+            </div>
+            <PlayerExplorer
+              {...playerActions}
+              data={data}
+              rows={rows}
+              explorer={explorer}
+              focus={focus}
+              message={message}
+              rolling={rolling}
+              skip={() => setRolling(false)}
+              onReroll={() =>
+                nextDraw(reroll(data, game), "Reroll used. Pick one player.")
+              }
+            />
+          </>
+        )}
         <Lineup
+          inspect={setActiveCard}
           plan={plan}
           onOrderChange={() => {
             selectSlot(-1);

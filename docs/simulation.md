@@ -2,7 +2,11 @@
 
 ## Sandbox and player explorer
 
-A fresh browser starts in Sandbox. Switch modes in the header. Each mode has one local save, including unfinished roster edits. The browser remembers the last mode you used.
+Choose Sandbox or Draft on the home screen, then choose your opponents’ era. The browser keeps one local save, including unfinished roster edits.
+
+In Draft, each of the 26 picks draws a random team and era with at least one eligible player. Pick a hitter or pitcher from that combination. You can reroll once per draft for a different combination. The current draw and remaining reroll are saved. Picks are final, but you can still adjust your batting orders, bench, rotation and bullpen.
+
+In Sandbox you can build freely.
 
 - Choose a team name, which franchise to replace in the standings, and a simulation era. The team name appears on the banner and the replaced club’s abbreviation identifies the team in standings. The opponent year comes from the simulation window.
 - Browse all three player windows at once or filter by source era, franchise, role or position. Select column headings to sort. Hitters show AVG, OBP, SLG and OPS. Pitchers show FIP, WHIP, strikeouts, walks and home runs per nine innings. Historical mode includes actual home runs or ERA. Projected mode estimates rates against an average opponent in the selected era, including home runs per 600 PA for hitters. The projections use league shares of official at-bats and sacrifice flies and the league ratio of recorded outs to plate appearances without a hit, walk or hit batter. FIP uses the source decade’s constant for historical cards and the target decade’s constant for projections. PA and IP always reflect historical playing time. Select a name to inspect the card and pin one card to compare with the next.
@@ -13,10 +17,10 @@ A fresh browser starts in Sandbox. Switch modes in the header. Each mode has one
 
 1. Select 2000–09, 2010–19 or 2020–26 and a franchise. Single season draws opponents from one year in the era, weighted by games played. All-decade teams feature each franchise’s most-used players. Starting a new season automatically gives you a fresh set of matchups.
 2. Start with the filled roster or select any name to browse replacements across all franchises in the window. The preset prefers high-workload players from the selected club, with other clubs filling holes. Eligibility uses regular-season fielding appearances within the franchise and decade, with LF, CF and RF grouped as OF. Any hitter can DH. One Retrosheet ID may appear once per side of a two-way roster. Players are not removed from opposing teams.
-3. Reorder the nine hitters and five starters. The first two bullpen slots designate closer and setup preferences. The manager considers game state and rest. The roster locks at first pitch. Player rates in the editor assume league-average opponents. Position tags constrain selection, with neutral defense and baserunning. There are no injuries, draft or budget.
+3. Reorder the nine hitters and five starters. The first two bullpen slots designate closer and setup preferences. The manager considers game state and rest. The roster locks at first pitch. Player rates in the editor assume league-average opponents. Position tags constrain selection, with neutral defense and baserunning. There are no injuries or budget limits.
 4. Play one game, 14 games or the remainder. All decades use the modern six divisions and the same balanced 2,430-game schedule. Check the Standings tab for division, Wild Card and overall standings. Ties within a race use record among the tied clubs, division record, other same-league record, then run differential and a seeded draw. Clinching and elimination estimates assume ties remain undecided until game 162 and ignore dependencies between remaining games.
 5. Play one game per active series or finish the round. Select a series and score to review scoring plays, play-by-play and box scores. Each league seeds its division winners 1–3 and its Wild Cards 4–6. Seeds 4 and 5 play for a meeting with seed 1, and seeds 3 and 6 play for a meeting with seed 2. The higher seed hosts the entire best-of-three Wild Card Series. The Division Series uses 2–2–1, followed by 2–3–2 for the League Championship Series and World Series. The better regular-season record hosts World Series Game 1. The manager prioritizes the first rested starter in rotation order. There is no automatic runner. Only revealed games count toward playoff totals. Play another season keeps your roster and uses the 12-team format.
-6. Each browser-local mode save stores your roster and progress when storage is available. Reopening the same file in the same browser reconstructs the season. Resetting the roster or changing the window or franchise replaces those selections.
+6. The browser-local save stores your roster and progress when storage is available. Reopening the same file in the same browser reconstructs the season. Resetting the roster or changing the window or franchise replaces those selections.
 
 ## Platoon lineups
 

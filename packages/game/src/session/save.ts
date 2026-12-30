@@ -5,6 +5,7 @@ import {
   gamesPerSeason,
   playoffRounds,
 } from "@eras/engine";
+import { restoreDraft, type DraftMode } from "../roster/draft.ts";
 import { season } from "../season/run.ts";
 import {
   cardKey,
@@ -34,6 +35,7 @@ export type Game = {
   vsLeft?: Order;
   run?: Run;
   draft?: Slot[];
+  draftMode?: DraftMode;
   nickname?: string;
 };
 
@@ -76,6 +78,7 @@ function saveState(g: Game) {
     seed: g.seed,
     nickname: g.nickname,
     sandbox: !!g.draft,
+    draftMode: g.draftMode,
     roster: (g.draft ?? g.picks).map(({ pos, c }) => [
       pos,
       c ? cardKey(c) : null,
@@ -148,6 +151,8 @@ export function restore(data: Data, raw: string | null): Game {
   if (sandbox) {
     if (typeof saved.nickname !== "string") throw Error("Invalid nickname");
     validate(slots);
+    if (saved.draftMode !== undefined)
+      g.draftMode = restoreDraft(data, slots, saved.draftMode);
     g.draft = slots;
     g.nickname = saved.nickname;
   } else g.picks = complete(slots);

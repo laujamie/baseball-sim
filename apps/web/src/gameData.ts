@@ -80,6 +80,7 @@ export function gameSource(raw: string, read = fetchBytes) {
     if (!era || !Array.isArray(save.roster)) return;
     const tasks = [];
     if (
+      save.draftMode !== undefined ||
       save.roster.some(
         (row: unknown) => Array.isArray(row) && typeof row[1] === "string",
       )

@@ -1,6 +1,8 @@
 import { columns, direction } from "@/lib/playerStats";
 import {
   fits,
+  draftPool,
+  type DraftMode,
   type Card,
   cardStats,
   type Slot,
@@ -27,21 +29,29 @@ function matchesPosition(card: Card, filter: string) {
 // Keep stat calculations independent of search, sorting and pagination.
 function usePlayerPool(
   data: Data,
+  rows: Slot[],
+  draftMode: DraftMode | undefined,
   era: Setup["era"],
   historical: boolean,
   side: "L" | "R" | undefined,
 ) {
   "use memo";
-  return data.windows
-    .flatMap((e) => e.pool)
-    .map((c) => ({
-      c,
-      values: cardStats(c, era, historical, side),
-      text: playerSearchText(c),
-    }));
+  let cards: Card[] = [];
+  if (!draftMode) cards = data.windows.flatMap((e) => e.pool);
+  else if (draftMode.offer) cards = draftPool(data, rows, draftMode.offer);
+  return cards.map((c) => ({
+    c,
+    values: cardStats(c, era, historical, side),
+    text: playerSearchText(c),
+  }));
 }
 
-export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
+export function useExplorer(
+  data: Data,
+  era: Setup["era"],
+  rows: Slot[],
+  draftMode?: DraftMode,
+) {
   const [selectedSlot, selectSlot] = useState(-1),
     [query, setQuery] = useState(""),
     [club, setClub] = useState(""),
@@ -51,8 +61,13 @@ export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
   const [historical, setHistorical] = useState(true),
     [selectedSort, setSort] = useState({ field: "OPS", dir: -1 }),
     [page, setPage] = useState(0);
-  const pool = usePlayerPool(data, era, historical, side);
-  const filter = selectedSlot < 0 ? pos : rows[selectedSlot].pos;
+  const pool = usePlayerPool(data, rows, draftMode, era, historical, side);
+  const hitters = pool.some(({ c }) => c.role === "bat");
+  const pitchers = pool.some(({ c }) => c.role !== "bat");
+  let type = pos;
+  if (pos === "hitters" && !hitters) type = "pitchers";
+  if (pos === "pitchers" && !pitchers) type = "hitters";
+  const filter = selectedSlot < 0 ? type : rows[selectedSlot].pos;
   const bat = !["SP", "RP", "pitchers"].includes(filter);
 
   const hasFilters = Boolean(
@@ -114,6 +129,9 @@ export function useExplorer(data: Data, era: Setup["era"], rows: Slot[]) {
     pages = Math.max(1, Math.ceil(list.length / size));
 
   return {
+    draftMode,
+    hitters,
+    pitchers,
     side,
     setSide,
     selectedSlot,

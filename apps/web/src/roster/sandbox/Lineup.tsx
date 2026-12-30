@@ -15,6 +15,7 @@ import {
   autofill,
   order,
   type Slot,
+  type Card,
   type Setup,
 } from "@eras/game";
 import { X } from "lucide-react";
@@ -27,6 +28,7 @@ const groups = [
 
 export function Lineup({
   plan,
+  inspect,
   onOrderChange,
   game,
   count,
@@ -36,6 +38,7 @@ export function Lineup({
   clear,
 }: {
   plan: Platoon;
+  inspect: (c: Card) => void;
   onOrderChange: () => void;
   game: Setup;
   count: number;
@@ -53,7 +56,7 @@ export function Lineup({
         <span>
           {count} / {rosterSize}
         </span>
-        {!plan.ready && (
+        {!game.draftMode && !plan.ready && (
           <button
             onClick={() => {
               update(
@@ -104,7 +107,7 @@ export function Lineup({
                   className="who"
                   aria-label={c ? undefined : "Add " + slotLabel(i, pos)}
                   data-slot-index={i}
-                  onClick={() => focus(i)}
+                  onClick={() => (game.draftMode && c ? inspect(c) : focus(i))}
                 >
                   {c ? (
                     <>
@@ -139,17 +142,21 @@ export function Lineup({
                       end={end}
                       update={(next) => update(next, "")}
                     />
-                    <button
-                      aria-label={"Remove " + c.name}
-                      onClick={() => {
-                        update(
-                          rows.map((r, k) => (i === k ? { pos, c: null } : r)),
-                          c.name + " removed",
-                        );
-                      }}
-                    >
-                      <X size={15} />
-                    </button>
+                    {!game.draftMode && (
+                      <button
+                        aria-label={"Remove " + c.name}
+                        onClick={() => {
+                          update(
+                            rows.map((r, k) =>
+                              i === k ? { pos, c: null } : r,
+                            ),
+                            c.name + " removed",
+                          );
+                        }}
+                      >
+                        <X size={15} />
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -159,16 +166,26 @@ export function Lineup({
       ))}
       <details>
         <summary>How lineups work</summary>
-        <p>
-          Fill open slots keeps your picks and prefers {game.team} players. Your
-          team uses {game.team} in the standings.
-        </p>
-        <p>
-          Fill all 26 slots to set separate batting orders. Removing a player
-          resets both orders. Swap players to keep eligible lineups.
-        </p>
+        {game.draftMode ? (
+          <p>
+            Drafted players stay on your team. Select an open slot to filter the
+            draw, or select a player to review their stats. You can change the
+            order and promote eligible bench players.
+          </p>
+        ) : (
+          <>
+            <p>
+              Fill open slots keeps your picks and prefers {game.team} players.
+              Your team uses {game.team} in the standings.
+            </p>
+            <p>
+              Fill all 26 slots to set separate batting orders. Removing a
+              player resets both orders. Swap players to keep eligible lineups.
+            </p>
+          </>
+        )}
       </details>
-      {count > 0 && (
+      {!game.draftMode && count > 0 && (
         <button
           className="clearRoster"
 

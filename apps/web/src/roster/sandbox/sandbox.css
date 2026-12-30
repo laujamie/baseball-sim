@@ -474,3 +474,32 @@
 .slot .startHitter {
   flex: none;
 }
+
+.filters.draftFilters {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-top: 0;
+}
+.draftFilters .searchBox {
+  grid-column: auto;
+}
+.draftSummary {
+  padding: 20px;
+}
+.draftSummary p {
+  margin-top: 8px;
+}
+.desk.draftComplete .lineup {
+  display: block;
+}
+@media (max-width: 950px) {
+  .draftSummary {
+    margin-bottom: 12px;
+  }
+}
+
+.add.draftPick {
+  display: inline-flex;
+  align-items: center;
+  width: 54px;
+  gap: 2px;
+}

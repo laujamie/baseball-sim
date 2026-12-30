@@ -33,7 +33,7 @@ export function ExplorerFilters({
   } = explorer;
   return (
     <>
-      <div className="filters">
+      <div className={explorer.draftMode ? "filters draftFilters" : "filters"}>
         <div className="searchBox">
           <Search size={17} />
           <Input
@@ -47,34 +47,39 @@ export function ExplorerFilters({
             }}
           />
         </div>
-        <select
-          aria-label="Player era"
-          value={source}
-          onChange={(e) => {
-            setSource(e.target.value);
-            setPage(0);
-          }}
-        >
-          <option value="">All eras</option>
-          {data.windows.map((w) => (
-            <option key={w.d} value={w.d}>
-              {period(w.d)}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Club filter"
-          value={club}
-          onChange={(e) => {
-            setClub(e.target.value);
-            setPage(0);
-          }}
-        >
-          <option value="">All clubs</option>
-          {data.codes.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
+        {!explorer.draftMode && (
+          <>
+            {" "}
+            <select
+              aria-label="Player era"
+              value={source}
+              onChange={(e) => {
+                setSource(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="">All eras</option>
+              {data.windows.map((w) => (
+                <option key={w.d} value={w.d}>
+                  {period(w.d)}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Club filter"
+              value={club}
+              onChange={(e) => {
+                setClub(e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="">All clubs</option>
+              {data.codes.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </>
+        )}{" "}
         <select
           aria-label="Position filter"
           value={filter}
@@ -101,6 +106,7 @@ export function ExplorerFilters({
           {["Hitters", "Pitchers"].map((label, i) => (
             <button
               key={label}
+              disabled={i === 0 ? !explorer.hitters : !explorer.pitchers}
               aria-pressed={bat === (i === 0)}
               onClick={() => {
                 selectSlot(-1);

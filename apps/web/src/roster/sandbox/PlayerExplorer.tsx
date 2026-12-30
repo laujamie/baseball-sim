@@ -1,3 +1,4 @@
+import { DraftBoard } from "./DraftBoard";
 import type { RosterAction } from "./Sandbox";
 import { formatStat } from "@/lib/playerStats";
 import {
@@ -20,6 +21,9 @@ export function PlayerExplorer({
   explorer,
   focus,
   message,
+  rolling,
+  skip,
+  onReroll,
   pinned,
   setPinned,
   action,
@@ -31,6 +35,9 @@ export function PlayerExplorer({
   explorer: Explorer;
   focus: (i: number) => void;
   message: string;
+  rolling: boolean;
+  skip: () => void;
+  onReroll: () => void;
   pinned: Card | null;
   setPinned: (c: Card | null) => void;
   action: (c: Card) => RosterAction;
@@ -47,15 +54,28 @@ export function PlayerExplorer({
     size,
     pages,
   } = explorer;
+  const mode = explorer.draftMode;
   const slot = rows[selectedSlot];
   const direction = sort.dir === 1 ? "ascending" : "descending";
   const arrow = sort.dir === 1 ? " ↑" : " ↓";
   return (
-    <section className="explorer">
-      <div className="bar">
-        <h2>Player explorer</h2>
-        <span>{numbers(list.length)} cards</span>
-      </div>
+    <section className={rolling ? "explorer rolling" : "explorer"}>
+      {mode?.offer ? (
+        <DraftBoard
+          data={data}
+          offer={mode.offer}
+          rerolls={mode.rerolls}
+          pick={rows.filter((r) => r.c).length + 1}
+          rolling={rolling}
+          skip={skip}
+          onReroll={onReroll}
+        />
+      ) : (
+        <div className="bar">
+          <h2>Player explorer</h2>
+          <span>{numbers(list.length)} cards</span>
+        </div>
+      )}
       <ExplorerFilters data={data} era={era} explorer={explorer} />
       <div className="feedback" aria-live="polite">
         {slot ? (
@@ -64,7 +84,7 @@ export function PlayerExplorer({
             <X size={14} />
           </button>
         ) : (
-          message
+          message || (mode && "Pick one player. Draft picks are final.")
         )}
       </div>
       {pinned && (
@@ -87,7 +107,7 @@ export function PlayerExplorer({
                   </button>
                 </th>
               ))}
-              <th>Team</th>
+              <th>{mode ? "Draft" : "Team"}</th>
             </tr>
           </thead>
           <tbody>
@@ -112,13 +132,22 @@ export function PlayerExplorer({
                   ))}
                   <td>
                     <button
-                      className="add"
-                      aria-label={label + " " + c.name}
+                      className={mode ? "add draftPick" : "add"}
+                      aria-label={
+                        label + " " + c.name + (mode ? " at " + position : "")
+                      }
                       title={apply ? label + " at " + position : label}
                       disabled={!apply}
                       onClick={apply}
                     >
-                      {apply ? <Plus size={17} /> : unavailable}
+                      {apply ? (
+                        <>
+                          <Plus size={17} />
+                          {mode && position}
+                        </>
+                      ) : (
+                        unavailable
+                      )}
                     </button>
                   </td>
                 </tr>
@@ -129,7 +158,14 @@ export function PlayerExplorer({
       </div>
       {!list.length && (
         <p className="empty">
-          No matches. Try another player, club or position.
+          {mode ? (
+            <>
+              No eligible players match.{" "}
+              <button onClick={explorer.clear}>Show available players</button>
+            </>
+          ) : (
+            "No matches. Try another player, club or position."
+          )}
         </p>
       )}
       <div className="pages">

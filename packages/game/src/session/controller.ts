@@ -87,7 +87,7 @@ function snapshot({ run, draft, nickname, ...rest }: Game) {
   if (!draft || typeof nickname !== "string") throw Error("Invalid roster");
   const game: Setup = { ...rest, draft, nickname };
   const season: SeasonSnapshot | undefined = run && seasonSnapshot(run);
-  let phase = "Clubhouse";
+  let phase = rest.draftMode ? "Draft" : "Clubhouse";
   if (season) phase = season.regularSeason ? "Regular season" : "Postseason";
   if (season?.complete) phase = "Season complete";
   return freezeTree({ game, run: season, phase } as const);

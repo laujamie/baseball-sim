@@ -1,4 +1,4 @@
-import { blank, type Setup } from "@eras/game";
+import { blank, startDraft, type Setup } from "@eras/game";
 import { teams } from "@eras/data";
 import { Header } from "./Header";
 import { Home } from "./Home";
@@ -49,20 +49,32 @@ export function App({
   const { game, run, phase, controller, recovery, storageUnavailable } =
     useGame(source, initial);
   const [playing, setPlaying] = useState(false);
-  function navigate(next: boolean) {
+  const [openingDraw, setOpeningDraw] = useState(false);
+  function navigate(next: boolean, reveal = false) {
+    setOpeningDraw(reveal);
     setPlaying(next);
     window.scrollTo(0, 0);
   }
   const teamName = game.nickname.trim() || teams[game.team];
-  async function choose(era: Setup["era"]) {
-    if (run) {
-      if (!confirm("Start a new roster? This will replace your saved season."))
+  async function choose(era: Setup["era"], drafting: boolean) {
+    const reset = !!run || drafting || !!game.draftMode;
+    if (
+      reset &&
+      (run ||
+        game.draftMode ||
+        game.nickname.trim() ||
+        game.draft.some((row) => row.c))
+    ) {
+      if (
+        !confirm("Start over? This will replace your saved roster and season.")
+      )
         return;
     }
     if (!(await prepare(progress.current!, source.roster))) return;
     if (run) controller.edit();
-    controller.updateSetup({ ...(run ? blank(data) : game), era });
-    navigate(true);
+    const setup = { ...(reset ? blank(data) : game), era };
+    controller.updateSetup(drafting ? startDraft(data, setup) : setup);
+    navigate(true, drafting);
   }
   if (!playing)
     return (
@@ -128,7 +140,7 @@ export function App({
         />
       );
     const props = { game, data, setGame: controller.updateSetup, start };
-    return <Sandbox {...props} />;
+    return <Sandbox {...props} openingDraw={openingDraw} />;
   }
   return (
     <>

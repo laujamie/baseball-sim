@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { period, type Data, type Setup, type SeasonSnapshot } from "@eras/game";
 import { Star, Play } from "lucide-react";
 import { Guide } from "./Header";
@@ -20,19 +20,24 @@ export function Home({
   run?: SeasonSnapshot;
   recovery: boolean;
   resume: () => void;
-  choose: (era: Setup["era"]) => void;
+  choose: (era: Setup["era"], drafting: boolean) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => ballpark(canvas.current!), []);
+  const [drafting, setDrafting] = useState(true);
+  const rosterLabel = game.draftMode ? "draft" : "roster";
   const saved =
-    !!run || game.draft.some((row) => row.c) || !!game.nickname.trim();
+    !!game.draftMode ||
+    !!run ||
+    game.draft.some((row) => row.c) ||
+    !!game.nickname.trim();
   return (
     <main className="opening">
       <canvas ref={canvas} width="400" height="200" aria-hidden />
       <Guide />
       <div className="intro">
         <h1>Baseball Eras</h1>
-        {!saved && <p>Draft across decades and play a 162-game season.</p>}
+
         {recovery ? (
           <button className="primary" onClick={resume}>
             Recover saved game
@@ -42,16 +47,32 @@ export function Home({
             {saved && (
               <button className="resume" onClick={resume}>
                 <Play size={16} fill="currentColor" />
-                Continue {run ? "season" : "roster"} · {teamName} (
+                Continue {run ? "season" : rosterLabel} · {teamName} (
                 {period(game.era.d)})
               </button>
             )}
+            <div className="split" role="group" aria-label="Roster mode">
+              <button aria-pressed={drafting} onClick={() => setDrafting(true)}>
+                Draft
+              </button>
+              <button
+                aria-pressed={!drafting}
+                onClick={() => setDrafting(false)}
+              >
+                Sandbox
+              </button>
+            </div>
+            <p>
+              {drafting
+                ? "One random team and era per pick. One reroll for the entire draft."
+                : "Build your roster freely across all eras."}
+            </p>
             <h2 id="choose">
               {run ? "New season? Choose an era" : "Choose your opponents’ era"}
             </h2>
             <div className="eras" role="group" aria-labelledby="choose">
               {data.windows.toReversed().map((era) => (
-                <button key={era.d} onClick={() => choose(era)}>
+                <button key={era.d} onClick={() => choose(era, drafting)}>
                   <span>
                     <Star size={18} fill="currentColor" aria-hidden />
                     {period(era.d)}
@@ -59,7 +80,6 @@ export function Home({
                 </button>
               ))}
             </div>
-            {run && <small>Starting over replaces your saved season.</small>}
           </>
         )}
       </div>

@@ -1,0 +1,185 @@
+.explorer {
+  container-type: inline-size;
+}
+.draftBoard {
+  position: relative;
+  display: grid;
+  grid-template-columns: 15% minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3%;
+  overflow: hidden;
+  background: #102c57;
+  color: #fffef4;
+  padding: 15px 4%;
+  margin-bottom: 14px;
+  border-bottom: 4px solid #071a38;
+}
+.draftBoard::before,
+.draftBoard::after {
+  content: "";
+  position: absolute;
+  inset: 4px 0 auto;
+  height: 6px;
+  background: radial-gradient(circle, #ffe698 2px, transparent 2.5px) 0 0 / 16px
+    6px;
+}
+.draftBoard::after {
+  inset: auto 0 4px;
+}
+.pennant {
+  width: 100%;
+  max-width: 108px;
+  color: #bf303d;
+  transform: rotate(-7deg);
+}
+.pennant text {
+  font: var(--display);
+}
+.drawResult {
+  min-width: 0;
+  font: var(--display);
+}
+.drawResult h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.clubReel,
+.eraReel {
+  height: 1.2em;
+  overflow: hidden;
+  font-size: clamp(22px, 4.7cqw, 40px);
+}
+.eraReel {
+  color: var(--gold);
+  font-size: clamp(20px, 3.7cqw, 32px);
+}
+.drawResult span {
+  display: flex;
+  align-items: center;
+  height: 1.2em;
+  white-space: nowrap;
+}
+.drawActions {
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  font-size: 15px;
+}
+.drawActions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 134px;
+  height: 38px;
+  padding: 0;
+  background: var(--gold);
+  color: var(--ink);
+  border: none;
+  box-shadow: 0 3px #be820d;
+}
+.drawActions button:disabled {
+  background: #203f6d;
+  box-shadow: none;
+  color: #d4e7ff;
+  opacity: 1;
+}
+.drawActions button:focus-visible {
+  outline-color: white;
+}
+@container (max-width: 565px) {
+  .draftBoard {
+    grid-template-columns: 21% minmax(0, 1fr);
+    gap: 6px 4%;
+    padding-block: 16px 20px;
+  }
+  .clubReel {
+    font-size: 6.5cqw;
+  }
+  .drawActions {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+  }
+}
+.rolling .draftBoard ~ * {
+  visibility: hidden;
+}
+.flyBall {
+  position: absolute;
+  width: 120px;
+  left: 0;
+  bottom: 20%;
+  pointer-events: none;
+  animation: flyAcross 650ms 210ms ease-in both;
+}
+.flyBall g {
+  transform-origin: 97px 22px;
+  animation: spinBall 650ms 210ms linear both;
+}
+.rolling .clubReel > div {
+  animation: rollNames 920ms cubic-bezier(0.2, 0.3, 0.25, 1) both;
+}
+.rolling .eraReel > div {
+  animation: rollNames 680ms ease-out both;
+}
+.rolling .cloth {
+  transform-origin: 13px 45px;
+  animation: raiseFlag 340ms 820ms cubic-bezier(0.2, 0.85, 0.45, 1.6) both;
+}
+.rolling .draftBoard::before,
+.rolling .draftBoard::after {
+  animation: chaseLights 320ms linear infinite;
+}
+@keyframes rollNames {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(1.2em - 100%));
+  }
+}
+@keyframes flyAcross {
+  from {
+    left: -125px;
+    transform: translateY(30px) rotate(-15deg);
+  }
+  55% {
+    transform: translateY(-16px) rotate(-3deg);
+  }
+  to {
+    left: 100%;
+    transform: translateY(4px) rotate(10deg);
+  }
+}
+@keyframes spinBall {
+  to {
+    transform: rotate(720deg);
+  }
+}
+@keyframes raiseFlag {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes chaseLights {
+  to {
+    background-position: 16px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rolling .draftBoard *,
+  .rolling .draftBoard::before,
+  .rolling .draftBoard::after {
+    animation: none;
+  }
+  .flyBall {
+    display: none;
+  }
+}
