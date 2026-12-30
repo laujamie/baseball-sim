@@ -36,11 +36,3 @@ export function invert(matrix: number[][]) {
   }
   return rows.map((row) => row.slice(size));
 }
-
-/** Solve a symmetric system by elimination with partial pivoting. */
-export function solve(matrix: number[][], target: number[]) {
-  return multiply(
-    invert(matrix),
-    target.map((value) => [value]),
-  ).map(([value]) => value);
-}

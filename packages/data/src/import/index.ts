@@ -11,11 +11,6 @@ export {
   poolPitchSeasons,
   readPitchSeason,
 } from "./pitch-season.ts";
-export {
-  appearance,
-  isFairContact,
-  readPitchedAppearances,
-} from "./pitch-sequences.ts";
 export { readPlayerId } from "./players.ts";
 export { countPitches, readBaseOutState, readPlays } from "./plays.ts";
 export { readRunningSeason } from "./running-season.ts";
@@ -26,9 +21,4 @@ export {
   yearsBetween,
   yearsInDecade,
 } from "./seasons.ts";
-export {
-  baselineOdds,
-  type PitcherStyle,
-  type StyleEvent,
-  styleResponses,
-} from "./styles.ts";
+export { baselineOdds, type StyleEvent, styleResponses } from "./styles.ts";

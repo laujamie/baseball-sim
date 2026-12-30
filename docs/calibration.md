@@ -42,7 +42,9 @@ At 75–99 prior pitches versus 0–24, starter strikeouts changed by −0.01 po
 
 ## Pull tendency and ground-ball singles
 
-Run `pnpm audit:shifts` after importing Retrosheet. For each batting side, rank hitters by the share of non-bunt grounders hit to the pull side in 2018–20. Use the first location digit to distinguish right field and the right infield (3, 4, 9) from the left (5, 6, 7). Exclude ambiguous locations from the ranking. Require 100 located grounders and 100 non-bunt grounders in each comparison period. Switch hitters qualify separately by side.
+This study is finished and its scripts have been removed. To find them, run `git log -- apps/research/calibration/shift-study.ts`.
+
+For each batting side, rank hitters by the share of non-bunt grounders hit to the pull side in 2018–20. Use the first location digit to distinguish right field and the right infield (3, 4, 9) from the left (5, 6, 7). Exclude ambiguous locations from the ranking. Require 100 located grounders and 100 non-bunt grounders in each comparison period. Switch hitters qualify separately by side.
 
 Compare each hitter’s change in singles per grounder from 2021–22 to 2023–24. Among 43 left-handed hitters, the group at or above the median improved by 2.55 percentage points more than the lower group (standard error 1.50 points). For 95 right-handed hitters the difference was 1.80 points (standard error 0.81). Repeating the design around 2018 gave differences of −0.92 and −0.39 points respectively.
 
@@ -70,7 +72,7 @@ The home run adjustment changed predictions by an average absolute 0.0105 percen
 
 ### Batted-ball tendencies
 
-Run the [audit](../apps/research/calibration/batted/batted-audit.ts) with `pnpm audit:batted` and the annual Retrosheet archives. This is a research comparison and does not alter the game.
+This study is finished and its scripts have been removed. To find them, run `git log -- apps/research/calibration/batted`. The game’s contact coefficients come from the results below.
 
 Each season uses the previous four seasons of player history. Require at least 100 decoded appearances on each side. Exclude bunts and interference from fair contact. Estimate logistic models on 2004–14, freeze the coefficients and score 2015–26. Both sides of every comparison include batting and throwing hands, same-side matchups, historical home run and non-homer hit rates for both players, the six pitching styles and the individual tendencies involved. Each candidate adds a product of batter and pitcher tendencies. The pull test allows a separate effect by pitching style.
 
@@ -87,12 +89,12 @@ Fly balls include popups. Power is home runs per fair contact. Pitcher contact i
 
 The sample includes 1,012,272 fair contacts and 965,281 non-homer balls in play. The contrast uses half the difference between each player's centered fly and ground rates. Its product has a negative coefficient for both outcomes. Similar tendencies reduce the estimated odds relative to the main effects and opposite tendencies raise them. This does not establish which matchup has higher absolute odds. The two separate adjustments capture much of the same signal.
 
-With `--mode outs`, the contrast uses only classified batted outs and the card model’s 400-out prior. Log gains remain positive for non-homer hits (+21.91 in aggregate, 11 of 12 seasons improved) and home runs (+13.17, 9 of 12). The comparison still uses rolling histories rather than the cards’ decade totals. The contrast was explored after inspecting the single interactions on these same seasons. The game uses half of the fitted log-odds coefficients as a conservative design choice because the exact effect may differ with decade profiles.
+A second version of the contrast uses only classified batted outs and the card model’s 400-out prior. Log gains remain positive for non-homer hits (+21.91 in aggregate, 11 of 12 seasons improved) and home runs (+13.17, 9 of 12). The comparison still uses rolling histories rather than the cards’ decade totals. The contrast was explored after inspecting the single interactions on these same seasons. The game uses half of the fitted log-odds coefficients as a conservative design choice because the exact effect may differ with decade profiles.
 
-Additional checks are available through `--mode binary` (above-average flags), `--mode one-side` (exclude hitters observed on both sides in the lookback) and `--mode swings` (include fouls as contact). The single contrast still improved hits in 11 seasons when excluding hitters observed on both sides. Including fouls reduced the power/contact hit gain to +1.10 across six improved seasons. The analysis does not control for park, fielding or specific defensive alignments.
+Additional checks used above-average flags, excluded hitters observed on both sides in the lookback, or included fouls as contact. The single contrast still improved hits in 11 seasons when excluding hitters observed on both sides. Including fouls reduced the power/contact hit gain to +1.10 across six improved seasons. The analysis does not control for park, fielding or specific defensive alignments.
 
 ### Game calibration for contact
 
-The `game` rows of `pnpm audit:batted --mode outs` apply the rounded half-strength coefficients directly to the historical baseline without refitting its other terms. Log likelihood improved by 14.87 for hits on non-homer balls in play and 8.87 for home runs on contact. Each improved in 11 of 12 seasons. These are checks on the same evaluation years used to explore the model.
+The batted-out version of the study also applied the rounded half-strength coefficients directly to the historical baseline without refitting its other terms. Log likelihood improved by 14.87 for hits on non-homer balls in play and 8.87 for home runs on contact. Each improved in 11 of 12 seasons. These are checks on the same evaluation years used to explore the model.
 
 Run `pnpm audit:contact 10` for the [paired season check](../apps/research/calibration/contact-audit.ts). Each decade uses seeds 300000–300009, an auto-filled LAD roster and single-season opponents. Replays omit only the fly-ground balance in the baseline. The largest absolute changes across the three decades were 0.00342 runs per team game, 0.0217 percentage points in hits per plate appearance and 0.0084 percentage points in homers per plate appearance. All were within two paired standard errors of zero. This checks aggregate simulation drift, not individual matchup accuracy.

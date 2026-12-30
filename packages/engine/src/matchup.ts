@@ -120,8 +120,9 @@ function matchupWeights(era: Rates, batter: Player, pitcher: Player) {
   return weights;
 }
 
-// Half the log-odds estimates from audit:batted --mode outs. The two
-// models condition on fair contact and non-homer balls in play respectively.
+// Half the log-odds estimates from the batted-ball study, described in
+// docs/calibration.md. The two models condition on fair contact and non-homer
+// balls in play respectively.
 const contactEffects = { homer: -8.58, hit: -4.02 };
 
 function contactMatchup(weights: Rates, batter: Player, pitcher: Player) {
