@@ -4,12 +4,11 @@ node_modules/
 .vite/
 coverage/
 
-# Offline bundles and generated assets. Keep apps/web/src/index.html.
+# Build output and generated assets
 /dist/
 /dist-retrosheet/
 /dist-legacy/
 /apps/web/src/generated/
-/index.html
 /game.html
 
 # Cached archives and generated inputs

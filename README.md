@@ -13,7 +13,9 @@ pnpm run check
 pnpm run build
 ```
 
-Open the generated `index.html` offline or run `pnpm run dev` for development. The first import downloads 27 Retrosheet archives. Rerun the import only to regenerate data. Restart Vite after changing the ratings or data pipeline.
+Run `pnpm run dev` for development. To deploy, serve the entire `dist/` directory over HTTP. The game loads player pools when you open the roster and requests opponents for the selected year when a season starts. Restoring a save loads its dependencies up front. The hashed files in `dist/ratings/` can be cached indefinitely.
+
+The first import downloads 27 Retrosheet archives. Rerun the import only to regenerate data. Restart Vite after changing the ratings or data pipeline.
 
 ## Development checks
 
@@ -35,14 +37,14 @@ Lint and formatting work before importing data. The full check needs the generat
 | [`@eras/engine`](packages/engine) | Single-game simulation, manager decisions and baseball rules | `pnpm --filter @eras/engine test`           |
 | [`@eras/data`](packages/data)     | Historical cards, schedules, opponent pools and ratings      | `pnpm --filter @eras/data test`             |
 | [`@eras/game`](packages/game)     | Roster rules, controller, seasons and save format            | `pnpm --filter @eras/game test`             |
-| [`@eras/web`](apps/web)           | React interface, browser saves and offline build             | `pnpm --filter @eras/web dev`               |
+| [`@eras/web`](apps/web)           | React interface, browser saves and web build                 | `pnpm --filter @eras/web dev`               |
 | [`@eras/research`](apps/research) | Calibration against historical outcomes                      | `pnpm --filter @eras/research audit:eras 1` |
 
 Run `pnpm audit:opponents 500 2024` to compare single-season players with the previous blended opponents over 500 paired seasons. See the [comparison method](docs/calibration.md#single-season-opponents).
 
 The engine tests run without historical data. The data and game tests and the calibration audit need the Retrosheet import. Run each workspace’s tests with `pnpm --filter <name> test`.
 
-Import workspace packages by name. Node 24 and Vite consume their TypeScript entry points directly. The browser uses `@eras/data` for franchise metadata. Node-only loaders are exposed through `@eras/data/node` and `@eras/data/windows`. Research uses the same engine and ratings as the offline build and can run without React.
+Import workspace packages by name. Node 24 and Vite consume their TypeScript entry points directly. The browser uses `@eras/data` for franchise metadata. Node-only loaders are exposed through `@eras/data/node` and `@eras/data/windows`. Research uses the same engine and ratings as the web build and can run without React.
 
 ## Data credit
 

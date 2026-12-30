@@ -26,6 +26,25 @@ function freezeTree<T>(value: T): T {
   return value;
 }
 
+// Register these records before the controller walks its snapshot. Each getter
+// freezes its own result on first access, preserving the same immutability.
+export function lazyRecord<T extends object>(loaders: {
+  [K in keyof T]: () => T[K];
+}): T {
+  const record = {} as T;
+  for (const key in loaders) {
+    let value: T[typeof key] | undefined;
+    Object.defineProperty(record, key, {
+      enumerable: true,
+      get() {
+        return (value ??= freezeTree(loaders[key]()));
+      },
+    });
+  }
+  frozen.add(record);
+  return Object.freeze(record);
+}
+
 function seasonSnapshot(run: Run) {
   const standings = run
     .standings()
@@ -81,10 +100,11 @@ export function createController(
 ) {
   freezeTree(data);
   let session = save === null ? blank(data) : restore(data, save);
-  const cards = new Map(
-    data.windows.flatMap((era) => era.pool).map((c) => [cardKey(c), c]),
-  );
+  let cards: Map<string, Card> | undefined;
   function canonicalCard(card: Card) {
+    cards ??= new Map(
+      data.windows.flatMap((era) => era.pool).map((c) => [cardKey(c), c]),
+    );
     const found = cards.get(cardKey(card));
     if (!found) throw Error("Unknown card");
     return found;

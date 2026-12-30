@@ -1,18 +1,14 @@
 import {
-  saveKey,
-  loadSlot,
+  openSlot,
   persistSlot,
   resetBlockedSlot,
   type SaveSlot,
 } from "./saves.ts";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Data } from "@eras/game";
+import type { GameSource } from "../gameData";
 
-export function useGame(data: Data) {
-  function load() {
-    return loadSlot(data, () => localStorage.getItem(saveKey));
-  }
-  const [slot, setSlot] = useState<SaveSlot>(load);
+export function useGame(source: GameSource, initial: SaveSlot) {
+  const [slot, setSlot] = useState<SaveSlot>(initial);
   const controller = slot.controller;
   const snapshot = useSyncExternalStore(
     controller.subscribe,
@@ -34,13 +30,19 @@ export function useGame(data: Data) {
       );
     }
   }
-  function reload() {
+  async function reload() {
     if (
       slot.status !== "conflict" ||
       !confirm("Discard this tab’s changes and load the current save?")
     )
       return;
-    const next = load();
+    let next;
+    try {
+      next = await openSlot(source);
+    } catch {
+      alert("Couldn’t download game data. Please try again.");
+      return;
+    }
     if (next.status === "unavailable") {
       alert("Couldn’t read browser storage. Your changes are still here.");
       return;

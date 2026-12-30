@@ -5,7 +5,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "dev": "node build.ts && vite",
-    "build": "node build.ts && vite build && node -e \"require('node:fs').copyFileSync('../../dist/index.html','../../index.html')\"",
+    "build": "node build.ts && vite build",
     "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
@@ -14,6 +14,7 @@
     "@eras/game": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "fflate": "^0.8.4",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -28,7 +29,6 @@
     "@vitejs/plugin-react": "^6.4.0",
     "oxc-transform-react": "0.164.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.6",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite": "^8.4.6"
   }
 }

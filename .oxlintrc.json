@@ -9,14 +9,52 @@
         "packages/engine/src/**/*.{ts,js}",
         "apps/web/src/app/**/*.{ts,tsx,js,jsx}"
       ],
-      "rules": { "eras/no-season-compat": "error" }
+      "rules": {
+        "eras/no-season-compat": "error"
+      }
     },
     {
       "files": ["apps/web/src/**/*.{js,jsx,ts,tsx}"],
-      "rules": { "web/require-memoization": "error" }
+      "rules": {
+        "web/require-memoization": "error"
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/main.tsx",
+        "apps/web/src/app/{App,Home}.tsx",
+        "apps/web/src/app/useGame.ts"
+      ],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "pool",
+            "message": "Keep the home screen lightweight. Load this data in the roster or season flow."
+          },
+          {
+            "property": "legends",
+            "message": "Keep the home screen lightweight. Load this data in the roster or season flow."
+          },
+          {
+            "property": "running",
+            "message": "Keep the home screen lightweight. Load this data in the roster or season flow."
+          },
+          {
+            "property": "seasons",
+            "message": "Keep the home screen lightweight. Load this data in the roster or season flow."
+          },
+          {
+            "property": "games",
+            "message": "Keep the home screen lightweight. Load this data in the roster or season flow."
+          }
+        ]
+      }
     }
   ],
-  "categories": { "correctness": "error" },
+  "categories": {
+    "correctness": "error"
+  },
   "rules": {
     "no-nested-ternary": "error",
     "react/rules-of-hooks": "error",

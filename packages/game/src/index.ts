@@ -1,7 +1,7 @@
 export * from "./roster/selection.ts";
 export * from "./roster/lineups.ts";
 export * from "./roster/rules.ts";
-export { season } from "./season/run.ts";
+export { season, seasonYear } from "./season/run.ts";
 export * from "./session/save.ts";
 export * from "./session/controller.ts";
 export {

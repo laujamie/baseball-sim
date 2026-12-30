@@ -39,8 +39,12 @@ export type Game = {
 
 export type SandboxGame = Game & { draft: Slot[]; nickname: string };
 
+function defaults(data: Data) {
+  return { era: data.windows[0], team: "LAD", hard: false, seed: 42 };
+}
+
 export function blank(data: Data): SandboxGame {
-  return { ...restore(data, null), picks: [], draft: empty(), nickname: "" };
+  return { ...defaults(data), picks: [], draft: empty(), nickname: "" };
 }
 
 export function begin(data: Data, g: Game, seed = g.seed) {
@@ -94,10 +98,7 @@ type SaveInput = {
 export function restore(data: Data, raw: string | null): Game {
   if (raw === null)
     return {
-      era: data.windows[0],
-      team: "LAD",
-      hard: false,
-      seed: 42,
+      ...defaults(data),
       picks: fill(data.windows[0].pool, "LAD"),
     };
   const saved: SaveInput = JSON.parse(raw);
@@ -120,17 +121,20 @@ export function restore(data: Data, raw: string | null): Game {
     rows.length !== rosterSize
   )
     throw Error("Invalid roster");
-  const pool = new Map(
-    (sandbox ? data.windows : [era]).flatMap((e) =>
-      e.pool.map((c) => [cardKey(c), c] as const),
-    ),
-  );
+  let pool: Map<string, Era["pool"][number]> | undefined;
   const slots: Slot[] = rows.map((row: unknown) => {
     if (!Array.isArray(row) || row.length !== 2)
       throw Error("Invalid roster entry");
     const [pos, key] = row;
-    if (key !== null && !pool.has(key)) throw Error("Unknown card");
-    return { pos, c: key === null ? null : pool.get(key)! };
+    if (key === null) return { pos, c: null };
+    pool ??= new Map(
+      (sandbox ? data.windows : [era]).flatMap((e) =>
+        e.pool.map((c) => [cardKey(c), c] as const),
+      ),
+    );
+    const c = pool.get(key);
+    if (!c) throw Error("Unknown card");
+    return { pos, c };
   });
   const g: Game = { era, team, seed, hard, picks: [] };
   if (saved.manager !== undefined) {

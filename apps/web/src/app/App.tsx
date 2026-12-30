@@ -1,42 +1,86 @@
-import { blank, type Data, type Setup } from "@eras/game";
+import { blank, type Setup } from "@eras/game";
 import { teams } from "@eras/data";
 import { Header } from "./Header";
 import { Home } from "./Home";
-import { useState } from "react";
-import { Dashboard } from "../season/Dashboard";
-import { Sandbox } from "../roster/sandbox/Sandbox";
+import type { GameSource } from "../gameData";
+import type { SaveSlot } from "./saves";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Banner } from "./Banner";
 import { useGame } from "./useGame";
 
-export function App({ data }: { data: Data }) {
+const Dashboard = lazy(async () => ({
+  default: (await import("../season/Dashboard")).Dashboard,
+}));
+const Sandbox = lazy(async () => ({
+  default: (await import("../roster/sandbox/Sandbox")).Sandbox,
+}));
+
+async function prepare(dialog: HTMLDialogElement, load: () => Promise<void>) {
+  dialog.showModal();
+  try {
+    await load();
+    return true;
+  } catch {
+    alert("Couldn’t download game data. Please try again.");
+    return false;
+  } finally {
+    dialog.close();
+  }
+}
+
+export function App({
+  source,
+  initial,
+}: {
+  source: GameSource;
+  initial: SaveSlot;
+}) {
+  const { data } = source;
+  const progress = useRef<HTMLDialogElement>(null);
+  const loading = (
+    <dialog
+      ref={progress}
+      onCancel={(e) => e.preventDefault()}
+      aria-label="Loading game data"
+    >
+      Loading game data…
+    </dialog>
+  );
   const { game, run, phase, controller, recovery, storageUnavailable } =
-    useGame(data);
+    useGame(source, initial);
   const [playing, setPlaying] = useState(false);
   function navigate(next: boolean) {
     setPlaying(next);
     window.scrollTo(0, 0);
   }
   const teamName = game.nickname.trim() || teams[game.team];
-  function choose(era: Setup["era"]) {
+  async function choose(era: Setup["era"]) {
     if (run) {
       if (!confirm("Start a new roster? This will replace your saved season."))
         return;
-      controller.edit();
     }
+    if (!(await prepare(progress.current!, source.roster))) return;
+    if (run) controller.edit();
     controller.updateSetup({ ...(run ? blank(data) : game), era });
     navigate(true);
   }
   if (!playing)
     return (
-      <Home
-        data={data}
-        game={game}
-        teamName={teamName}
-        run={run}
-        recovery={!!recovery}
-        resume={() => navigate(true)}
-        choose={choose}
-      />
+      <>
+        {loading}
+        <Home
+          data={data}
+          game={game}
+          teamName={teamName}
+          run={run}
+          recovery={!!recovery}
+          resume={async () => {
+            if (run || (await prepare(progress.current!, source.roster)))
+              navigate(true);
+          }}
+          choose={choose}
+        />
+      </>
     );
 
   if (recovery)
@@ -55,8 +99,18 @@ export function App({ data }: { data: Data }) {
       </>
     );
 
-  function start() {
-    controller.start(crypto.getRandomValues(new Uint32Array(1))[0]);
+  async function start() {
+    const seed = run
+      ? (game.seed + 1) >>> 0
+      : crypto.getRandomValues(new Uint32Array(1))[0];
+    if (
+      !(await prepare(progress.current!, () =>
+        source.season(game.era, seed, game.hard),
+      ))
+    )
+      return;
+    if (run) controller.replay();
+    else controller.start(seed);
     window.scrollTo(0, 0);
   }
   function screen() {
@@ -69,10 +123,7 @@ export function App({ data }: { data: Data }) {
           manager={game.manager}
           advance={controller.advance}
           playoffs={controller.playoffs}
-          replay={() => {
-            controller.replay();
-            window.scrollTo(0, 0);
-          }}
+          replay={start}
           edit={controller.edit}
         />
       );
@@ -81,10 +132,11 @@ export function App({ data }: { data: Data }) {
   }
   return (
     <>
+      {loading}
       <Header home={() => navigate(false)} phase={phase} />
       <main id="app" className={!run ? "building" : ""}>
         <Banner teamName={teamName} game={game} run={run} />
-        {screen()}
+        <Suspense fallback={<p role="status">Loading…</p>}>{screen()}</Suspense>
         {storageUnavailable && (
           <p>Storage unavailable. Keep this page open to retain your season.</p>
         )}

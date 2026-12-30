@@ -144,23 +144,42 @@ export function PlayerExplorer({
       <details>
         <summary>How to read the numbers</summary>
         <ul>
-          <li><strong>AVG</strong> — Batting average</li>
-          <li><strong>OBP</strong> — On-base percentage</li>
-          <li><strong>SLG</strong> — Slugging percentage</li>
-          <li><strong>OPS</strong> — OBP + SLG</li>
-          <li><strong>HR/600</strong> — Home runs per 600 plate appearances</li>
-          <li><strong>S</strong> — Switch hitter</li>
-          <li><strong>ERA</strong> — Earned runs per nine innings. Lower is better.</li>
+          <li>
+            <strong>AVG</strong> — Batting average
+          </li>
+          <li>
+            <strong>OBP</strong> — On-base percentage
+          </li>
+          <li>
+            <strong>SLG</strong> — Slugging percentage
+          </li>
+          <li>
+            <strong>OPS</strong> — OBP + SLG
+          </li>
+          <li>
+            <strong>HR/600</strong> — Home runs per 600 plate appearances
+          </li>
+          <li>
+            <strong>S</strong> — Switch hitter
+          </li>
+          <li>
+            <strong>ERA</strong> — Earned runs per nine innings. Lower is
+            better.
+          </li>
           <li>
             <strong>FIP</strong> — Estimates ERA from home runs, walks, hit
             batters and strikeouts. Lower is better.
           </li>
-          <li><strong>WHIP</strong> — Walks and hits per inning. Lower is better.</li>
+          <li>
+            <strong>WHIP</strong> — Walks and hits per inning. Lower is better.
+          </li>
           <li>
             <strong>K/9, BB/9, HR/9</strong> — Strikeouts, walks and home runs
             per nine innings
           </li>
-          <li><strong>K-BB%</strong> — Strikeout rate minus walk rate</li>
+          <li>
+            <strong>K-BB%</strong> — Strikeout rate minus walk rate
+          </li>
           <li>
             <strong>PA, BF</strong> — Actual plate appearances and batters faced
             against the selected side. Pitcher split rates use BF.

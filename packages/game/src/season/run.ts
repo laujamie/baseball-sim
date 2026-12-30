@@ -17,6 +17,15 @@ import { playerTotals } from "../stats/totals.ts";
 import { withOrder, type Order } from "../roster/lineups.ts";
 const starterRestDays = 4;
 
+// Preload the same year the simulation will draw without advancing its RNG.
+export function seasonYear(era: Era, seed: number) {
+  return drawYear(era, seeded(seed)());
+}
+
+function drawYear(era: Era, sample: number) {
+  return era.draws[Math.floor(sample * era.draws.length)];
+}
+
 export function season(
   eraWindow: Era,
   games: Fixture[],
@@ -28,7 +37,7 @@ export function season(
   managerId?: Manager,
 ) {
   const random = seeded(seed);
-  const year = eraWindow.draws[Math.floor(random() * eraWindow.draws.length)];
+  const year = drawYear(eraWindow, random());
   const rules = eraRules(eraWindow.running, year);
   const field = {
     ...eraWindow.legends,

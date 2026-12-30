@@ -1,3 +1,4 @@
+import type { GameSource } from "../gameData.ts";
 import { createController, type Data, type GameController } from "@eras/game";
 export const saveKey = "eras.sandbox";
 
@@ -65,4 +66,20 @@ export function resetBlockedSlot(
   const raw = slot.controller.save();
   storage.setItem(saveKey, raw);
   return readySlot(slot.controller, raw);
+}
+
+// Prepare exactly the save we read. A download failure must never be treated
+// as a corrupt save or offer to overwrite the user's progress.
+export async function openSlot(source: GameSource) {
+  let raw;
+  try {
+    raw = localStorage.getItem(saveKey);
+  } catch {
+    return {
+      controller: createController(source.data),
+      status: "unavailable",
+    } as const;
+  }
+  await source.saved(raw);
+  return loadSlot(source.data, () => raw);
 }

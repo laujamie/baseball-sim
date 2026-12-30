@@ -1,5 +1,7 @@
+import { packGameData } from "../pack.ts";
+import { gameSource } from "../src/gameData.ts";
 import { gameData } from "@eras/data/windows";
-import { autofill, createController } from "@eras/game";
+import { autofill, createController, seasonYear } from "@eras/game";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -105,4 +107,84 @@ test("opening and advancing a stale season preserve the other tab's progress", (
   first.controller.advance(1);
   assert.equal(persistSlot(storage, first), "conflict");
   assert.equal(entries.has(key), false);
+});
+
+const files = new Map<string, Uint8Array>();
+const manifest = packGameData(data, (bytes) => {
+  const path = "ratings/" + files.size;
+  files.set(path, bytes);
+  return path;
+});
+
+test("packed data preserves all ratings and freezes decoded records once", async () => {
+  const source = gameSource(manifest, async (path) => files.get(path)!);
+  await source.roster();
+  const decoded = source.data;
+  for (const era of decoded.windows) {
+    const years = new Set(era.draws);
+    for (let seed = 0; years.size && seed < 1000; seed++) {
+      if (years.delete(seasonYear(era, seed)))
+        await source.season(era, seed, false);
+    }
+    assert.equal(years.size, 0);
+  }
+  assert.deepEqual(decoded, data);
+  const era = decoded.windows[0];
+  assert.equal(era.pool, era.pool);
+  assert.ok(Object.isFrozen(era.pool[0]));
+  assert.ok(Object.isFrozen(era.seasons[era.draws[0]]));
+});
+
+test("fresh and empty saved rosters open without decoding any game payload", () => {
+  const decoded = gameSource(manifest, async () =>
+    assert.fail("Unexpected download"),
+  ).data;
+  const controller = createController(decoded);
+  createController(decoded, controller.save());
+  assert.deepEqual(
+    decoded.windows.map((e) => e.d),
+    data.windows.map((e) => e.d),
+  );
+  assert.throws(() => decoded.windows[0].pool);
+});
+
+test("hosted games load only needed files and retry failed save downloads", async () => {
+  const reads: string[] = [];
+  const read = async (path: string) => {
+    reads.push(path);
+    return files.get(path)!;
+  };
+  const source = gameSource(manifest, read);
+  const controller = createController(source.data);
+  await source.saved(controller.save());
+  assert.equal(reads.length, 0);
+  await source.roster();
+  await source.roster();
+  assert.equal(reads.length, data.windows.length);
+  const setup = controller.getSnapshot().game;
+  controller.updateSetup({
+    ...setup,
+    draft: autofill(setup.draft, setup.era, setup.team),
+  });
+  await source.season(setup.era, 42, true);
+  assert.equal(reads.length, data.windows.length + 2);
+  await source.season(setup.era, 42, false);
+  assert.equal(reads.length, data.windows.length + 3);
+  controller.start(42);
+  controller.advance(1);
+  const raw = controller.save();
+  let offline = true;
+  const retry = gameSource(manifest, async (path) => {
+    if (offline) throw Error("Offline");
+    return read(path);
+  });
+  await assert.rejects(retry.saved(raw), /Offline/);
+  offline = false;
+  await retry.saved(raw);
+  const restored = loadSlot(retry.data, () => raw);
+  assert.equal(restored.status, "ready");
+  assert.deepEqual(
+    restored.controller.getSnapshot().run,
+    controller.getSnapshot().run,
+  );
 });
