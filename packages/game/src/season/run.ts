@@ -225,6 +225,11 @@ export function season(
     count: number,
     observe?: (boxes: ReturnType<typeof simulate>["boxes"]) => void,
   ) {
+    for (const boxes of advanceSteps(count)) observe?.(boxes);
+  }
+
+  // Pause only between complete league games. Both paths consume the same RNG.
+  function* advanceSteps(count: number) {
     const target = Math.min(length, boxes.length + count);
     if (target === boxes.length) return;
     // Stop before the next user game, even on a doubleheader. At the
@@ -241,7 +246,7 @@ export function season(
         break;
       const g = games[scheduleIndex++];
       const game = playGame(g.away, g.home, g.day);
-      observe?.(game.boxes);
+      yield game.boxes;
     }
   }
   const rounds: {
@@ -258,7 +263,7 @@ export function season(
       return [];
     return matchups(standings(), rounds, divisions, year, calendar);
   }
-  function simulateRound() {
+  function* simulateRound() {
     const pairs = nextSeries();
     if (!pairs.length) throw Error("Round unavailable");
     const stage = stages[rounds.length];
@@ -268,7 +273,8 @@ export function season(
       year === 1981 && !rounds.length
         ? races(standings(), divisions, year).flatMap((r) => r.sweeps)
         : [];
-    const series = pairs.map(([high, low]) => {
+    const series = [];
+    for (const [high, low] of pairs) {
       // A 1981 winner of both halves opened on the road, then hosted games 2–5.
       const sweep = sweeps.includes(high);
       const hosts = sweep ? "AHHHH" : stage.hosts;
@@ -287,25 +293,32 @@ export function season(
           true,
         );
         results.push(result);
+        yield;
         if (result.win === high) wins++;
         else losses++;
       }
-      return {
+      series.push({
         high,
         low,
         wins,
         losses,
         winner: wins === seriesWins ? high : low,
         results,
-      };
-    });
+      });
+    }
     return series;
   }
 
-  let pending: ReturnType<typeof simulateRound> | undefined;
+  let pending: (typeof rounds)[number] | undefined;
   let day = 0;
   function playoffs(singleGame = false) {
-    pending ??= simulateRound();
+    const steps = playoffSteps(singleGame);
+    while (!steps.next().done) {
+      /* synchronous replay */
+    }
+  }
+  function* playoffSteps(singleGame = false) {
+    pending ??= yield* simulateRound();
     day++;
     if (singleGame && pending.some((s) => s.results.length > day)) return;
     rounds.push(pending);
@@ -357,6 +370,8 @@ export function season(
     fipConstant: () => fipOffset(league),
     standings,
     advance,
+    advanceSteps,
+    playoffSteps,
     playoffs,
     rounds,
     boxes,

@@ -1,10 +1,11 @@
 import {
   managers,
   type Manager,
+  type GameController,
   type SeasonSnapshot,
   type Pick,
 } from "@eras/game";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   Tabs,
   TabsList,
@@ -23,16 +24,14 @@ export function Dashboard({
   run,
   picks,
   manager = "balanced",
-  advance,
-  playoffs,
+  simulate,
   replay,
   edit,
 }: {
   run: SeasonSnapshot;
   picks: Pick[];
   manager?: Manager;
-  advance: (games: number) => number;
-  playoffs: (singleGame?: boolean) => void;
+  simulate: GameController["simulateAsync"];
   replay: () => void;
   edit: () => void;
 }) {
@@ -98,6 +97,31 @@ export function Dashboard({
     if (title) return title + "No. " + run.seed + " seed";
     return "Qualified as seed " + run.seed;
   }
+  const progress = useRef<HTMLDialogElement>(null);
+  const [played, setPlayed] = useState(n);
+  async function play(action: Parameters<typeof simulate>[0]) {
+    const dialog = progress.current!;
+    if (dialog.open) return;
+    setPlayed(n);
+    dialog.showModal();
+    try {
+      const total = await simulate(action, async (count) => {
+        setPlayed(count);
+        // Give input and paint a turn, including on browsers without scheduler.yield.
+        const { scheduler } = window as Window & {
+          scheduler?: { yield?: () => Promise<void> };
+        };
+        if (scheduler?.yield) await scheduler.yield();
+        else await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      select(total - 1);
+      if (total === gamesPerSeason) setTab("Playoffs");
+    } catch (error) {
+      console.error(error);
+      alert("Simulation stopped. Reload to return to your last save.");
+    }
+    dialog.close();
+  }
   function advanceControls() {
     if (run.regularSeason)
       return advanceOptions.map(({ games, label }) => (
@@ -105,11 +129,7 @@ export function Dashboard({
           key={games}
           data-games={games}
           variant={games === gamesPerSeason ? "primary" : "default"}
-          onClick={() => {
-            const played = advance(games);
-            select(played - 1);
-            if (played === gamesPerSeason) setTab("Playoffs");
-          }}
+          onClick={() => play({ games })}
         >
           {label}
         </Button>
@@ -120,16 +140,17 @@ export function Dashboard({
           Play another season
         </Button>
       );
-    function play(single: boolean) {
-      playoffs(single);
-      setTab("Playoffs");
-    }
+
     return (
       <>
-        <Button variant="primary" id="next-game" onClick={() => play(true)}>
+        <Button
+          variant="primary"
+          id="next-game"
+          onClick={() => play({ singleGame: true })}
+        >
           Play {run.stages[rounds].name} game {run.playoffDay + 1}
         </Button>
-        <Button id="round" onClick={() => play(false)}>
+        <Button id="round" onClick={() => play({ singleGame: false })}>
           Finish round
         </Button>
       </>
@@ -196,6 +217,27 @@ export function Dashboard({
   }
   return (
     <>
+      <dialog
+        ref={progress}
+        aria-label="Simulating games"
+        onCancel={(e) => e.preventDefault()}
+        className="m-auto rounded-lg p-5 shadow-lg backdrop:bg-black/25"
+      >
+        {run.regularSeason ? (
+          <>
+            <p>
+              Simulating season · {played} / {gamesPerSeason} games
+            </p>
+            <Progress
+              aria-label="Games played"
+              value={played}
+              max={gamesPerSeason}
+            />
+          </>
+        ) : (
+          <p>Simulating playoffs…</p>
+        )}
+      </dialog>
       <div className="bg-white rounded-b-[9px] px-6 py-4.5 pb-5.5 max-[601px]:p-3 max-[601px]:[&_button]:text-[14px] max-[601px]:[&_button]:p-2.5">
         <div className="flex items-center gap-3 flex-wrap justify-between max-[601px]:gap-[7px]">
           <h3>
