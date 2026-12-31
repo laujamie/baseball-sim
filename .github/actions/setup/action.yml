@@ -1,0 +1,22 @@
+name: Install workspace
+description: Restore pnpm and its store, then install the locked dependencies
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+    - uses: actions/cache@v4
+      id: cache
+      with:
+        path: |
+          ~/.local/eras-pnpm
+          ~/.local/share/pnpm/store
+        key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json', 'pnpm-lock.yaml') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm install --prefix "$HOME/.local/eras-pnpm" --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')"
+    - shell: bash
+      run: echo "$HOME/.local/eras-pnpm/node_modules/.bin" >> "$GITHUB_PATH"
+    - shell: bash
+      run: pnpm install --frozen-lockfile
