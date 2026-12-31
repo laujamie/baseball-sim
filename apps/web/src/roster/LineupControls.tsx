@@ -8,9 +8,11 @@ const actionButton =
 
 export function LineupControls({
   plan,
+  rated,
   onChange,
 }: {
   plan: Platoon;
+  rated: boolean;
   onChange?: () => void;
 }) {
   if (!plan.ready) return null;
@@ -43,6 +45,7 @@ export function LineupControls({
       <div className="flex items-center gap-1 @max-[411px]:w-full @max-[411px]:justify-between">
         <button
           className={actionButton}
+          disabled={!rated}
           title="Choose nine eligible starters by projected OPS"
           aria-label={"Optimize vs " + side + "HP"}
           onClick={() => {

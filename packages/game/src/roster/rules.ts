@@ -112,7 +112,8 @@ export function fill(pool: Card[], team: string) {
   ];
 }
 
-export function roster(picks: Pick[]): Club {
+// Validation only needs positions and roles, so it works before ratings load.
+export function checkRoster(picks: Pick[]) {
   const lineup = picks.slice(0, lineupSize).map((p) => p.c);
   const rotation = picks.slice(lineupSize, bullpenStart).map(pitcher);
   const pen = picks.slice(bullpenStart, benchStart).map(pitcher);
@@ -130,6 +131,13 @@ export function roster(picks: Pick[]): Club {
       rotationSize + bullpenSize
   )
     throw Error("Check positions and duplicate players");
+  return { lineup, rotation, pen, bench };
+}
+
+export function roster(picks: Pick[]): Club {
+  const { lineup, rotation, pen, bench } = checkRoster(picks);
+  // Copying a card would silently drop ratings that have not loaded.
+  if (picks.some(({ c }) => !c.factors)) throw Error("Missing player ratings");
   const bullpen = pen.map((c, i) => ({
     ...c,
     closer: i === 0 ? 1 : 0,

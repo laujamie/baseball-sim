@@ -30,6 +30,8 @@ const groups = [
 
 export function Lineup({
   plan,
+  detailed,
+  teamRated,
   inspect,
   onOrderChange,
   game,
@@ -40,6 +42,8 @@ export function Lineup({
   clear,
 }: {
   plan: Platoon;
+  detailed: ReadonlySet<number>;
+  teamRated: boolean;
   inspect: (c: Card) => void;
   onOrderChange: () => void;
   game: Setup;
@@ -82,7 +86,7 @@ export function Lineup({
             {!start && rows.slice(0, lineupSize).some((r) => r.c) && (
               <button
                 className="border-0 text-[14px] text-blue p-[5px] bg-transparent"
-
+                disabled={!teamRated}
                 title="Order by hits, walks and total bases per 100 plate appearances"
                 onClick={() => {
                   update(
@@ -95,7 +99,13 @@ export function Lineup({
               </button>
             )}
           </h3>
-          {!start && <LineupControls plan={plan} onChange={onOrderChange} />}
+          {!start && (
+            <LineupControls
+              plan={plan}
+              rated={teamRated}
+              onChange={onOrderChange}
+            />
+          )}
           {rows.slice(start, end).map(({ pos, c }, j) => {
             const i = j + start;
             const metric = c?.role === "bat" ? "OPS" : "FIP";
@@ -129,12 +139,14 @@ export function Lineup({
                         {c.team} / {period(c.source)} ·{" "}
                         {formatStat(
                           metric,
-                          cardStats(
-                            c,
-                            game.era,
-                            false,
-                            c.role === "bat" ? side : undefined,
-                          )[metric],
+                          detailed.has(c.source)
+                            ? cardStats(
+                                c,
+                                game.era,
+                                false,
+                                c.role === "bat" ? side : undefined,
+                              )[metric]
+                            : NaN,
                         )}{" "}
                         {metric}
                       </small>

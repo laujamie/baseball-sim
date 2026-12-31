@@ -34,6 +34,7 @@ function usePlayerPool(
   era: Setup["era"],
   historical: boolean,
   side: "L" | "R" | undefined,
+  pending: boolean,
 ) {
   "use memo";
   let cards: Card[] = [];
@@ -41,7 +42,7 @@ function usePlayerPool(
   else if (draftMode.offer) cards = draftPool(data, rows, draftMode.offer);
   return cards.map((c) => ({
     c,
-    values: cardStats(c, era, historical, side),
+    values: pending ? {} : cardStats(c, era, historical, side),
     text: playerSearchText(c),
   }));
 }
@@ -50,6 +51,7 @@ export function useExplorer(
   data: Data,
   era: Setup["era"],
   rows: Slot[],
+  detailed: ReadonlySet<number>,
   draftMode?: DraftMode,
 ) {
   const [selectedSlot, selectSlot] = useState(-1),
@@ -61,7 +63,22 @@ export function useExplorer(
   const [historical, setHistorical] = useState(true),
     [selectedSort, setSort] = useState({ field: "OPS", dir: -1 }),
     [page, setPage] = useState(0);
-  const pool = usePlayerPool(data, rows, draftMode, era, historical, side);
+  // Recorded totals arrive with the cards. Projections and splits need ratings,
+  // and ranking a partly loaded list would keep reshuffling it.
+  const sources = draftMode
+    ? [draftMode.offer].flatMap((offer) => (offer ? [offer.source] : []))
+    : data.windows.map((w) => w.d);
+  const pending =
+    (!historical || !!side) && !sources.every((d) => detailed.has(d));
+  const pool = usePlayerPool(
+    data,
+    rows,
+    draftMode,
+    era,
+    historical,
+    side,
+    pending,
+  );
   const hitters = pool.some(({ c }) => c.role === "bat");
   const pitchers = pool.some(({ c }) => c.role !== "bat");
   let type = pos;
@@ -130,6 +147,7 @@ export function useExplorer(
 
   return {
     draftMode,
+    pending,
     hitters,
     pitchers,
     side,

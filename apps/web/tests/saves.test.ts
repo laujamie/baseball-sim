@@ -1,7 +1,15 @@
 import { packGameData } from "../pack.ts";
 import { gameSource } from "../src/gameData.ts";
 import { data } from "@eras/data/test-fixture";
-import { autofill, createController, seasonYear } from "@eras/game";
+import { packRows, unpackRows } from "../src/cardFiles.ts";
+import {
+  autofill,
+  cardStats,
+  createController,
+  empty,
+  seasonYear,
+  startDraft,
+} from "@eras/game";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -122,14 +130,23 @@ test("packed data preserves all ratings and freezes decoded records once", async
     const years = new Set(era.draws);
     for (let seed = 0; years.size && seed < 1000; seed++) {
       if (years.delete(seasonYear(era, seed)))
-        await source.season(era, seed, false);
+        await source.season(
+          { era, hard: false, team: "LAD", draft: empty() },
+          seed,
+        );
     }
     assert.equal(years.size, 0);
   }
+  assert.throws(() => decoded.windows[0].pool[0].factors, /not prepared/);
+  const [card] = decoded.windows[0].pool;
+  await source.details(decoded.windows.map((w) => w.d));
+  assert.equal(decoded.windows[0].pool[0], card);
   assert.deepEqual(decoded, data);
   const era = decoded.windows[0];
   assert.equal(era.pool, era.pool);
   assert.ok(Object.isFrozen(era.pool[0]));
+  assert.ok(Object.isFrozen(era.pool[0].factors));
+  assert.ok(Object.isFrozen(era.pool[0].scorebook));
   assert.ok(Object.isFrozen(era.seasons[era.draws[0]]));
 });
 
@@ -164,10 +181,12 @@ test("hosted games load only needed files and retry failed save downloads", asyn
     ...setup,
     draft: autofill(setup.draft, setup.era, setup.team),
   });
-  await source.season(setup.era, 42, true);
-  assert.equal(reads.length, data.windows.length + 2);
-  await source.season(setup.era, 42, false);
+  const { game } = controller.getSnapshot();
+  // Schedule, simulation and the roster's ratings.
+  await source.season({ ...game, hard: true }, 42);
   assert.equal(reads.length, data.windows.length + 3);
+  await source.season({ ...game, hard: false }, 42);
+  assert.equal(reads.length, data.windows.length + 4);
   controller.start(42);
   controller.advance(1);
   const raw = controller.save();
@@ -178,13 +197,94 @@ test("hosted games load only needed files and retry failed save downloads", asyn
   });
   await assert.rejects(retry.saved(raw), /Offline/);
   offline = false;
+  reads.length = 0;
   await retry.saved(raw);
+  assert.equal(reads.length, data.windows.length + 4);
   const restored = loadSlot(retry.data, () => raw);
   assert.equal(restored.status, "ready");
   assert.deepEqual(
     restored.controller.getSnapshot().run,
     controller.getSnapshot().run,
   );
+});
+
+test("column files restore mixed records exactly", () => {
+  for (const rows of [
+    [],
+    [{}],
+    [{ a: 1 }, { b: [1, 2] }, { a: 2 }, { a: null }],
+    [{ a: [] }, { a: [1] }],
+    [{ a: [[1, 2], [3]] }, { a: [[4, 5], [6]] }],
+    [{ a: { x: 1 } }, { a: { y: "2", x: 3 } }, { a: "text" }],
+  ])
+    assert.deepEqual(
+      unpackRows(JSON.parse(JSON.stringify(packRows(rows)))),
+      rows,
+    );
+});
+
+test("rosters can be browsed, filled, drafted and restored before ratings load", async () => {
+  const source = gameSource(manifest, async (path) => files.get(path)!);
+  await source.roster();
+  assert.equal(source.detailed().size, 0);
+  const [era] = source.data.windows;
+  for (const [i, card] of era.pool.entries())
+    assert.deepEqual(
+      cardStats(card, era, true),
+      cardStats(data.windows[0].pool[i], data.windows[0], true),
+    );
+  assert.throws(() => cardStats(era.pool[0], era), /not prepared/);
+  assert.throws(() => cardStats(era.pool[0], era, true, "L"), /not prepared/);
+
+  const controller = createController(source.data);
+  const setup = controller.getSnapshot().game;
+  controller.updateSetup({
+    ...setup,
+    draft: autofill(setup.draft, setup.era, setup.team),
+  });
+  assert.throws(() => controller.start(42));
+  assert.equal(controller.getSnapshot().run, undefined);
+  const restored = createController(source.data, controller.save());
+  assert.deepEqual(
+    restored.getSnapshot().game.draft.map((r) => r.c?.id),
+    controller.getSnapshot().game.draft.map((r) => r.c?.id),
+  );
+  assert.ok(startDraft(source.data, setup).draftMode?.offer);
+
+  const picked = controller.getSnapshot().game.draft[0].c!;
+  await source.season(controller.getSnapshot().game, 42);
+  assert.equal(controller.getSnapshot().game.draft[0].c, picked);
+  assert.ok(Number.isFinite(cardStats(picked, era).OPS));
+  controller.start(42);
+  controller.advance(1);
+  assert.equal(controller.getSnapshot().run!.boxes.length, 1);
+});
+
+test("ratings share requests, retry failures and announce each era", async () => {
+  const reads: string[] = [];
+  let offline = false;
+  const source = gameSource(manifest, async (path) => {
+    if (offline) throw Error("Offline");
+    reads.push(path);
+    return files.get(path)!;
+  });
+  await source.roster();
+  const [first, second] = source.data.windows.map((w) => w.d);
+  let announced = 0;
+  const unsubscribe = source.subscribe(() => announced++);
+  offline = true;
+  await assert.rejects(source.details([first]), /Offline/);
+  assert.equal(source.detailed().size, 0);
+  offline = false;
+  reads.length = 0;
+  await Promise.all([source.details([first]), source.details([first, first])]);
+  assert.equal(reads.length, 1);
+  assert.deepEqual([...source.detailed()], [first]);
+  const before = source.detailed();
+  await source.details([second]);
+  assert.notEqual(source.detailed(), before);
+  assert.equal(announced, 2);
+  unsubscribe();
 });
 
 test("expansion clubs preload and restore only eligible years", async () => {
@@ -199,7 +299,7 @@ test("expansion clubs preload and restore only eligible years", async () => {
     team: "SDP",
     draft: autofill(setup.draft, era, "SDP"),
   });
-  await source.season(era, 42, false, "SDP");
+  await source.season(controller.getSnapshot().game, 42);
   controller.start(42);
   controller.advance(1);
   const run = controller.getSnapshot().run!;

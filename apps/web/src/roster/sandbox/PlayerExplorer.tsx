@@ -15,6 +15,11 @@ import { ExplorerFilters } from "./ExplorerFilters";
 import { role, numbers } from "./format";
 import type { Explorer } from "./useExplorer";
 
+const unavailableLabels: Record<string, string> = {
+  Full: "Full",
+  Loading: "…",
+};
+
 const cell =
   "px-2 py-[5px] first:pl-4 last:text-center last:pr-3.5 min-[951px]:max-[1121px]:px-[5px] max-[681px]:px-1.5 max-[681px]:first:pl-2.5 max-[681px]:last:sticky max-[681px]:last:right-0 max-[681px]:last:p-[5px] max-[681px]:last:shadow-[-2px_0_4px_#0c214512]";
 const headerCell = cn(
@@ -30,6 +35,7 @@ export function PlayerExplorer({
   explorer,
   focus,
   message,
+  loading,
   rolling,
   skip,
   onReroll,
@@ -44,6 +50,7 @@ export function PlayerExplorer({
   explorer: Explorer;
   focus: (i: number) => void;
   message: string;
+  loading: boolean;
   rolling: boolean;
   skip: () => void;
   onReroll: () => void;
@@ -119,6 +126,11 @@ export function PlayerExplorer({
           </button>
         </div>
       )}
+      {loading && (
+        <p className="px-4 pb-2.5 text-[14px] text-muted" role="status">
+          Loading player ratings…
+        </p>
+      )}
       <div className="overflow-auto">
         <table className="text-[14px]">
           <thead>
@@ -144,8 +156,9 @@ export function PlayerExplorer({
           <tbody>
             {list.slice(page * size, (page + 1) * size).map(({ c, values }) => {
               const { label, position, apply } = action(c);
-              const unavailable =
-                label === "Full" ? "Full" : <Check size={17} />;
+              const unavailable = unavailableLabels[label] ?? (
+                <Check size={17} />
+              );
               return (
                 <tr key={cardKey(c)}>
                   <td className={bodyCell}>

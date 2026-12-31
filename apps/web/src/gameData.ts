@@ -1,12 +1,21 @@
 import { eraMembers } from "@eras/data";
-import { seasonYear, lazyRecord, type Data, type Era } from "@eras/game";
+import {
+  seasonYear,
+  deferFields,
+  lazyRecord,
+  type Data,
+  type Era,
+  type Setup,
+} from "@eras/game";
 import { gunzipSync } from "fflate";
+import { detailFields, unpackRows, type CardFile } from "./cardFiles.ts";
 
 type PackedEra = Omit<
   Era,
   "pool" | "legends" | "running" | "pitcherBats" | "calendars" | "seasons"
 > & {
   pool: string;
+  details: string;
   simulation: string;
   seasons: Record<number, string>;
 };
@@ -25,14 +34,48 @@ export function gameSource(raw: string, read = fetchBytes) {
   const manifest: { codes: string[]; games: string; windows: PackedEra[] } =
     JSON.parse(raw);
   const loaded = new Map<string, unknown>();
-  async function prepare(path: string) {
-    if (loaded.has(path)) return;
-    loaded.set(path, inflate(await read(path)));
+  const requests = new Map<string, Promise<void>>();
+  // Share requests in progress, and let failed ones retry.
+  function once(path: string, load: () => Promise<void>) {
+    let request = requests.get(path);
+    if (!request) {
+      request = load().catch((error) => {
+        requests.delete(path);
+        throw error;
+      });
+      requests.set(path, request);
+    }
+    return request;
   }
+  const prepare = (path: string) =>
+    once(path, async () => {
+      loaded.set(path, inflate(await read(path)));
+    });
   function unpack<T>(path: string): T {
     if (!loaded.has(path)) throw Error("Game data was not prepared: " + path);
     return loaded.get(path) as T;
   }
+
+  const fillers = new Map<number, ReturnType<typeof deferFields>>();
+  const prepareCards = (era: PackedEra) =>
+    once(era.pool, async () => {
+      const cards = unpackRows(
+        inflate(await read(era.pool)) as CardFile,
+      ) as Era["pool"];
+      fillers.set(era.d, deferFields(cards, detailFields));
+      loaded.set(era.pool, cards);
+    });
+
+  // Eras whose cards have every rating. Replaced on each load so React sees it.
+  let detailed: ReadonlySet<number> = new Set();
+  const listeners = new Set<() => void>();
+  const prepareDetails = (era: PackedEra) =>
+    once(era.details, async () => {
+      const [bytes] = await Promise.all([read(era.details), prepareCards(era)]);
+      fillers.get(era.d)!(unpackRows(inflate(bytes) as CardFile) as object[]);
+      detailed = new Set([...detailed, era.d]);
+      for (const notify of listeners) notify();
+    });
 
   function unpackEra(era: PackedEra): Era {
     const simulation = () =>
@@ -67,14 +110,36 @@ export function gameSource(raw: string, read = fetchBytes) {
     games: () => unpack(manifest.games),
     windows: () => manifest.windows.map(unpackEra),
   });
+  // Names, positions and recorded totals. Enough to browse, draft and restore.
   async function roster() {
-    await Promise.all(manifest.windows.map((w) => prepare(w.pool)));
+    await Promise.all(manifest.windows.map(prepareCards));
   }
-  async function season(era: Era, seed: number, hard: boolean, team?: string) {
+  // Ratings for projections, splits and simulation.
+  async function details(eras: Iterable<number>) {
+    const wanted = new Set(eras);
+    await Promise.all(
+      manifest.windows.filter((w) => wanted.has(w.d)).map(prepareDetails),
+    );
+  }
+  async function opponents(
+    era: Era,
+    seed: number,
+    hard: boolean,
+    team?: string,
+  ) {
     const w = manifest.windows.find((w) => w.d === era.d)!;
     const files = [manifest.games, w.simulation];
     if (!hard) files.push(w.seasons[seasonYear(era, seed, team)]);
     await Promise.all(files.map(prepare));
+  }
+  async function season(
+    { era, hard, team, draft }: Pick<Setup, "era" | "hard" | "team" | "draft">,
+    seed: number,
+  ) {
+    await Promise.all([
+      opponents(era, seed, hard, team),
+      details(draft.flatMap(({ c }) => (c ? [c.source] : []))),
+    ]);
   }
   async function saved(raw: string | null) {
     if (!raw) return;
@@ -87,29 +152,41 @@ export function gameSource(raw: string, read = fetchBytes) {
     const era = data.windows.find((w) => w.d === save?.decade);
     if (!era || !Array.isArray(save.roster)) return;
     const tasks = [];
-    if (
-      save.draftMode !== undefined ||
-      save.roster.some(
-        (row: unknown) => Array.isArray(row) && typeof row[1] === "string",
-      )
-    )
-      tasks.push(roster());
+    const keys: string[] = save.roster.flatMap((row: unknown) =>
+      Array.isArray(row) && typeof row[1] === "string" ? [row[1]] : [],
+    );
+    if (save.draftMode !== undefined || keys.length) tasks.push(roster());
     if (
       save.games !== undefined &&
       typeof save.seed === "number" &&
       save.seed === save.seed >>> 0
     )
       tasks.push(
-        season(
+        opponents(
           era,
           save.seed,
           save.hard,
           eraMembers(era).includes(save.team) ? save.team : "LAD",
         ),
+        // Replaying a season needs ratings. Card keys start with their era.
+        details(keys.map((key) => parseInt(key, 10))),
       );
     await Promise.all(tasks);
   }
-  return { data, roster, season, saved };
+  return {
+    data,
+    roster,
+    details,
+    season,
+    saved,
+    detailed: () => detailed,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
 }
 
 export type GameSource = ReturnType<typeof gameSource>;

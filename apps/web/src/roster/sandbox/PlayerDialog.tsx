@@ -10,6 +10,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { cardTeam } from "@eras/data";
 import { role, numbers } from "./format";
+import { RatingsStatus } from "../RatingsStatus";
+import type { Ratings } from "../useRatings";
 
 const styleLabels = {
   whiff: "Swinging strikes",
@@ -20,26 +22,19 @@ const styleLabels = {
   contact: "Contact",
 };
 
-export function PlayerDialog({
+// Rendered only once ratings load. Reading them any earlier throws, and a
+// separate component stops the compiler from hoisting those reads.
+function CardStats({
   side,
   era,
   activeCard,
   pinned,
-  setPinned,
-  setActiveCard,
-  action,
 }: {
   side?: "L" | "R";
   era: Setup["era"];
-  activeCard: Card | null;
+  activeCard: Card;
   pinned: Card | null;
-  setPinned: (c: Card | null) => void;
-  setActiveCard: (c: Card | null) => void;
-  action: (c: Card) => RosterAction;
 }) {
-  if (!activeCard) return null;
-  const { label, position, apply } = action(activeCard);
-  const pinLabel = pinned ? "Pin this card instead" : "Pin to compare";
   const bat = activeCard.role === "bat";
   const historical = cardStats(activeCard, era, true, side);
   const translated = cardStats(activeCard, era, false, side);
@@ -66,6 +61,139 @@ export function PlayerDialog({
       ? cardStats(pinned, era, false, side)
       : null;
   return (
+    <>
+      <p>
+        {side ? "vs " + side + (bat ? "HP · " : "HB · ") + workload : detail} in{" "}
+        {activeCard.years.join(", ")}
+      </p>
+      {!side && activeCard.scorebook.incomplete && (
+        <p>
+          Historical stats with incomplete records are shown as —. Missing
+          fields include {activeCard.scorebook.incomplete.join(", ")}.
+        </p>
+      )}
+      {running && (
+        <p>
+          Steals across all clubs, {period(activeCard.source)} ·{" "}
+          {running.attempts
+            ? `${running.stolen} of ${running.attempts} (${((100 * running.stolen) / running.attempts).toFixed(1)}%)`
+            : "No recorded attempts"}
+        </p>
+      )}
+      {catcher && (
+        <p>
+          Caught stealing as catcher, all clubs, {period(activeCard.source)} ·{" "}
+          {catcher.attempts
+            ? `${catcher.caught} of ${catcher.attempts} (${((100 * catcher.caught) / catcher.attempts).toFixed(1)}%)`
+            : "No recorded attempts"}
+          <br />
+          Steal attempts against · {Math.round(catcher.attemptRatio * 100)}% of
+          expected
+        </p>
+      )}
+      {pitching && activeCard.pitchProfile?.style && (
+        <p>Pitching style · {styleLabels[activeCard.pitchProfile.style]}</p>
+      )}
+      {pitching && (
+        <p>
+          Caught stealing while pitching, all clubs, {period(activeCard.source)}{" "}
+          ·{" "}
+          {pitching.attempts
+            ? `${pitching.caught} of ${pitching.attempts} (${((100 * pitching.caught) / pitching.attempts).toFixed(1)}%)`
+            : "No recorded attempts"}
+          <br />
+          Steal attempts against · {Math.round(pitching.attemptRatio * 100)}% of
+          expected
+        </p>
+      )}
+      <table>
+        <thead>
+          <tr>
+            <th>{bat ? "Hitting" : "Pitching"}</th>
+            <th>Historical</th>
+            <th>In {period(era.d)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {fields.map((k) => (
+            <tr key={k}>
+              <td>{k}</td>
+              <td>{formatStat(k, historical[k])}</td>
+              <td>{formatStat(k, translated[k])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>
+        The projection is for this stint against an average opponent in your
+        chosen era. Short stints draw more on the player’s career, especially
+        the seasons closest to this card.
+      </p>
+      {pinned && pinnedStats && (
+        <div className="text-[14px] [&_:is(td,_th)]:p-1.5">
+          <h3>In {period(era.d)}</h3>
+          {[activeCard, pinned].map((c) => (
+            <div key={cardKey(c)}>
+              <strong>{c.name}</strong> {c.team} / {period(c.source)} /{" "}
+              {role(c)}
+            </div>
+          ))}
+          <div className="overflow-auto mt-3">
+            <table>
+              <thead>
+                <tr>
+                  <th>Card</th>
+                  {fields.map((f) => (
+                    <th key={f}>{f}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {[activeCard, pinned].map((c, i) => (
+                  <tr key={cardKey(c)}>
+                    <td>{i ? "Pinned" : "Current"}</td>
+                    {fields.map((k) => (
+                      <td key={k}>
+                        {formatStat(k, (i ? pinnedStats : translated)[k])}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function PlayerDialog({
+  side,
+  ratings,
+  era,
+  activeCard,
+  pinned,
+  setPinned,
+  setActiveCard,
+  action,
+}: {
+  side?: "L" | "R";
+  ratings: Ratings;
+  era: Setup["era"];
+  activeCard: Card | null;
+  pinned: Card | null;
+  setPinned: (c: Card | null) => void;
+  setActiveCard: (c: Card | null) => void;
+  action: (c: Card) => RosterAction;
+}) {
+  if (!activeCard) return null;
+  const { label, position, apply } = action(activeCard);
+  const pinLabel = pinned ? "Pin this card instead" : "Pin to compare";
+  const rated = [activeCard, pinned].every(
+    (c) => !c || ratings.detailed.has(c.source),
+  );
+  return (
     <Dialog
       open
       onOpenChange={(v) => {
@@ -78,107 +206,15 @@ export function PlayerDialog({
           {cardTeam(activeCard)} / {role(activeCard)} /{" "}
           {period(activeCard.source)}
         </DialogDescription>
-        <p>
-          {side ? "vs " + side + (bat ? "HP · " : "HB · ") + workload : detail}{" "}
-          in {activeCard.years.join(", ")}
-        </p>
-        {!side && activeCard.scorebook.incomplete && (
-          <p>
-            Historical stats with incomplete records are shown as —. Missing
-            fields include {activeCard.scorebook.incomplete.join(", ")}.
-          </p>
-        )}
-        {running && (
-          <p>
-            Steals across all clubs, {period(activeCard.source)} ·{" "}
-            {running.attempts
-              ? `${running.stolen} of ${running.attempts} (${((100 * running.stolen) / running.attempts).toFixed(1)}%)`
-              : "No recorded attempts"}
-          </p>
-        )}
-        {catcher && (
-          <p>
-            Caught stealing as catcher, all clubs, {period(activeCard.source)} ·{" "}
-            {catcher.attempts
-              ? `${catcher.caught} of ${catcher.attempts} (${((100 * catcher.caught) / catcher.attempts).toFixed(1)}%)`
-              : "No recorded attempts"}
-            <br />
-            Steal attempts against · {Math.round(catcher.attemptRatio * 100)}%
-            of expected
-          </p>
-        )}
-        {pitching && activeCard.pitchProfile?.style && (
-          <p>Pitching style · {styleLabels[activeCard.pitchProfile.style]}</p>
-        )}
-        {pitching && (
-          <p>
-            Caught stealing while pitching, all clubs,{" "}
-            {period(activeCard.source)} ·{" "}
-            {pitching.attempts
-              ? `${pitching.caught} of ${pitching.attempts} (${((100 * pitching.caught) / pitching.attempts).toFixed(1)}%)`
-              : "No recorded attempts"}
-            <br />
-            Steal attempts against · {Math.round(pitching.attemptRatio * 100)}%
-            of expected
-          </p>
-        )}
-        <table>
-          <thead>
-            <tr>
-              <th>{bat ? "Hitting" : "Pitching"}</th>
-              <th>Historical</th>
-              <th>In {period(era.d)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {fields.map((k) => (
-              <tr key={k}>
-                <td>{k}</td>
-                <td>{formatStat(k, historical[k])}</td>
-                <td>{formatStat(k, translated[k])}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p>
-          The projection is for this stint against an average opponent in your
-          chosen era. Short stints draw more on the player’s career, especially
-          the seasons closest to this card.
-        </p>
-        {pinned && pinnedStats && (
-          <div className="text-[14px] [&_:is(td,_th)]:p-1.5">
-            <h3>In {period(era.d)}</h3>
-            {[activeCard, pinned].map((c) => (
-              <div key={cardKey(c)}>
-                <strong>{c.name}</strong> {c.team} / {period(c.source)} /{" "}
-                {role(c)}
-              </div>
-            ))}
-            <div className="overflow-auto mt-3">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Card</th>
-                    {fields.map((f) => (
-                      <th key={f}>{f}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {[activeCard, pinned].map((c, i) => (
-                    <tr key={cardKey(c)}>
-                      <td>{i ? "Pinned" : "Current"}</td>
-                      {fields.map((k) => (
-                        <td key={k}>
-                          {formatStat(k, (i ? pinnedStats : translated)[k])}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+        {rated ? (
+          <CardStats
+            side={side}
+            era={era}
+            activeCard={activeCard}
+            pinned={pinned}
+          />
+        ) : (
+          <RatingsStatus ratings={ratings} />
         )}
         <button
           className="mt-4.5"

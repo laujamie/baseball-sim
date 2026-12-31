@@ -3,7 +3,7 @@ import {
   reserve,
   validPositions,
   fits,
-  roster,
+  checkRoster,
   type Card,
   type Era,
   type Pick,
@@ -56,7 +56,7 @@ export function complete(rows: Slot[]) {
   validate(rows);
   if (rows.some((r) => !r.c)) throw Error("Fill all positions before playing");
   const picks = rows as Pick[];
-  roster(picks);
+  checkRoster(picks);
   return picks;
 }
 

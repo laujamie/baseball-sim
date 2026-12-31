@@ -44,6 +44,43 @@ export function lazyRecord<T extends object>(loaders: {
   return Object.freeze(record);
 }
 
+// Records can arrive before some of their fields. Until fill() runs, reading a
+// missing field throws instead of passing undefined into a calculation. The
+// getters sit on the prototype so walking a record never triggers them. Objects
+// keep their identity, and freeze once they are complete.
+export function deferFields<T extends object>(
+  records: T[],
+  fields: readonly string[],
+) {
+  const missing = Object.create(
+    Object.prototype,
+    Object.fromEntries(
+      fields.map((field) => [
+        field,
+        {
+          get() {
+            throw Error("Card details were not prepared: " + field);
+          },
+        },
+      ]),
+    ),
+  );
+  for (const record of records) {
+    Object.setPrototypeOf(record, missing);
+    frozen.add(record);
+  }
+  return function fill(details: object[]) {
+    if (details.length !== records.length)
+      throw Error("Card details do not match their cards");
+    for (const [i, record] of records.entries()) {
+      Object.setPrototypeOf(record, Object.prototype);
+      Object.assign(record, details[i]);
+      for (const value of Object.values(record)) freezeTree(value);
+      Object.freeze(record);
+    }
+  };
+}
+
 function seasonSnapshot(run: Run) {
   const standings = run
     .standings()

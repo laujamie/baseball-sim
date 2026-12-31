@@ -121,11 +121,7 @@ export function App({
     const seed = run
       ? (game.seed + 1) >>> 0
       : crypto.getRandomValues(new Uint32Array(1))[0];
-    if (
-      !(await prepare(progress.current!, () =>
-        source.season(game.era, seed, game.hard, game.team),
-      ))
-    )
+    if (!(await prepare(progress.current!, () => source.season(game, seed))))
       return;
     if (run) controller.replay();
     else controller.start(seed);
@@ -144,7 +140,7 @@ export function App({
           edit={controller.edit}
         />
       );
-    const props = { game, data, setGame: controller.updateSetup, start };
+    const props = { game, source, setGame: controller.updateSetup, start };
     return <Sandbox {...props} />;
   }
   return (

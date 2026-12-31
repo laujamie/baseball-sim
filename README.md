@@ -13,7 +13,7 @@ pnpm run check
 pnpm run build
 ```
 
-Run `pnpm run dev` for development. To deploy, serve the entire `dist/` directory over HTTP. The game loads player pools when you open the roster and requests opponents for the selected year when a season starts. Restoring a save loads its dependencies up front. The hashed files in `dist/ratings/` can be cached indefinitely.
+Run `pnpm run dev` for development. To deploy, serve the entire `dist/` directory over HTTP. The game loads names, positions and recorded totals for every era when you open the roster. Ratings for projections, splits and simulation load separately by era, so drafts only download the eras they use. Opponents for the selected year load when a season starts. Restoring a save loads its dependencies up front. The hashed files in `dist/ratings/` can be cached indefinitely.
 
 `pnpm run data:fetch` downloads the generated data from this project's [GitHub release](https://github.com/laujamie/baseball-sim/releases) and verifies its checksum. Hosted builds should run it before `pnpm run build`. It stops if `data/retrosheet/` already has data. Pass `--force` to replace it.
 

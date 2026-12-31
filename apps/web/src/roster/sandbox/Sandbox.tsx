@@ -8,8 +8,10 @@ import {
   duplicate,
   type Slot,
   type Setup,
-  type Data,
 } from "@eras/game";
+import type { GameSource } from "../../gameData";
+import { useRatings } from "../useRatings";
+import { RatingsStatus } from "../RatingsStatus";
 import { useState, useRef, useEffect } from "react";
 import { useExplorer } from "./useExplorer";
 import { PlayerExplorer } from "./PlayerExplorer";
@@ -20,23 +22,28 @@ import { SeasonSettings } from "./SeasonSettings";
 
 export type RosterAction =
   | { label: "Add" | "Swap" | "Draft"; position: string; apply: () => void }
-  | { label: "On team" | "Selected" | "Full"; position?: never; apply?: never };
+  | {
+      label: "On team" | "Selected" | "Full" | "Loading";
+      position?: never;
+      apply?: never;
+    };
 
 function motionAllowed() {
   return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 export function Sandbox({
-  data,
+  source,
   game,
   setGame,
   start,
 }: {
-  data: Data;
+  source: GameSource;
   game: Setup;
   setGame: (game: Setup) => void;
   start: () => void;
 }) {
+  const { data } = source;
   const [rolling, setRolling] = useState(false);
   useEffect(() => {
     if (!rolling) return;
@@ -47,10 +54,22 @@ export function Sandbox({
   const rows = plan.rows,
     count = rows.filter((r) => r.c).length;
   const [pinned, setPinned] = useState<Card | null>(null);
-  const explorer = useExplorer(data, game.era, rows, game.draftMode);
+  const [activeCard, setActiveCard] = useState<Card | null>(null);
+  const offer = game.draftMode?.offer;
+  const visible = [...rows.map((r) => r.c), activeCard, pinned];
+  const ratings = useRatings(
+    source,
+    [
+      ...visible.flatMap((c) => (c ? [c.source] : [])),
+      ...(offer ? [offer.source] : []),
+    ],
+    !game.draftMode,
+  );
+  const { detailed } = ratings;
+  const teamRated = rows.every(({ c }) => !c || detailed.has(c.source));
+  const explorer = useExplorer(data, game.era, rows, detailed, game.draftMode);
   const { selectedSlot, selectSlot, setPage, clear } = explorer;
-  const [activeCard, setActiveCard] = useState<Card | null>(null),
-    [showingTeam, showTeam] = useState(false),
+  const [showingTeam, showTeam] = useState(false),
     [message, setMessage] = useState("");
   const desk = useRef<HTMLDivElement>(null);
 
@@ -118,6 +137,9 @@ export function Sandbox({
     const i = target(rows, c, selectedSlot);
     if (i < 0)
       return { label: duplicate(rows, c, selectedSlot) ? "On team" : "Full" };
+    // A swap can force the other batting order to be optimized from ratings.
+    if (plan.ready && !(teamRated && detailed.has(c.source)))
+      return { label: "Loading" };
     const label = rows[i].c ? "Swap" : "Add";
     return {
       label: game.draftMode ? "Draft" : label,
@@ -155,6 +177,7 @@ export function Sandbox({
         start={start}
         count={count}
       />
+      {ratings.failed && <RatingsStatus ratings={ratings} />}
       <div
         ref={desk}
         data-team={finished || showingTeam || undefined}
@@ -197,6 +220,7 @@ export function Sandbox({
               explorer={explorer}
               focus={focus}
               message={message}
+              loading={explorer.pending && !ratings.failed}
               rolling={rolling}
               skip={() => setRolling(false)}
               onReroll={() =>
@@ -208,6 +232,8 @@ export function Sandbox({
         <Lineup
           inspect={setActiveCard}
           plan={plan}
+          detailed={detailed}
+          teamRated={teamRated}
           onOrderChange={() => {
             selectSlot(-1);
             setPage(0);
@@ -223,6 +249,7 @@ export function Sandbox({
       </div>
       <PlayerDialog
         side={explorer.side}
+        ratings={ratings}
         {...playerActions}
         activeCard={activeCard}
       />

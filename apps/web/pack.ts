@@ -1,5 +1,6 @@
 import { gzipSync } from "node:zlib";
 import type { Data } from "@eras/game";
+import { packRows, splitCards } from "./src/cardFiles.ts";
 
 // gameData() validates the complete dataset before we split it into cacheable files.
 export function packGameData(data: Data, emit: (bytes: Buffer) => string) {
@@ -17,14 +18,18 @@ export function packGameData(data: Data, emit: (bytes: Buffer) => string) {
         calendars,
         seasons,
         ...meta
-      }) => ({
-        ...meta,
-        pool: pack(pool),
-        simulation: pack({ legends, running, pitcherBats, calendars }),
-        seasons: Object.fromEntries(
-          Object.entries(seasons).map(([year, clubs]) => [year, pack(clubs)]),
-        ),
-      }),
+      }) => {
+        const { core, details } = splitCards(pool);
+        return {
+          ...meta,
+          pool: pack(packRows(core)),
+          details: pack(packRows(details)),
+          simulation: pack({ legends, running, pitcherBats, calendars }),
+          seasons: Object.fromEntries(
+            Object.entries(seasons).map(([year, clubs]) => [year, pack(clubs)]),
+          ),
+        };
+      },
     ),
   }).replaceAll("<", "\\u003c");
 }
