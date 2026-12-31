@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { data } from "@eras/data/test-fixture";
-import { benchStart, fill, optimize, speedRuns, type Pick } from "@eras/game";
+import {
+  benchStart,
+  fill,
+  optimize,
+  rangeRuns,
+  speedRuns,
+  type Pick,
+} from "@eras/game";
 
 const [now] = data.windows;
 const picks = fill(now.pool, "LAD");
@@ -30,4 +37,25 @@ test("Optimize picks the faster of two equal hitters", () => {
   });
   const best = optimize(rows, now, "R");
   assert.equal(best.find(({ pos }) => pos === "SS")!.c.id, 2);
+});
+
+test("Optimize puts the better fielder in the outfield and the other at DH", () => {
+  const outfield = picks.findIndex(({ pos }) => pos === "OF");
+  const dh = picks.findIndex(({ pos }) => pos === "DH");
+  const card = picks[outfield].c as Extract<Pick["c"], { role: "bat" }>;
+  const fielder = (id: number, range: number): Pick["c"] => ({
+    ...card,
+    id,
+    positions: ["OF"],
+    tendencies: { ...card.tendencies, range },
+  });
+  assert.equal(rangeRuns(fielder(1, 0.4)), 6);
+  const rows = picks.map((pick, i) => {
+    if (i === outfield) return { ...pick, c: fielder(1, -0.8) };
+    return i === dh ? { ...pick, c: fielder(2, 0.8) } : pick;
+  });
+  const best = optimize(rows, now, "R");
+  const spot = (id: number) => best.find(({ c }) => c.id === id)!.pos;
+  assert.notEqual(spot(1), "OF");
+  assert.equal(spot(2), "OF");
 });

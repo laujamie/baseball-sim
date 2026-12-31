@@ -3,6 +3,7 @@ import { lineupSize, regulationInnings, outsPerInning } from "./rules.ts";
 import { effectivePitches, pitchesPerBatter } from "./workload.ts";
 import { seeded } from "./random.ts";
 import { gameMatchups, withReceiving } from "./matchup.ts";
+import { outfieldRange, withOutfield } from "./outfield.ts";
 import {
   neutralStealDefense,
   type Team,
@@ -60,6 +61,23 @@ export type Play = {
 const maxGameEvents = 100_000;
 const maxInnings = 500;
 
+/** Fielders rarely change during a game, so reuse the last adjustments. */
+function outfieldAdjustments(era: Rates) {
+  let before: Rates[] | undefined;
+  let after: Rates[] | undefined;
+  let lastRange = 0;
+  return {
+    situations(situations: Rates[] | undefined, range: number) {
+      if (situations !== before || range !== lastRange || !after) {
+        before = situations;
+        lastRange = range;
+        after = withOutfield(era, situations, range);
+      }
+      return after;
+    },
+  };
+}
+
 export function simulate(
   teams: [Team, Team],
   era: Rates,
@@ -82,6 +100,7 @@ export function simulate(
   const matchups = hitters.map((lineup, side) =>
     gameMatchups(era, lineup, teams[1 - side].staff, rules?.pitchCounts),
   );
+  const defenses = teams.map(() => outfieldAdjustments(era));
   let gameEvents = 0;
   for (let half = 0; ; half++) {
     const inning = Math.floor(half / 2) + 1,
@@ -100,7 +119,10 @@ export function simulate(
       const activeCatcher = hitters[field][order[field][catcherSlot]];
       catcher = activeCatcher.tendencies.catcher ?? neutralStealDefense;
     }
-    const situations = withReceiving(rules?.situations, catcher.receiving);
+    const situations = defenses[field].situations(
+      withReceiving(rules?.situations, catcher.receiving),
+      outfieldRange(hitters[field], order[field], teams[field].positions),
+    );
     const catcherPasses = catcher.receiving?.passes ?? 1;
     const scoreRuns = halfInningScorer(offense, defense, inning);
     let outs = 0,

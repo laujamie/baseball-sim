@@ -194,8 +194,14 @@ test("historical splits reconcile and both projected sides remain finite", async
     }
 });
 test("optimized orders share hitters, follow the opposing starter, and preserve individual totals on replay", async () => {
-  const { optimize, hittingOrder, cardStats, catchingRuns, speedRuns } =
-    await import("@eras/game");
+  const {
+    optimize,
+    hittingOrder,
+    cardStats,
+    catchingRuns,
+    rangeRuns,
+    speedRuns,
+  } = await import("@eras/game");
   const { runsPerOPS } = await import("../src/stats/catching.ts");
   const g = restore(data, null);
   for (const era of windows)
@@ -205,7 +211,9 @@ test("optimized orders share hitters, follow the opposing starter, and preserve 
         const chosen = optimize(base, era, side);
         const total = (rows: typeof base) =>
           rows.slice(0, 9).reduce((s, { pos, c }) => {
-            const glove = pos === "C" ? (catchingRuns(c, era) ?? 0) : 0;
+            let glove = 0;
+            if (pos === "C") glove = catchingRuns(c, era) ?? 0;
+            if (pos === "OF") glove = rangeRuns(c) ?? 0;
             const { OPS } = cardStats(c, era, false, side);
             const runs = glove + (speedRuns(c) ?? 0);
             return s + OPS + runs / runsPerOPS;

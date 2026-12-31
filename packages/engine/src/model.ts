@@ -101,6 +101,8 @@ export type Batter = Player & {
     stealOdds: number;
     catcher?: CatcherDefense;
     speed?: Speed;
+    // Speed compared with the average outfielder, for anyone who plays there.
+    range?: number;
   };
 };
 export const neutralTendencies = Object.freeze({

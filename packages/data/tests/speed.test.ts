@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readSource } from "@eras/data/import";
 import { expectedSpeed, speedRating } from "@eras/data/speed";
+import { rateOutfields } from "../src/build/range.ts";
+import { restoreSpeed } from "../src/build/speed.ts";
+import { playerFactors } from "../src/ratings/regression.ts";
 import { playerId } from "../src/import/players.ts";
 import {
   compareAdvances,
@@ -87,4 +90,40 @@ test("the average runner on base rates zero in every decade", () => {
       assert.equal(ratings[player].chances, 0);
     }
   }
+});
+
+test("outfielders are rated against each other, and pitchers for the outfield behind them", () => {
+  // Copy the source, which other tests share.
+  const input = structuredClone(readSource("2010s"));
+  restoreSpeed(input, 2010);
+  rateOutfields(input, 2010);
+  const outfielders = new Set(
+    Object.entries(input.positions)
+      .filter(([, positions]) => positions.includes("OF"))
+      .map(([key]) => Number(key.split("/")[2])),
+  );
+  let rated = 0;
+  let credited = 0;
+  for (const row of input.history) {
+    if (row.role === "bat") {
+      assert.equal(row.tendencies.range !== undefined, outfielders.has(row.id));
+      if (row.tendencies.range !== undefined) rated++;
+    } else {
+      assert.ok(Math.abs(row.hitsPrevented!) < 0.02);
+      credited += Number(row.hitsPrevented! > 0);
+    }
+  }
+  assert.ok(rated > 0 && credited > 0);
+});
+
+test("a good outfield hides hits a pitcher would otherwise allow", () => {
+  const input = readSource("2010s");
+  const line = input.history.find((row) => row.role === "sp" && row.pa > 200)!;
+  const { era } = input.annual[line.year];
+  const factors = (hitsPrevented: number) =>
+    playerFactors([{ ...line, hitsPrevented }], [], input.annual, era);
+  assert.deepEqual(factors(0), playerFactors([line], [], input.annual, era));
+  assert.ok(factors(0.01)["1B"] > factors(0)["1B"]);
+  assert.ok(factors(0.01).GO < factors(0).GO);
+  assert.equal(factors(0.01).K, factors(0).K);
 });

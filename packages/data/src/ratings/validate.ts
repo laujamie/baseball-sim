@@ -81,6 +81,8 @@ function checkTendencies(name: string, ratings: Batter["tendencies"]) {
       !validAttempts(speed.taken, speed.chances))
   )
     throw Error("Invalid speed for " + name);
+  if (ratings.range !== undefined && !Number.isFinite(ratings.range))
+    throw Error("Invalid range for " + name);
 }
 
 // Source rows acquire platoon ratings before event factors are projected.

@@ -6,6 +6,7 @@ import {
   cardStats,
   cardKey,
   catchingRuns,
+  rangeRuns,
   speedRuns,
   type Setup,
 } from "@eras/game";
@@ -70,6 +71,7 @@ function CardStats({
   const glove = catchingRuns(activeCard, era);
   const speed = running?.speed;
   const legs = speedRuns(activeCard);
+  const range = rangeRuns(activeCard);
   const pitching = !bat ? activeCard.holdRunners : undefined;
   const fields = columns(bat, false, side).slice(1);
   const pinnedStats =
@@ -104,6 +106,12 @@ function CardStats({
           {speed.chances
             ? `Took an extra base on ${numbers(speed.taken)} of ${numbers(speed.chances)} chances, ${period(activeCard.source)}`
             : "Estimated from steals and triples"}
+        </p>
+      )}
+      {range !== undefined && (
+        <p>
+          Outfield range · {signed(range)} runs per 162 games compared with an
+          average outfielder, based on speed
         </p>
       )}
       {receiving && glove !== undefined && (

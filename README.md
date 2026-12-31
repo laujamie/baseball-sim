@@ -71,7 +71,7 @@ These checks work before importing data. Tests set `ERAS_DATA=fake` to run on [g
 
 Run `pnpm audit:catchers` to check the [catcher ratings](docs/calibration.md#catcher-defense) against the archives, and `pnpm data:catching` to regenerate them.
 
-Run `pnpm audit:speed` to check the [speed ratings](docs/calibration.md#individual-speed), and `pnpm data:speed` to regenerate them.
+Run `pnpm audit:speed` to check the [speed ratings](docs/calibration.md#individual-speed), and `pnpm data:speed` to regenerate them. `pnpm audit:range` checks how speed affects [outfield defense](docs/calibration.md#outfield-range).
 
 Run `pnpm audit:opponents 500 2024` to compare single-season players with the previous blended opponents over 500 paired seasons. See the [comparison method](docs/calibration.md#single-season-opponents).
 

@@ -23,7 +23,7 @@ export function extractCoverage(input: DecadeFile) {
   const rows: Record<number, [number, SeasonLine["coverage"]?]> = {};
   const runners: Record<
     number,
-    Omit<Batter["tendencies"], "catcher" | "speed">
+    Omit<Batter["tendencies"], "catcher" | "speed" | "range">
   > = {};
   for (const [i, r] of input.history.entries()) {
     if (r.trackedStrikeoutPA !== r.pa || r.coverage)

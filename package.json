@@ -22,6 +22,7 @@
     "audit:contact": "node apps/research/calibration/contact-audit.ts",
     "audit:catchers": "node apps/research/calibration/catcher-audit.ts",
     "audit:speed": "node apps/research/calibration/speed-audit.ts",
+    "audit:range": "node apps/research/calibration/range-audit.ts",
     "audit:fatigue": "node apps/research/calibration/fatigue/fatigue.ts",
     "audit:players": "pnpm --filter @eras/research run audit:players",
     "test": "node --test scripts/season-lint.test.js && bash scripts/with-test-data.sh pnpm -r run test",
