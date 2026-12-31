@@ -6,6 +6,7 @@ import type {
   TransitionData,
 } from "@eras/engine";
 import type { Scorebook } from "../index.ts";
+import type { CatcherTable } from "../ratings/catching.ts";
 import type { AnnualLine, RawProfile } from "../ratings/inputs.ts";
 import type { TeamRecords } from "./season-clubs.ts";
 
@@ -55,16 +56,22 @@ export type CalendarFile = Record<
   }
 >;
 
+/** Catcher ratings, keyed by decade. */
+export type CatchingFile = Record<number, CatcherTable>;
+
 /** Every file the Retrosheet import writes, by name. */
 export type SourceName =
   | "calendar"
+  | "catching"
   | `${number}s`
   | `${number}-running`
   | `${number}-pitches`;
 export type SourceFile<Name extends SourceName> = Name extends "calendar"
   ? CalendarFile
-  : Name extends `${number}-running`
-    ? RunningFile
-    : Name extends `${number}-pitches`
-      ? PitchFile
-      : DecadeFile;
+  : Name extends "catching"
+    ? CatchingFile
+    : Name extends `${number}-running`
+      ? RunningFile
+      : Name extends `${number}-pitches`
+        ? PitchFile
+        : DecadeFile;

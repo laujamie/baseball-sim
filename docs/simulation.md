@@ -17,7 +17,7 @@ In Sandbox you can build freely.
 
 1. Choose one of 14 eras from 1895–99 through 2020–26 and a franchise. Single season draws opponents from one year in the era, weighted by games played. All-decade teams feature each franchise’s most-used players. Both modes draw only years in which your replacement club played. The drawn year sets the schedule, postseason format and league membership, including expansion, contraction, relocations and league changes. The selected decade sets the rules of play for both teams. All-decade teams fill vacancies from the same era. Starting a new season automatically gives you a fresh set of matchups.
 2. Start with the filled roster or select any name to browse replacements across all franchises in the window. The preset prefers high-workload players from the selected club, with other clubs filling holes. Eligibility uses regular-season fielding appearances within the franchise and decade, with LF, CF and RF grouped as OF. Any hitter can DH. One Retrosheet ID may appear once per side of a two-way roster. Players are not removed from opposing teams.
-3. Reorder the nine hitters and five starters. The first two bullpen slots designate closer and setup preferences. The manager considers game state and rest. The roster locks at first pitch. Player rates in the editor assume league-average opponents. Position tags constrain selection, with neutral defense and baserunning. There are no injuries or budget limits.
+3. Reorder the nine hitters and five starters. The first two bullpen slots designate closer and setup preferences. The manager considers game state and rest. The roster locks at first pitch. Player rates in the editor assume league-average opponents. Position tags constrain selection. Only catchers have defensive ratings. There are no injuries or budget limits.
 4. Play one game, 14 games or the remainder. Your club plays the games recorded in [Retrosheet](https://www.retrosheet.org/downloads/csvdownloads.html) for that year, including doubleheaders. Clubs may finish with different totals. Historical ties play to a decision. Standings use winning percentage, then head-to-head, division and other same-league records, run differential and a seeded draw. There are no extra tiebreaker games. Elimination estimates appear only for equal-length schedules with a conventional race.
 5. Check Playoffs for the selected year’s format. Play one game per active series or finish the round. Select a series and score to review scoring plays, play-by-play and box scores. The manager prioritizes the first rested starter in rotation order. On fixed five-man rotations, a spare fifth starter joins the eight relievers as a long relief option. He can still start when the schedule requires it, and recent outings count toward rest. There is no automatic runner in the postseason. Only revealed games count toward playoff totals. Play another season keeps your roster and draws another eligible year.
 
@@ -36,7 +36,7 @@ The [postseason rules](https://www.mlb.com/news/baseball-postseason-format-chang
 
 ## Platoon lineups
 
-Once all 26 slots are filled, select **vs RHP** or **vs LHP** to set the order and bench for that opposing starter. Both orders initially match. Use **Start** to promote a reserve and use the arrows to reorder hitters. **Optimize** maximizes combined projected OPS while filling every position and orders the nine by projected OPS. **Copy from** replaces the selected order with the other one. The rotation and bullpen are shared.
+Once all 26 slots are filled, select **vs RHP** or **vs LHP** to set the order and bench for that opposing starter. Both orders initially match. Use **Start** to promote a reserve and use the arrows to reorder hitters. **Optimize** maximizes combined projected OPS plus the value of the catcher’s defense while filling every position, then orders the nine by projected OPS. **Copy from** replaces the selected order with the other one. The rotation and bullpen are shared.
 
 A roster replacement applies to both orders. If the new player cannot cover the other order’s position, that order is optimized again. Removing a card in Sandbox returns the roster to a single draft based on the visible order. Replace the player directly to keep separate orders.
 
@@ -52,7 +52,7 @@ Starter workloads and pinch-hitter use are compared with the league in the same 
 
 Arrows show how often managers attempt steals and sacrifice bunts relative to league average. A manager at 125% for steal attempts sends runners more often. Managers weigh each runner’s steal history, the score, inning, outs and the hitter’s power against the current pitcher. A frequent base stealer in a tie gets more chances than a cautious runner protecting a large lead. Stealing third with two outs is discouraged. The manager influences how often runners go. The current pitcher and catcher also affect whether runners go. Sandbox player details show steal attempts against each defender as a percentage of expected attempts. For example, 80% means runners attempted 20% fewer steals than expected for the same seasons, occupied bases and outs. The pitcher carries twice the weight of the catcher in this decision.
 
-Once a runner goes, the pitcher on the mound has the most influence on success, followed by the runner and then the active catcher. The game weights their relative odds at 50%, 35% and 15% respectively. These weights are simulation settings. Each rating pools all clubs in the player’s source decade and leans toward league average for small samples. The current pitcher’s rating applies even if someone else allowed the runner to reach. Sandbox player details show the historical totals before adjustment.
+Once a runner goes, the active catcher has the most influence on success, followed by the pitcher on the mound and then the runner. The game raises their relative odds to the powers 0.75, 0.50 and 0.35 respectively. The [catcher’s weight](calibration.md#catcher-defense) follows the historical records. The other two are simulation settings. Each rating pools all clubs in the player’s source decade and leans toward league average for small samples. The current pitcher’s rating applies even if someone else allowed the runner to reach. Sandbox player details show the historical totals before adjustment.
 
 Sacrifices are more likely when a single run matters, particularly in a late tie with nobody out and a weak hitter at the plate. Strong matchups, large margins and an out already recorded discourage bunting. Managers never sacrifice with two outs. Recorded sacrifice hits approximate bunt use because team totals omit failed attempts. These tendencies apply to your team during the regular season and playoffs.
 
@@ -83,6 +83,21 @@ In games without a DH your eight fielders keep their relative order, the pitcher
 All eras use 26 slots throughout the season and playoffs, including September. Choose nine starters, four bench hitters, five starting pitchers and eight relievers. Any hitter can take a bench slot. Autofill prefers your franchise, then catcher coverage and versatility. Use Start on a bench row to swap with an eligible starter before the season.
 
 Managers can pinch-hit in any inning. After five innings in the regular season, they keep the starter at bat if he would pitch another inning. They still consider a pinch hitter when a runner is in scoring position and one swing could tie the game or break a tie, or from the seventh inning on when tied or behind. A bases-loaded rally in the fifth can justify a switch that a routine eighth-inning at-bat would not. The score, outs, runners, reserves left and cost of losing a strong hitter for later at-bats all affect the decision. They compare projected outcomes against the current pitcher and favor hits with a runner in scoring position in a tie. A reserve must cover the starter’s position or replace the DH or pitcher. Box scores list pinch hitters (PH) below the players they replaced. Season totals include all four reserves (BN).
+
+## Catchers
+
+**Rest.** Catching every day wears a player down, so your catcher needs about one day off in four during the regular season. With a backup on the roster, the manager handles this for you. Over 162 games the starter catches about 130. The backup also starts one game of each doubleheader. A backup can be a reserve, your DH, or another starter if they can trade places or a reserve can cover the open position.
+
+Without a backup, your catcher starts every game. Each start adds to their workload and each day off takes away two and a half starts. Hitting and throwing decline gradually once the workload passes 12. By the end of a full season power is down by about a third, and the season OPS ends up roughly 70 points lower. All-decade opponents follow the same rules. Single-season opponents already rest their catchers in the recorded lineups. In the playoffs your catcher plays every game at full strength.
+
+**Defense.** The catcher affects the pitchers on your staff in four ways.
+
+- Strikeouts and walks, from receiving and calling pitches
+- Wild pitches and passed balls
+- How often runners try to steal
+- How often they are caught
+
+The roster shows the combined value as runs saved over 130 starts, compared with an average catcher. Most regulars fall between −20 and +20. Players who rarely caught are eligible at the position, but they rate about 30 to 40 runs below average. Select a player to see each rating and how many games they started at catcher in that era.
 
 ## Single-season opponents
 

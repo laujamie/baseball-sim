@@ -7,6 +7,8 @@ import type { Platoon } from "../usePlatoon";
 import { formatStat } from "@/lib/playerStats";
 import {
   cardStats,
+  catchingRuns,
+  lacksBackupCatcher,
   slotLabel,
   lineupSize,
   benchStart,
@@ -20,6 +22,7 @@ import {
   type Card,
   type Setup,
 } from "@eras/game";
+import { signed } from "./format";
 import { X } from "lucide-react";
 const groups = [
   ["Batting order", 0, lineupSize],
@@ -55,6 +58,7 @@ export function Lineup({
 }) {
   const { rows } = plan;
   const side = plan.ready ? plan.side : undefined;
+  const needsBackup = lacksBackupCatcher(rows);
   return (
     <section className="min-w-0 bg-white rounded-[9px] overflow-hidden [&_h3_button]:ml-auto @container max-[951px]:group-not-data-team/desk:hidden">
       <div className="flex items-center justify-start px-4 py-3 min-h-16 gap-2.5 max-[951px]:[&:not(:has(button))]:hidden max-[951px]:[&_h2]:hidden max-[951px]:[&_span]:hidden max-[951px]:[&_button]:m-0 max-[951px]:[&_button]:w-full">
@@ -106,9 +110,22 @@ export function Lineup({
               onChange={onOrderChange}
             />
           )}
+          {title === "Bench" && needsBackup && (
+            <p
+              className="bg-[#fff3bf] text-[14px] px-3.5 py-2 m-0"
+              role="status"
+            >
+              No backup catcher. Your catcher will start every regular-season
+              game, and their hitting and throwing will wear down.
+            </p>
+          )}
           {rows.slice(start, end).map(({ pos, c }, j) => {
             const i = j + start;
             const metric = c?.role === "bat" ? "OPS" : "FIP";
+            const glove =
+              pos === "C" && c && detailed.has(c.source)
+                ? catchingRuns(c, game.era)
+                : undefined;
             return (
               <div
                 key={i}
@@ -149,6 +166,8 @@ export function Lineup({
                             : NaN,
                         )}{" "}
                         {metric}
+                        {glove !== undefined &&
+                          " · Catching " + signed(glove) + " runs"}
                       </small>
                     </>
                   ) : (
@@ -192,6 +211,11 @@ export function Lineup({
         <p>
           When the home team’s rules call for pitchers to bat, your pitcher hits
           ninth. Your DH joins the bench and can pinch-hit.
+        </p>
+        <p>
+          Catchers need about one day off in four during the regular season. A
+          backup starts those games. In the playoffs your catcher plays every
+          day.
         </p>
         {game.draftMode ? (
           <p>

@@ -27,6 +27,7 @@ test("all franchise presets are legal and invalid edits are rejected", () => {
 test("default league replaces one historical team, 162 games and 12-team postseason", () => {
   const w = windows[0],
     p = fill(w.pool, "LAD");
+  const hitters = p.filter(({ c }) => c.role === "bat");
   const sim = () => season(w, schedule(), "LAD", p, 42);
   const s = sim();
   assert.throws(() => s.playoffs());
@@ -79,7 +80,9 @@ test("default league replaces one historical team, 162 games and 12-team postsea
       for (const sub of box.substitutions) {
         assert.ok(sub.inning >= 1 && sub.inning <= box.innings.length);
         if (name === "LAD") {
-          const card = p[22 + sub.to - 9].c;
+          // The bench changes when the catcher has a day off.
+          const row = box.battingOrder?.[sub.to] ?? sub.to;
+          const card = hitters[row].c;
           const pos = p[sub.slot].pos;
           assert.ok(
             card.role === "bat" &&

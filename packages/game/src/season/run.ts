@@ -15,6 +15,7 @@ import {
 import { opponentManager } from "./opponents.ts";
 import { fipOffset, playLog } from "../stats/reports.ts";
 import { roster, type Era, type Fixture, type Pick } from "../roster/rules.ts";
+import { catcherSchedule } from "./catchers.ts";
 import { playoffStaff } from "./rotation.ts";
 import { postseason } from "./formats.ts";
 import { pct, matchups, races } from "./postseason.ts";
@@ -106,6 +107,9 @@ export function season(
       managers.set(name, opponentManager(club, clubs[name].tie, year));
     }
   }
+  const catchers = new Map(
+    Object.keys(field).map((name) => [name, catcherSchedule()]),
+  );
   const boxes: ReturnType<typeof simulate>["boxes"][] = [];
   const league = { outs: 0, ER: 0, HR: 0, BB: 0, HBP: 0, K: 0 };
   const regular = playerTotals();
@@ -165,6 +169,17 @@ export function season(
         battingOrder,
       });
     }
+    // Recorded lineups already rest their catchers, and nobody sits in October.
+    if (!postseason)
+      for (const { team: club } of sides) {
+        if (managers.has(club.name)) continue;
+        const { lineup, positions = [], bench = [], battingOrder } = club;
+        const prepare = catchers.get(club.name)!;
+        Object.assign(
+          club,
+          prepare({ lineup, positions, bench, battingOrder }, day),
+        );
+      }
     if (!dh)
       for (const side of sides)
         pitchersHit(side.team, side.staff, eraWindow.pitcherBats);

@@ -12,8 +12,11 @@ import {
   events,
   type Rates,
   type Player,
+  type Receiving,
   type Event,
 } from "./model.ts";
+
+const baseOutStates = 24;
 
 function platoonExposure(batter: Player, pitcher: Player) {
   let throws = pitcher.hand;
@@ -187,6 +190,29 @@ function distributeBattedOuts(weights: Rates, batter: Player, pitcher: Player) {
   weights.GO = ground * scale;
   weights.FO = fly * scale;
   weights.LO = line * scale;
+}
+
+const receivingRates = new WeakMap<
+  Receiving,
+  { situations?: Rates[]; combined: Rates[] }
+>();
+
+/**
+ * Fold the catcher's effect on strikeouts and walks into the adjustment for
+ * each base-out state. A lineup keeps the same catcher for most of a season,
+ * so keep the last table built for each one.
+ */
+export function withReceiving(situations?: Rates[], receiving?: Receiving) {
+  if (!receiving || (receiving.K === 1 && receiving.BB === 1))
+    return situations;
+  const cached = receivingRates.get(receiving);
+  if (cached && cached.situations === situations) return cached.combined;
+  const { K, BB } = receiving;
+  const combined = (
+    situations ?? Array<Rates>(baseOutStates).fill(neutralFactors)
+  ).map((rates) => ({ ...rates, K: rates.K * K, BB: rates.BB * BB }));
+  receivingRates.set(receiving, { situations, combined });
+  return combined;
 }
 
 export function contextualRates(projected: Rates, adjustments?: Rates): Rates {

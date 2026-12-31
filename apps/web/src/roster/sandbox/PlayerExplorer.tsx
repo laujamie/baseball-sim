@@ -12,7 +12,7 @@ import {
 } from "@eras/game";
 import { Plus, X, Check } from "lucide-react";
 import { ExplorerFilters } from "./ExplorerFilters";
-import { role, numbers } from "./format";
+import { role, numbers, signed } from "./format";
 import type { Explorer } from "./useExplorer";
 
 const unavailableLabels: Record<string, string> = {
@@ -154,61 +154,68 @@ export function PlayerExplorer({
             </tr>
           </thead>
           <tbody>
-            {list.slice(page * size, (page + 1) * size).map(({ c, values }) => {
-              const { label, position, apply } = action(c);
-              const unavailable = unavailableLabels[label] ?? (
-                <Check size={17} />
-              );
-              return (
-                <tr key={cardKey(c)}>
-                  <td className={bodyCell}>
-                    <button
-                      className="border-0 bg-transparent enabled:hover:bg-highlight enabled:hover:text-blue px-0 py-1 text-left text-[16px] min-[951px]:max-[1121px]:text-[14px] max-[681px]:text-[14px]"
-                      onClick={() => setActiveCard(c)}
-                    >
-                      {c.name}
-                      <small className="block text-[12px] font-medium mt-[1px]">
-                        {c.team} / {period(c.source)} / {role(c)}
-                      </small>
-                    </button>
-                  </td>
-                  {fields.map((f) => (
-                    <td
-                      key={f}
-                      className={cn(
-                        bodyCell,
-                        f === sort.field && "font-bold text-blue",
-                      )}
-                    >
-                      {formatStat(f, values[f])}
+            {list
+              .slice(page * size, (page + 1) * size)
+              .map(({ c, values, glove }) => {
+                const { label, position, apply } = action(c);
+                const unavailable = unavailableLabels[label] ?? (
+                  <Check size={17} />
+                );
+                return (
+                  <tr key={cardKey(c)}>
+                    <td className={bodyCell}>
+                      <button
+                        className="border-0 bg-transparent enabled:hover:bg-highlight enabled:hover:text-blue px-0 py-1 text-left text-[16px] min-[951px]:max-[1121px]:text-[14px] max-[681px]:text-[14px]"
+                        onClick={() => setActiveCard(c)}
+                      >
+                        {c.name}
+                        <small className="block text-[12px] font-medium mt-[1px]">
+                          {c.team} / {period(c.source)} / {role(c)}
+                          {glove !== undefined && (
+                            <span className="block text-muted">
+                              Catching {signed(glove)} runs
+                            </span>
+                          )}
+                        </small>
+                      </button>
                     </td>
-                  ))}
-                  <td className={bodyCell}>
-                    <button
-                      className={cn(
-                        "border-0 bg-[#e5eeff] enabled:hover:bg-highlight enabled:hover:text-blue text-blue inline-grid place-content-center w-8.5 h-8.5 p-0 text-[12px] disabled:opacity-80 disabled:bg-[#eff4f6] disabled:text-[#536d75]",
-                        mode && "inline-flex items-center w-13.5 gap-0.5",
-                      )}
-                      aria-label={
-                        label + " " + c.name + (mode ? " at " + position : "")
-                      }
-                      title={apply ? label + " at " + position : label}
-                      disabled={!apply}
-                      onClick={apply}
-                    >
-                      {apply ? (
-                        <>
-                          <Plus size={17} />
-                          {mode && position}
-                        </>
-                      ) : (
-                        unavailable
-                      )}
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
+                    {fields.map((f) => (
+                      <td
+                        key={f}
+                        className={cn(
+                          bodyCell,
+                          f === sort.field && "font-bold text-blue",
+                        )}
+                      >
+                        {formatStat(f, values[f])}
+                      </td>
+                    ))}
+                    <td className={bodyCell}>
+                      <button
+                        className={cn(
+                          "border-0 bg-[#e5eeff] enabled:hover:bg-highlight enabled:hover:text-blue text-blue inline-grid place-content-center w-8.5 h-8.5 p-0 text-[12px] disabled:opacity-80 disabled:bg-[#eff4f6] disabled:text-[#536d75]",
+                          mode && "inline-flex items-center w-13.5 gap-0.5",
+                        )}
+                        aria-label={
+                          label + " " + c.name + (mode ? " at " + position : "")
+                        }
+                        title={apply ? label + " at " + position : label}
+                        disabled={!apply}
+                        onClick={apply}
+                      >
+                        {apply ? (
+                          <>
+                            <Plus size={17} />
+                            {mode && position}
+                          </>
+                        ) : (
+                          unavailable
+                        )}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
           </tbody>
         </table>
       </div>
@@ -261,6 +268,10 @@ export function PlayerExplorer({
           </li>
           <li>
             <strong>S</strong> — Switch hitter
+          </li>
+          <li>
+            <strong>Catching</strong> — Runs saved over 130 starts compared with
+            an average catcher
           </li>
           <li>
             <strong>ERA</strong> — Earned runs per nine innings. Lower is

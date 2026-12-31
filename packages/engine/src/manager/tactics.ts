@@ -10,18 +10,21 @@ export type Situation = {
   pitcherOdds: number;
   pitcherAttempts: number;
   catcherAttempts: number;
+  // Relative chance of a wild pitch or passed ball.
+  catcherPasses: number;
   rates: Rates;
   era: Rates;
   walkoff: boolean;
 };
 
 // Relative log-odds weights. Defensive ratings measure the odds of an out.
+// The catcher's weight comes from pnpm audit:catchers. The others are settings.
 export function stealSuccessOdds(s: Situation, slot: number) {
   const runner = s.hitters[slot].tendencies.stealOdds;
   const catcher = s.catcherOdds;
   const pitcher = s.pitcherOdds;
   const runnerAdvantage = runner ** 0.35;
-  const defensiveAdvantage = pitcher ** 0.5 * catcher ** 0.15;
+  const defensiveAdvantage = pitcher ** 0.5 * catcher ** 0.75;
   return runnerAdvantage / defensiveAdvantage;
 }
 
