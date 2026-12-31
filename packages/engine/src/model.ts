@@ -120,6 +120,8 @@ export type Decision = {
   }[];
 };
 export type BattingDecision = {
+  // Present only when the starting pitcher is due to bat.
+  battingStarter?: Decision["lines"][number];
   inning: number;
   outs: number;
   lead: number;

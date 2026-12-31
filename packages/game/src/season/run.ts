@@ -61,7 +61,7 @@ export function season(
       .flatMap(([, clubs]) => clubs),
   );
   const stages = postseason(year, calendar);
-  const rules = eraRules(eraWindow.running, year);
+  const rules = eraRules(eraWindow.running, eraWindow.d);
   const field = {
     ...Object.fromEntries(
       active.map((c) => [seasonCode(c, year), eraWindow.legends[c]] as const),
@@ -113,11 +113,7 @@ export function season(
     day: number,
     postseason = false,
   ) {
-    const dh = usesDH(
-      year,
-      al.has(home),
-      postseason && stages[rounds.length].name === "World Series",
-    );
+    const dh = usesDH(eraWindow.d, al.has(home));
     const sides = [away, home].map((name) => {
       const club = clubs[name],
         rosterForTeam = field[name];

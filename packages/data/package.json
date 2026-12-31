@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./node": "./src/node.ts",
+    "./test-fixture": "./tests/fixture.ts",
     "./windows": "./src/build/windows.ts",
     "./import": "./src/import/index.ts"
   },

@@ -8,11 +8,8 @@ import {
 } from "@eras/engine";
 import type { Era } from "@eras/data";
 
-export function usesDH(year: number, homeAL: boolean, worldSeries = false) {
-  if (year < 1973) return false;
-  if (year === 2020 || year >= 2022) return true;
-  if (worldSeries && year < 1986) return year >= 1976 && year % 2 === 0;
-  return homeAL;
+export function usesDH(decade: number, homeAL: boolean) {
+  return decade >= 2020 || (decade >= 1970 && homeAL);
 }
 
 export function pitchersHit(

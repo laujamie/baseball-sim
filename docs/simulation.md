@@ -15,7 +15,7 @@ In Sandbox you can build freely.
 
 ## Play a franchise season
 
-1. Choose one of 14 eras from 1895–99 through 2020–26 and a franchise. Single season draws opponents from one year in the era, weighted by games played. All-decade teams feature each franchise’s most-used players. Both modes draw only years in which your replacement club played. The drawn year sets AL and NL membership, including expansion, contraction, relocations and league changes. All-decade teams fill vacancies from the same era. Starting a new season automatically gives you a fresh set of matchups.
+1. Choose one of 14 eras from 1895–99 through 2020–26 and a franchise. Single season draws opponents from one year in the era, weighted by games played. All-decade teams feature each franchise’s most-used players. Both modes draw only years in which your replacement club played. The drawn year sets the schedule, postseason format and league membership, including expansion, contraction, relocations and league changes. The selected decade sets the rules of play for both teams. All-decade teams fill vacancies from the same era. Starting a new season automatically gives you a fresh set of matchups.
 2. Start with the filled roster or select any name to browse replacements across all franchises in the window. The preset prefers high-workload players from the selected club, with other clubs filling holes. Eligibility uses regular-season fielding appearances within the franchise and decade, with LF, CF and RF grouped as OF. Any hitter can DH. One Retrosheet ID may appear once per side of a two-way roster. Players are not removed from opposing teams.
 3. Reorder the nine hitters and five starters. The first two bullpen slots designate closer and setup preferences. The manager considers game state and rest. The roster locks at first pitch. Player rates in the editor assume league-average opponents. Position tags constrain selection, with neutral defense and baserunning. There are no injuries or budget limits.
 4. Play one game, 14 games or the remainder. Your club plays the games recorded in [Retrosheet](https://www.retrosheet.org/downloads/csvdownloads.html) for that year, including doubleheaders. Clubs may finish with different totals. Historical ties play to a decision. Standings use winning percentage, then head-to-head, division and other same-league records, run differential and a seeded draw. There are no extra tiebreaker games. Elimination estimates appear only for equal-length schedules with a conventional race.
@@ -74,9 +74,7 @@ Short rest can bring the decline forward. All pitches from an earlier appearance
 
 ## Designated hitters
 
-Both teams use the same [DH rule](https://www.mlb.com/glossary/rules/designated-hitter-rule) in a game. Pitchers bat through 1972. Starting in 1973 AL home games use the DH, including interleague games. Both leagues use it in 2020 and from 2022 onward. In 2021 NL home games return to pitcher batting.
-
-The World Series uses no DH through 1975, then a DH in every game of even-numbered years through 1985. From 1986 the designated home team’s rules apply.
+Both teams follow the same [DH rule](https://www.mlb.com/glossary/rules/designated-hitter-rule) throughout the regular season and playoffs, including the World Series. Pitchers bat through the 1960s. From the 1970s through the 2010s, both teams use a DH when the home club belongs to the AL. Every game in the 2020s uses a DH, including games on the 2021 schedule.
 
 In games without a DH your eight fielders keep their relative order, the pitcher bats ninth and the DH joins the bench. Relievers inherit the pitcher’s batting spot. Pinch-hitting for a pitcher requires another available arm, who takes over when the club returns to the field. The game does not model double switches or voluntarily giving up the DH. Pitcher batting ratings use Retrosheet batting lines from the simulation decade, regressed toward other pitchers. Pitchers without a batting line use the era’s pitcher average.
 
@@ -114,7 +112,7 @@ Standalone simulations without pitch tables use a single draw from the ten proje
 
 ### How runners move
 
-The drawn season year sets the pitching minimum and selects the runner-only tables for both teams throughout the season and playoffs. The 2020s use separate samples for 2020–22 and 2023–26. This changes the frequency and success of steals as well as other between-batter events such as wild pitches and pickoffs. Advancement on batted balls still uses the full decade.
+The 2020s use the 2023–26 sample for steals, pickoffs, wild pitches and other runner-only events throughout the regular season and playoffs. This applies the effects of larger bases and pickoff limits even on earlier schedules. Advancement on batted balls still uses the full decade. Earlier eras use their full decade for both kinds of play.
 
 The inning tracks outs and occupied bases. Three out counts and eight possible arrangements of runners give 24 states. A runner-only play such as a steal can change that state before the hitter finishes. Each runner keeps the identity of the pitcher responsible for his run through pitching changes.
 

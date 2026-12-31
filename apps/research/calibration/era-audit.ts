@@ -44,7 +44,7 @@ async function replayRepresentativeLeague(d: number, variant: string) {
   async function variantRules() {
     if (variant === "previous") return previousRules();
     if (variant === "running") return runnerRules(running.tables);
-    return eraRules(running);
+    return eraRules(running, d);
   }
   const base = await variantRules();
   const totals = {

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { codes } from "@eras/data/node";
+import { members } from "@eras/data";
 import { races } from "../src/season/postseason.ts";
 
 function standings(wins: Record<string, number>, played: number) {
-  return codes
+  return members(2026)
     .map((name) => {
       const w = wins[name] ?? 70;
       return {

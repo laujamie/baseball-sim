@@ -41,14 +41,13 @@ export type RunningProfile = {
   runnerPeriods?: { before2023: TransitionData; since2023: TransitionData };
   situations: NonNullable<Rules["situations"]>;
 };
-export function eraRules(profile: RunningProfile, year?: number): Rules {
-  const period =
-    year === undefined
-      ? undefined
-      : profile.runnerPeriods?.[year < 2023 ? "before2023" : "since2023"];
+export function eraRules(profile: RunningProfile, decade: number): Rules {
+  // Use the modern running rules throughout the 2020s. Contact outcomes
+  // still come from the full decade.
+  const period = decade >= 2020 ? profile.runnerPeriods?.since2023 : undefined;
   return {
     ...runnerRules(period ? { ...profile.tables, ...period } : profile.tables),
-    minimumBatters: year !== undefined && year < 2020 ? 1 : 3,
+    minimumBatters: decade < 2020 ? 1 : 3,
     situations: profile.situations,
     pitchCounts: profile.pitchCounts,
   };

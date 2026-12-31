@@ -233,7 +233,7 @@ test("pitchers deter more attempts than catchers without changing success on an 
   );
 });
 
-test("season year selects the pitching minimum and runner-only plays", () => {
+test("simulation decade selects the pitching minimum and runner-only plays", () => {
   const profile: RunningProfile = {
     situations: [],
     tables: { "1:run": [[1]], "1:GO": [[1, 1, [0, -1, -1], [], 0, "fc"]] },
@@ -243,8 +243,8 @@ test("season year selects the pitching minimum and runner-only plays", () => {
     },
   };
   const runner = { owner: 0, slot: 0 };
-  function play(year?: number, event: "run" | "GO" = "run") {
-    return eraRules(profile, year).transition(
+  function play(decade: number, event: "run" | "GO" = "run") {
+    return eraRules(profile, decade).transition(
       event,
       [runner, null, null],
       0,
@@ -253,10 +253,9 @@ test("season year selects the pitching minimum and runner-only plays", () => {
       Infinity,
     )?.tag;
   }
-  assert.equal(eraRules(profile, 2019).minimumBatters, 1);
+  assert.equal(eraRules(profile, 2010).minimumBatters, 1);
   assert.equal(eraRules(profile, 2020).minimumBatters, 3);
-  assert.equal(play(), undefined);
-  assert.equal(play(2022), "cs2");
-  assert.equal(play(2023), "sb2");
-  assert.equal(play(2023, "GO"), "fc");
+  assert.equal(play(2010), undefined);
+  assert.equal(play(2020), "sb2");
+  assert.equal(play(2020, "GO"), "fc");
 });

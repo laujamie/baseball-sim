@@ -9,7 +9,9 @@ import {
 import type { SeasonClub } from "@eras/data";
 
 const starterRest = 4;
-const universalDH = 2022;
+// Interpret the recorded lineup using its historical rules. From 2022
+// a listed starting pitcher can also be the team's intentional DH.
+const firstPermanentUniversalDHSeason = 2022;
 
 export function opponentManager(
   club: SeasonClub,
@@ -53,11 +55,13 @@ export function opponentManager(
     const lineup = order.map((i) => hitters[i]);
     // A historical order can come from a park with different DH rules.
     const pitcherSlot = lineup.findIndex((p) => p.id === scheduled.id);
-    if (useDH && pitcherSlot >= 0 && year < universalDH) {
+    const battingPitcher =
+      year < firstPermanentUniversalDHSeason ? pitcherSlot : -1;
+    if (useDH && battingPitcher >= 0) {
       const dh = byUsage.find(
         (h) => !lineup.includes(h) && h.id !== starter.id,
       );
-      if (dh) lineup[pitcherSlot] = dh;
+      if (dh) lineup[battingPitcher] = dh;
     }
     const reserved = new Set([starter.id]);
     for (let i = 0; i < starterRest; i++)
@@ -73,11 +77,8 @@ export function opponentManager(
       .sort((a, b) => b.credit + b.share - (a.credit + a.share))
       .slice(0, bullpenSize)
       .map((entry) => entry.p);
-    const positions: string[] = inferPositions(
-      lineup,
-      year < universalDH ? pitcherSlot : -1,
-    );
-    if (!useDH && pitcherSlot >= 0) positions[pitcherSlot] = "P";
+    const positions: string[] = inferPositions(lineup, battingPitcher);
+    if (!useDH && battingPitcher >= 0) positions[battingPitcher] = "P";
     const bench = [];
     for (const hitter of byUsage) {
       if (

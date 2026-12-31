@@ -52,10 +52,13 @@ export const windows: Era[] = decades.map((decade) => {
   };
 });
 
-export function gameData() {
+export function serializeGameData() {
   const data = { windows, codes: [...codes].sort(), games: schedule() };
-  const payload = JSON.stringify(data, (_, value) =>
+  return JSON.stringify(data, (_, value) =>
     typeof value === "number" ? Number(value.toFixed(9)) : value,
   );
-  return parseGameData(payload);
+}
+
+export function gameData() {
+  return parseGameData(serializeGameData());
 }

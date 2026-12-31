@@ -240,6 +240,10 @@ export function simulate(
         }
         if (candidates.length) {
           const choice = selectBatter({
+            battingStarter:
+              position === "P" && arm[side] === 0
+                ? offense.pitchers[0]
+                : undefined,
             inning,
             outs,
             lead: offense.runs - defense.runs,

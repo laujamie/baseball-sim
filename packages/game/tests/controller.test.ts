@@ -1,9 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createController, autofill } from "@eras/game";
-import { gameData } from "@eras/data/windows";
+import { data } from "@eras/data/test-fixture";
 
-const data = gameData();
 function filledController() {
   const controller = createController(data);
   const setup = controller.getSnapshot().game;

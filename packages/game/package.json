@@ -8,7 +8,7 @@
   "scripts": {
     "benchmark": "node benchmark.ts",
     "typecheck": "tsc --noEmit",
-    "test": "ERAS_DATA=fake node --test tests/*.test.ts",
+    "test": "ERAS_DATA=fake bash ../../scripts/with-test-data.sh node --test tests/*.test.ts",
     "test:real": "node --test tests/*.test.ts tests/real/*.test.ts"
   },
   "dependencies": {

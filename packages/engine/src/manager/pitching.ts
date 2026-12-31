@@ -26,6 +26,8 @@ const starter = {
   variation: 23,
   earlyHookAfterPitches: 46,
   runLimit: 5,
+  protectedInnings: 5,
+  pitchesForAnotherInning: 15,
   runnersInTrouble: 2,
 };
 const relief = {
@@ -175,6 +177,14 @@ export function preparePitching(
     ...pitcher,
     carryoverPitches: carryoverPitches(history.get(pitcher.id), day),
   }));
+  // Pinch hitting also ends the start. Save the bullpen early if the
+  // starter would stay in with another inning's worth of pitches.
+  function protectStarter(line: Decision["lines"][number]) {
+    return (
+      line.outs < starter.protectedInnings * outsPerInning &&
+      keepStarter(line, limit - starter.pitchesForAnotherInning, false, 0)
+    );
+  }
   function selectPitcher(decision: Decision) {
     const { inning, outs, runners, current, lines, lead } = decision;
     const line = lines[current];
@@ -248,5 +258,5 @@ export function preparePitching(
       history.set(id, { day, pitches, streak });
     });
   }
-  return { selectPitcher, staff, finish };
+  return { selectPitcher, protectStarter, staff, finish };
 }

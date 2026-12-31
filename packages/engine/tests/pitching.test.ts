@@ -1,4 +1,5 @@
 import test from "node:test";
+import { era } from "./fixtures.ts";
 import assert from "node:assert/strict";
 import {
   neutralFactors,
@@ -7,6 +8,7 @@ import {
   managerChoices,
   managers,
   manage,
+  type BattingDecision,
   type Manager,
   type Staff,
   type History,
@@ -43,6 +45,37 @@ function manager(history: History = new Map(), profile?: Manager) {
 }
 const unused = { BF: 0, pitches: 0, outs: 0, R: 0, BB: 0, H: 0 };
 const ninth = { inning: 9, lead: 1, outs: 1, runners: 0, current: 0 };
+
+test("pinch hitting accounts for the innings a starter can still pitch", () => {
+  const { team } = manager();
+  const runner = { slot: 1, owner: 0 };
+  const rally: BattingDecision = {
+    inning: 3,
+    lead: -1,
+    outs: 2,
+    bases: [runner, runner, runner],
+    current: 8,
+    candidates: [9],
+    reserves: 4,
+    rates: (i: number) => (i === 8 ? { ...era, "1B": 0, HR: 0 } : era),
+    neutralRates: () => era,
+  };
+  const line = { ...unused, BF: 10, pitches: 40, outs: 6, R: 1 };
+  const choose = (battingStarter?: typeof line) =>
+    team.selectBatter!({ ...rally, battingStarter });
+  assert.equal(choose(), 9);
+  assert.equal(choose(line), 8);
+  assert.equal(choose({ ...line, pitches: 55, R: 5 }), 9);
+  assert.equal(choose({ ...line, pitches: 95 }), 9);
+  assert.equal(
+    team.selectBatter!({
+      ...rally,
+      inning: 6,
+      battingStarter: { ...line, outs: 15, pitches: 60 },
+    }),
+    9,
+  );
+});
 
 test("a starter facing trouble can be pulled at 46 pitches", () => {
   const { team } = manager();

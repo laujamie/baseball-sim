@@ -1,6 +1,6 @@
 import { packGameData } from "../pack.ts";
 import { gameSource } from "../src/gameData.ts";
-import { gameData } from "@eras/data/windows";
+import { data } from "@eras/data/test-fixture";
 import { autofill, createController, seasonYear } from "@eras/game";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,8 +10,6 @@ import {
   persistSlot,
   resetBlockedSlot,
 } from "../src/app/saves.ts";
-
-const data = gameData();
 
 test("The game preserves unreadable data until explicit reset", () => {
   const key = saveKey;

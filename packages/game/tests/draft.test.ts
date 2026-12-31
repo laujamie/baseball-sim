@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { gameData } from "@eras/data/windows";
+import { data } from "@eras/data/test-fixture";
 import {
   blank,
   createController,
@@ -16,8 +16,6 @@ import {
   serialize,
   restore,
 } from "@eras/game";
-
-const data = gameData();
 
 test("a manager redraw replaces all three options and leaves two player rerolls", () => {
   const initial = startDraft(data, blank(data));

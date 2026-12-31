@@ -19,7 +19,7 @@ export function manage(
   manager: Manager = "balanced",
 ) {
   const profile = managers[manager];
-  const { staff, selectPitcher, finish } = preparePitching(
+  const { staff, selectPitcher, protectStarter, finish } = preparePitching(
     card,
     history,
     day,
@@ -32,7 +32,11 @@ export function manage(
     lineup: card.lineup,
     bench: card.bench,
     positions: card.positions,
-    selectBatter: (decision) => selectBatter(decision, profile.benchRatio),
+    selectBatter(decision) {
+      if (decision.battingStarter && protectStarter(decision.battingStarter))
+        return decision.current;
+      return selectBatter(decision, profile.benchRatio);
+    },
     staff,
     selectPitcher,
   };

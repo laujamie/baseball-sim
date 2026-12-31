@@ -14,7 +14,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { opponentManager } from "../src/season/opponents.ts";
-import { gameData } from "@eras/data/windows";
+import { data } from "@eras/data/test-fixture";
+import { extended } from "./extended.ts";
 import {
   playerSearchText,
   teams,
@@ -24,7 +25,6 @@ import {
   eraMembers,
 } from "@eras/data";
 
-const data = gameData();
 const { windows, codes } = data;
 
 test("the windows contain distinct cards and every team-season", () => {
@@ -215,10 +215,12 @@ test("optimized orders share hitters, follow the opposing starter, and preserve 
   const left = optimize(g.picks, g.era, "L");
   g.vsLeft = hittingOrder(left);
   const sim = begin(data, g);
-  sim.run.advance(162);
   const seen = new Set();
   const totals = Array(13).fill(0);
-  for (const pair of sim.run.boxes) {
+  for (let i = 0; i < sim.run.length; i++) {
+    if (!extended && seen.size === 2) break;
+    sim.run.advance(1);
+    const pair = sim.run.boxes.at(-1)!;
     const us = pair.find((b) => b.name === g.team)!,
       opp = pair.find((b) => b.name !== g.team)!;
     seen.add(opp.starterHand);
@@ -311,11 +313,11 @@ test("historic fixtures and series lengths follow the drawn year through the fin
   }
 });
 
-test("2021 interleague games change both orders, relieve pinch-hit pitchers and reconcile batting totals", () => {
-  const era = { ...windows[0], draws: [2021] };
+test("2019 interleague games change both orders, relieve pinch-hit pitchers and reconcile batting totals", () => {
+  const era = { ...windows[1], draws: [2019] };
   const picks = fill(era.pool, "LAD");
   const dh = picks.find((p) => p.pos === "DH")!.c.name;
-  const al = Object.entries(alignment(2021))
+  const al = Object.entries(alignment(2019))
     .filter(([division]) => division.startsWith("AL"))
     .flatMap(([, clubs]) => clubs);
   const game = begin(data, { ...restore(data, null), era, team: "LAD", picks });
@@ -375,5 +377,27 @@ test("2021 interleague games change both orders, relieve pinch-hit pitchers and 
       for (const g of series.results)
         for (const box of g.boxes)
           assert.equal(!box.pitcherRows, al.includes(g.home), stage.name);
+  }
+});
+
+test("a 2021 draw uses the universal DH through the World Series", () => {
+  const era = { ...windows[0], draws: [2021] };
+  const { run } = begin(data, {
+    ...restore(data, null),
+    era,
+    team: "LAD",
+    picks: fill(era.pool, "LAD"),
+  });
+  assert.equal(run.year, 2021);
+  run.advance(run.length);
+  assert.equal(run.pitcherBatting.size, 0);
+  for (const pair of run.boxes)
+    for (const box of pair) assert.equal(box.pitcherRows, undefined);
+  for (const stage of run.stages) {
+    run.playoffs();
+    for (const series of run.rounds.at(-1)!)
+      for (const game of series.results)
+        for (const box of game.boxes)
+          assert.equal(box.pitcherRows, undefined, stage.name);
   }
 });

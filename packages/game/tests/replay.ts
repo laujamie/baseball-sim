@@ -1,15 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { begin, fill, restore, serialize } from "@eras/game";
-import { gameData } from "@eras/data/windows";
+import { data } from "@eras/data/test-fixture";
+import { extended } from "./extended.ts";
 
-// Modern leagues have more teams, so split by simulation cost.
+// Cover the earliest leagues, expansion, divisional play and current rules.
+const representative = [1890, 1960, 1980, 2020];
 export function testReplays(period: "early" | "modern") {
-  const data = gameData();
   const { windows } = data;
   for (const era of windows) {
     const group = era.d >= 1980 ? "modern" : "early";
     if (group !== period) continue;
+    if (!extended && !representative.includes(era.d)) continue;
     test(era.d + " season and playoffs replay after reload", () => {
       const base = restore(data, null);
       const game = begin(data, {

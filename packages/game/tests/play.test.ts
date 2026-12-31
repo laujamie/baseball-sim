@@ -1,11 +1,10 @@
 import { season, fill, roster } from "@eras/game";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gameData } from "@eras/data/windows";
-import { codes as franchises, schedule } from "@eras/data/node";
-const codes = [...franchises];
-const data = gameData();
-const { windows } = data;
+import { data } from "@eras/data/test-fixture";
+import { schedule } from "@eras/data";
+
+const { codes, windows } = data;
 
 test("all franchise presets are legal and invalid edits are rejected", () => {
   for (const w of windows)

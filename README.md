@@ -45,14 +45,17 @@ If Workers Builds is connected, disable its automatic deployments to avoid publi
 
 ## Development checks
 
-| Command                 | What it does                                                |
-| ----------------------- | ----------------------------------------------------------- |
-| `pnpm run check`        | Runs lint, formatting checks, TypeScript and the game tests |
-| `pnpm run lint`         | Checks TypeScript and React hooks with Oxlint               |
-| `pnpm run format:check` | Checks formatting with Oxfmt without writing files          |
-| `pnpm run format`       | Formats source, configuration and documentation             |
-| `pnpm run typecheck`    | Runs strict TypeScript checks                               |
-| `pnpm test`             | Tests games, seasons, saves, rosters and all 14 eras        |
+| Command                  | What it does                                                       |
+| ------------------------ | ------------------------------------------------------------------ |
+| `pnpm run check`         | Runs lint, formatting checks, TypeScript and the game tests        |
+| `pnpm run lint`          | Checks TypeScript and React hooks with Oxlint                      |
+| `pnpm run format:check`  | Checks formatting with Oxfmt without writing files                 |
+| `pnpm run format`        | Formats source, configuration and documentation                    |
+| `pnpm run typecheck`     | Runs strict TypeScript checks                                      |
+| `pnpm test`              | Checks all eras and replays four full seasons and playoffs         |
+| `pnpm run test:extended` | Runs the suite with full season and playoff replays in all 14 eras |
+
+Pushes and pull requests replay the 1890s, 1960s, 1980s and 2020s. Manually running the Check workflow replays all 14 eras. Each test process loads its own copy of the generated leagues. Local runs share a temporary JSON file, and CI caches it by the data and engine sources, generator and lockfile.
 
 These checks work before importing data. Tests set `ERAS_DATA=fake` to run on [generated leagues](packages/data/src/build/fake.ts) with invented players and statistics. After importing, run `pnpm run test:real` to repeat the data, game and web tests on Retrosheet data and compare players with their recorded statistics. CI runs tests on generated leagues, so run the real-data tests after changing an importer.
 

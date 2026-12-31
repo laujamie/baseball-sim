@@ -12,9 +12,9 @@ import {
 } from "@eras/game";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gameData } from "@eras/data/windows";
+import { data } from "@eras/data/test-fixture";
+import { extended } from "./extended.ts";
 
-const data = gameData();
 const { windows } = data;
 const [now, then] = windows;
 // An outfielder who bats in both decades.
@@ -61,7 +61,7 @@ test("a sandbox card keeps its source and can play in either league", () => {
   saved.draft = order(autofill(saved.draft!, now, "LAD"), now);
   assert.ok(complete(saved.draft).some((p) => p.c === veteran));
   const started = begin(data, saved);
-  started.run.advance(162);
+  started.run.advance(extended ? started.run.length : 14);
   const resumed = restore(data, serialize(started));
   assert.deepEqual(resumed.run!.standings(), started.run.standings());
   assert.equal(resumed.picks.find((p) => p.c.id === veteran.id)!.c, veteran);
