@@ -8,6 +8,7 @@ import type {
 import type { Scorebook } from "../index.ts";
 import type { CatcherTable } from "../ratings/catching.ts";
 import type { AnnualLine, RawProfile } from "../ratings/inputs.ts";
+import type { SpeedTables } from "../ratings/speed.ts";
 import type { TeamRecords } from "./season-clubs.ts";
 
 /** League totals for one season. */
@@ -63,6 +64,7 @@ export type CatchingFile = Record<number, CatcherTable>;
 export type SourceName =
   | "calendar"
   | "catching"
+  | "speed"
   | `${number}s`
   | `${number}-running`
   | `${number}-pitches`;
@@ -70,8 +72,10 @@ export type SourceFile<Name extends SourceName> = Name extends "calendar"
   ? CalendarFile
   : Name extends "catching"
     ? CatchingFile
-    : Name extends `${number}-running`
-      ? RunningFile
-      : Name extends `${number}-pitches`
-        ? PitchFile
-        : DecadeFile;
+    : Name extends "speed"
+      ? SpeedTables
+      : Name extends `${number}-running`
+        ? RunningFile
+        : Name extends `${number}-pitches`
+          ? PitchFile
+          : DecadeFile;

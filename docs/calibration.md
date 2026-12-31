@@ -4,7 +4,7 @@ The [running importer](../packages/data/src/import/running.ts) groups regular-se
 
 [Situational weights](../packages/data/src/ratings/situations.ts) compare event frequencies in each state with the decade average. A 100-PA league prior limits noise. Multiply the matchup by those weights and normalize it. A small adjustment to the relative odds of hits, walks and hit batters accounts for residual scoring bias. The adjustment uses 40 representative seasons per decade, seeds 100000–100039. Runs always come from plays. The explorer shows neutral estimates before game situation adjustments.
 
-The [audit](../apps/research/calibration/era-audit.ts) compares 30 representative teams playing each other. No club gets an all-decade roster. The validation seeds are 101000–101099. Results use runs per team-game and advancement per opportunity. A steal play is one play tagged as a steal, so a double steal counts once. The tables represent league behavior and do not include individual speed ratings. Historical shortened games and ties remain in the targets, while simulated games play to a winner.
+The [audit](../apps/research/calibration/era-audit.ts) compares 30 representative teams playing each other. No club gets an all-decade roster. The validation seeds are 101000–101099. Results use runs per team-game and advancement per opportunity. A steal play is one play tagged as a steal, so a double steal counts once. The tables represent league behavior. The audit's blended players have no individual [speed ratings](#individual-speed). Historical shortened games and ties remain in the targets, while simulated games play to a winner.
 
 Run `pnpm run audit:eras` for the before-and-after check. It plays the same schedules under 2025 rules, decade-specific running alone and the complete calibration. The default uses 100 seasons per decade per model. For a shorter check, `pnpm run audit:eras 10 1000` uses ten seasons with seed offset 1000. The output in `apps/research/calibration/era-audit.json` includes historical targets, model averages and per-season scoring. The audit covers the 27 seasons from 2000 through 2026. Earlier eras have less detailed play records and are excluded from this comparison.
 
@@ -179,3 +179,38 @@ Additional checks used above-average flags, excluded hitters observed on both si
 The batted-out version of the study also applied the rounded half-strength coefficients directly to the historical baseline without refitting its other terms. Log likelihood improved by 14.87 for hits on non-homer balls in play and 8.87 for home runs on contact. Each improved in 11 of 12 seasons. These are checks on the same evaluation years used to explore the model.
 
 Run `pnpm audit:contact 10` for the [paired season check](../apps/research/calibration/contact-audit.ts). Each decade uses seeds 300000–300009, an auto-filled LAD roster and single-season opponents. Replays omit only the fly-ground balance in the baseline. The largest absolute changes across the three decades were 0.00342 runs per team game, 0.0217 percentage points in hits per plate appearance and 0.0084 percentage points in homers per plate appearance. All were within two paired standard errors of zero. This checks aggregate simulation drift, not individual matchup accuracy.
+
+## Individual speed
+
+Each hitter has a speed rating for each decade, in log odds of taking an extra base. Zero is the average runner on base. The [importer](../packages/data/src/import/speed.ts) builds it in two steps.
+
+1. **Expected speed.** Steal attempts and triples both point to speed. The expected rating is `0.34 × ln(steal rate) + 0.18 × ln(triples rate)`, relative to the league. The triples rate counts triples among doubles and triples, which separates speed from power, and adds three league-average triples to steady short careers.
+2. **The player's own record.** Every chance to take an extra base is compared with that season's league rate for the same outs, occupied bases and fielder. The rating moves from the expected value toward this record. The expected value carries a weight of 16 units of binomial variance, or about 75 chances.
+
+Play-by-play covers 1910–66, 1980 and 2000 onward. Ratings for the 1890s, 1900s, 1970s and 1990s use only the first step, and the 1980s have one season of advances. Bottom halves from the ninth inning onward are left out because walk-offs stop runners early.
+
+The engine picks a recorded play for the current outs and bases. It multiplies the weight of each play by `exp(effect × rating)` for every player who took an extra base on it. An average runner keeps the historical odds.
+
+`pnpm audit:speed` rates each runner from the odd or even seasons of a decade and predicts the others. The steal rate and triples come from the whole decade. A perfectly scaled effect would match the fitted one.
+
+| Advance                                   | Fitted effect | Engine | Gain in log loss per 1,000 |
+| ----------------------------------------- | ------------- | ------ | -------------------------- |
+| First to third on a single                | 1.08          | 1.07   | 10.9                       |
+| Second to home on a single                | 1.12          | 1.10   | 10.0                       |
+| First to home on a double                 | 1.21          | 1.19   | 16.3                       |
+| Third to home on an outfield catch        | 0.55          | 0.55   | 2.5                        |
+| Second to third on an outfield catch      | 0.68          | 0.69   | 4.0                        |
+| Batter avoids a double play on a grounder | 0.65          | 0.64   | 4.4                        |
+
+Rates for regulars since 2000 in seasons their ratings had not seen, by fifth of the rating:
+
+| Advance                                   | Slowest | Predicted | Fastest | Predicted |
+| ----------------------------------------- | ------- | --------- | ------- | --------- |
+| First to third on a single                | 20.9%   | 20.1%     | 39.9%   | 41.4%     |
+| Second to home on a single                | 54.5%   | 54.9%     | 73.6%   | 74.3%     |
+| First to home on a double                 | 26.9%   | 28.9%     | 54.4%   | 55.3%     |
+| Batter avoids a double play on a grounder | 44.4%   | 45.0%     | 61.5%   | 61.7%     |
+
+The speed of the runner on first did not help predict double plays in 2015–26, so only the batter counts. Double plays do not feed the rating because they also depend on how hard the batter hits the ball. Steals keep their own [ratings](data.md#individual-steal-success).
+
+One point of rating is worth 9 to 10.5 runs per 162 games in simulated games in the 1910s, 1950s, 2000s and 2020s (standard error 0.6). Player cards and **Optimize** use 10. Regulars have a standard deviation of about 0.35 points. Over 20 seasons each in 1905, 1925, 1955, 1985 and 2015, adding speed changed league scoring by at most 0.02 runs per team-game, within sampling error.

@@ -67,7 +67,7 @@ jobs:
             case "$file" in
               tests/early-eras.test.ts|tests/postseason.test.ts) group=early ;;
               tests/modern-eras.test.ts|tests/sandbox.test.ts|tests/dh.test.ts) group=modern ;;
-              tests/catchers.test.ts|tests/draft.test.ts|tests/play.test.ts|tests/seasons.test.ts) group=seasons ;;
+              tests/catchers.test.ts|tests/draft.test.ts|tests/play.test.ts|tests/seasons.test.ts|tests/speed.test.ts) group=seasons ;;
               *) group=rules ;;
             esac
             if [[ "$group" == "$GROUP" ]]; then files+=("$file"); fi

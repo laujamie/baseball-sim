@@ -13,6 +13,11 @@ export function yearsBetween(first: number, last: number) {
 }
 
 export const allYears = yearsBetween(firstYear, lastYear);
+/** Seasons whose archives follow every runner. */
+const firstAdvancementYear = 1910;
+export const advancementYears = allYears.filter(
+  (year) => year >= firstAdvancementYear && !usesDailyLogs(year),
+);
 export const allDecades = [...new Set(allYears.map(decadeOf))];
 
 export function decadeOf(year: number) {

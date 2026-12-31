@@ -37,7 +37,7 @@ The import commands verify annual ZIP files against [the SHA-256 manifest](../pa
 
 ## Publishing data
 
-Hosted builds use a [GitHub release](https://github.com/laujamie/baseball-sim/releases) instead of downloading from Retrosheet. After regenerating the data, archive `data/retrosheet/*.json` with a `NOTICE.txt` containing the Retrosheet notice as `retro-data.tar.gz`. Publish it under a new `data-YYYY-MM-DD` tag, then update the tag and SHA-256 in [fetch-data.sh](../scripts/fetch-data.sh). Leave old releases in place so earlier commits still build.
+Hosted builds use a [GitHub release](https://github.com/laujamie/baseball-sim/releases) instead of downloading from Retrosheet. After regenerating the data, archive `data/retrosheet/*.json` with a `NOTICE.txt` containing the Retrosheet notice as `retro-data.tar.gz`. Publish it under a new `data-YYYY-MM-DD` tag, adding `.1` for a second release that day, then update the tag and SHA-256 in [fetch-data.sh](../scripts/fetch-data.sh). Leave old releases in place so earlier commits still build.
 
 ## Pitch sequences
 
@@ -98,6 +98,10 @@ Player tendencies pool the source decade across clubs. Steal attempts are compar
 ## Individual steal success
 
 The import pools SB and CS across all teams in a player's source decade. The success estimate is `(SB + 20 × league success rate) / (SB + CS + 20)`. The engine divides the resulting odds by that decade’s league odds and applies the ratio to the target era's steal outcomes for the same base, outs and event. It rescales successful and unsuccessful plays together to preserve total attempt probability. A table with only one recorded outcome keeps that outcome.
+
+## Speed
+
+Run `pnpm data:speed` to regenerate `data/retrosheet/speed.json` after changing the model or importing new data. The [importer](../packages/data/src/import/speed-ratings.ts) reads play-by-play for 1910–66, 1980 and 2000 onward, and steals and triples from the decade files for every era. Ratings pool all clubs in a source decade. See [how speed is rated](calibration.md#individual-speed).
 
 ## Catcher defense
 

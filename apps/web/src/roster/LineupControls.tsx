@@ -46,7 +46,7 @@ export function LineupControls({
         <button
           className={actionButton}
           disabled={!rated}
-          title="Choose nine eligible starters by projected OPS and catcher defense"
+          title="Choose nine eligible starters by projected OPS, speed and catcher defense"
           aria-label={"Optimize vs " + side + "HP"}
           onClick={() => {
             plan.optimize();

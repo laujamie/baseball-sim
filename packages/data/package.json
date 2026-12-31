@@ -8,7 +8,8 @@
     "./test-fixture": "./tests/fixture.ts",
     "./windows": "./src/build/windows.ts",
     "./import": "./src/import/index.ts",
-    "./catching": "./src/ratings/catching.ts"
+    "./catching": "./src/ratings/catching.ts",
+    "./speed": "./src/ratings/speed.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

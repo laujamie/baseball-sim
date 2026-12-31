@@ -4,8 +4,9 @@ import {
   buntFactor,
   stealSuccessOdds,
 } from "./manager/tactics.ts";
-import type { Bases, Runner, Team } from "./model.ts";
+import type { Bases, Event, Runner, Team } from "./model.ts";
 import { baseOutState, type Rules, type Transition } from "./simulate.ts";
+import { type Advances, extraBases, speedFactor } from "./speed.ts";
 type Entry = [count: number] | RunnerPlay;
 type RunnerPlay = [
   count: number,
@@ -61,6 +62,9 @@ type Table = {
   successful: number[];
   bunts: number;
   passes: number;
+  /** Plays grouped by who took an extra base, and each entry's group. */
+  advances: { effects: Advances; count: number }[];
+  groups: number[];
 };
 
 // Adjust attempt frequencies first. Both safe and caught outcomes for a
@@ -130,6 +134,28 @@ function entryWeight(
   return attempts * outcomeFactor(table, from, tag, odds);
 }
 
+/** Group plays by who took an extra base, so each game play weighs a few groups. */
+function groupAdvances(
+  event: Event | "run",
+  state: number,
+  entries: Entry[],
+): Pick<Table, "advances" | "groups"> {
+  const advances: Table["advances"] = [];
+  const groups = entries.map((row) => {
+    if (row.length === 1) return -1;
+    const [count, , destinations, scorers, , tag] = row;
+    const effects = extraBases(event, state, { destinations, scorers, tag });
+    if (!effects.some(Boolean)) return -1;
+    let group = advances.findIndex((a) =>
+      a.effects.every((effect, i) => effect === effects[i]),
+    );
+    if (group < 0) group = advances.push({ effects, count: 0 }) - 1;
+    advances[group].count += count;
+    return group;
+  });
+  return { advances, groups };
+}
+
 export function runnerRules(data: TransitionData): Rules {
   const tables = new Map<string, Table[]>();
   for (const [key, raw] of Object.entries(data)) {
@@ -165,12 +191,23 @@ export function runnerRules(data: TransitionData): Rules {
       successful,
       bunts,
       passes: passed,
+      ...groupAdvances(event as Event | "run", Number(state), entries),
       total: entries.reduce((s, e) => s + e[0], 0),
     };
   }
   return {
     automaticRunner: true,
-    transition(event, bases, outs, batter, random, needed, tactics, situation) {
+    transition(
+      event,
+      bases,
+      outs,
+      batter,
+      random,
+      needed,
+      tactics,
+      situation,
+      speeds,
+    ) {
       const state = baseOutState(bases, outs);
       const table = tables.get(event)?.[state];
       if (!table) return;
@@ -178,11 +215,24 @@ export function runnerRules(data: TransitionData): Rules {
         table.steals || table.bunts || table.passes
           ? attemptWeights(table, bases, outs, batter.slot, tactics, situation)
           : undefined;
-      let roll = random() * (weights?.total ?? table.total);
-      for (const row of table.entries) {
-        roll -= weights
+      let total = weights?.total ?? table.total;
+      let factors: number[] | undefined;
+      if (speeds && table.advances.length) {
+        factors = [];
+        for (const { effects, count } of table.advances) {
+          const factor = speedFactor(effects, bases, batter, speeds);
+          factors.push(factor);
+          total += count * (factor - 1);
+        }
+      }
+      let roll = random() * total;
+      for (let i = 0; i < table.entries.length; i++) {
+        const row = table.entries[i];
+        const weight = weights
           ? entryWeight(row, table, weights, bases, situation)
           : row[0];
+        const group = table.groups[i];
+        roll -= factors && group >= 0 ? weight * factors[group] : weight;
         if (roll >= 0) continue;
         if (row.length === 1) return;
         return applyTransition(row, bases, batter, outs, needed);

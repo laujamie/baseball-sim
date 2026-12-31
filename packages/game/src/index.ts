@@ -22,4 +22,5 @@ export { pitchingRates, fipOffset } from "./stats/reports.ts";
 export type { Split } from "./stats/player-stats.ts";
 export { cardStats, slashLine } from "./stats/player-stats.ts";
 export { catchingRuns } from "./stats/catching.ts";
+export { speedRuns } from "./stats/speed.ts";
 export { lacksBackupCatcher } from "./season/catchers.ts";

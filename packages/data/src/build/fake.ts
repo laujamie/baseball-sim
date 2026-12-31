@@ -1,6 +1,7 @@
 import {
   events,
   type CatcherDefense,
+  type Speed,
   pitcherStyles,
   seeded,
   type Hand,
@@ -158,6 +159,16 @@ function catcherDefense(random: () => number): CatcherDefense {
   };
 }
 
+function fakeSpeed(id: number, decade: number): Speed {
+  const random = seeded(id * 11 + decade);
+  const chances = Math.floor(random() * 250);
+  return {
+    rating: round((random() + random() - 1) * 0.8, 3),
+    taken: Math.round(chances * (0.25 + 0.3 * random())),
+    chances,
+  };
+}
+
 // These describe a player's whole decade, so every club and role shares them.
 function running(id: number, decade: number, catcher: boolean) {
   const random = seeded(id * 7 + decade);
@@ -173,6 +184,7 @@ function running(id: number, decade: number, catcher: boolean) {
       steal: round(0.3 + attempts / 40, 3),
       bunt: round(0.5 + random(), 3),
       ...(catcher ? { catcher: catcherDefense(random) } : {}),
+      speed: fakeSpeed(id, decade),
     },
     holdRunners: stealDefense(random, 20),
   };

@@ -73,6 +73,14 @@ function checkTendencies(name: string, ratings: Batter["tendencies"]) {
   )
     throw Error("Invalid tendencies for " + name);
   if (ratings.catcher !== undefined) checkCatcher(name, ratings.catcher);
+  const { speed } = ratings;
+  if (
+    speed !== undefined &&
+    (!Number.isFinite(speed.rating) ||
+      Math.abs(speed.rating) > 3 ||
+      !validAttempts(speed.taken, speed.chances))
+  )
+    throw Error("Invalid speed for " + name);
 }
 
 // Source rows acquire platoon ratings before event factors are projected.

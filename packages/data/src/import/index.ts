@@ -1,5 +1,10 @@
 /** Tools for reading Retrosheet archives, shared with the research scripts. */
 export { readSource } from "../build/source.ts";
+export { restoreCoverage } from "../build/coverage.ts";
+export {
+  type AdvanceKind,
+  readAdvancementSeason,
+} from "./advancement-season.ts";
 export { openArchive } from "./archives.ts";
 export {
   type Battery,
@@ -28,6 +33,13 @@ export {
 export { readRunningSeason } from "./running-season.ts";
 export { poolTables } from "./running-tables.ts";
 export {
+  type AdvanceComparison,
+  compareAdvances,
+  poolAdvances,
+  speedSigns,
+} from "./speed.ts";
+export {
+  advancementYears,
   decadeOf,
   firstCompleteYear,
   firstYear,

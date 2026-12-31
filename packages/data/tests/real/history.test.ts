@@ -114,3 +114,19 @@ test("both Brown cards use the exact recorded opportunities", () => {
     );
   }
 });
+
+test("speed ratings separate runners in every kind of decade", () => {
+  const speed = (decade: number, name: string) =>
+    windows
+      .find((w) => w.d === decade)!
+      .pool.filter((c) => c.role === "bat")
+      .find((c) => c.name === name)!.tendencies.speed!;
+  assert.ok(speed(1950, "Willie Mays").rating > 0.6);
+  assert.ok(speed(1950, "Ted Williams").rating < -0.4);
+  assert.ok(speed(2010, "Billy Hamilton").rating > 0.6);
+  assert.ok(speed(2010, "Billy Butler").rating < -0.6);
+  // The 1970s and 1990s have no play-by-play.
+  assert.ok(speed(1970, "Lou Brock").rating > 0.4);
+  assert.ok(speed(1990, "Cecil Fielder").rating < -0.6);
+  assert.equal(speed(1990, "Cecil Fielder").chances, 0);
+});

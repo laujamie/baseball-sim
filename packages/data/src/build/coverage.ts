@@ -21,7 +21,10 @@ function signature(input: DecadeFile) {
 
 export function extractCoverage(input: DecadeFile) {
   const rows: Record<number, [number, SeasonLine["coverage"]?]> = {};
-  const runners: Record<number, Omit<Batter["tendencies"], "catcher">> = {};
+  const runners: Record<
+    number,
+    Omit<Batter["tendencies"], "catcher" | "speed">
+  > = {};
   for (const [i, r] of input.history.entries()) {
     if (r.trackedStrikeoutPA !== r.pa || r.coverage)
       rows[i] = [r.trackedStrikeoutPA!, r.coverage];

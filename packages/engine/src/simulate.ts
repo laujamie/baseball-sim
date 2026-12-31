@@ -35,6 +35,8 @@ export type Rules = {
     needed: number,
     tactics?: Team["tactics"],
     situation?: Situation,
+    /** Speed ratings by hitter slot. */
+    speeds?: readonly number[],
   ) => Transition | undefined;
 };
 export type Play = {
@@ -72,6 +74,9 @@ export function simulate(
     arm = [0, 0];
   const order = teams.map((t) => t.lineup.map((_, i) => i));
   const hitters = teams.map((t) => [...t.lineup, ...(t.bench ?? [])]);
+  const speeds = hitters.map((lineup) =>
+    lineup.map((h) => h.tendencies.speed?.rating ?? 0),
+  );
   const needsRelief = [false, false];
   const catcherSlots = teams.map((t) => t.positions?.indexOf("C") ?? -1);
   const matchups = hitters.map((lineup, side) =>
@@ -292,6 +297,7 @@ export function simulate(
           needed,
           teams[side].tactics,
           event === "GO" || event === "K" ? situationFor(rates) : undefined,
+          speeds[side],
         ) ?? resolve(event, bases, outs, runner, random, needed);
       recordPlateAppearance(bat, pitch, event, result, outs);
       scoreRuns(result, runner, outs);
