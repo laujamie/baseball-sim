@@ -11,6 +11,7 @@ permissions:
   contents: read
 jobs:
   static:
+    name: Lint, formatting and types
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +21,7 @@ jobs:
       - run: pnpm -r --parallel run typecheck
 
   tests:
+    name: Engine, data, web and research tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,19 +30,43 @@ jobs:
       - run: pnpm --filter '!@eras/game' --filter '!baseball-eras' --parallel run test
 
   game:
+    name: Game tests · ${{ matrix.suite }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        shard: [1, 2, 3, 4]
+        include:
+          - suite: Controller, league rules and stats
+            group: rules
+          - suite: Draft and season play
+            group: seasons
+          - suite: Early era replays and playoffs
+            group: early
+          - suite: Modern era replays and sandbox
+            group: modern
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - working-directory: packages/game
-        run: node --test --test-shard=${{ matrix.shard }}/${{ strategy.job-total }} tests/*.test.ts
+      - name: Run game tests
+        working-directory: packages/game
         env:
           ERAS_DATA: fake
+          GROUP: ${{ matrix.group }}
+        run: |
+          files=()
+          for file in tests/*.test.ts; do
+            case "$file" in
+              tests/early-eras.test.ts|tests/postseason.test.ts) group=early ;;
+              tests/modern-eras.test.ts|tests/sandbox.test.ts|tests/dh.test.ts) group=modern ;;
+              tests/draft.test.ts|tests/play.test.ts|tests/seasons.test.ts) group=seasons ;;
+              *) group=rules ;;
+            esac
+            if [[ "$group" == "$GROUP" ]]; then files+=("$file"); fi
+          done
+          (( ${#files[@]} > 0 ))
+          node --test "${files[@]}"
 
   bundle:
+    name: Cloudflare deployment dry run
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
@@ -51,6 +77,7 @@ jobs:
           ERAS_DATA: fake
 
   deploy:
+    name: Deploy to Cloudflare
     needs: [static, tests, game]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
