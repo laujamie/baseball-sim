@@ -2,7 +2,7 @@ import type { SplitCounts } from "../ratings/inputs.ts";
 import type { Archive } from "./archives.ts";
 import { getOrAdd, increment } from "./collections.ts";
 import { type CsvRow, selectColumns } from "./csv.ts";
-import { countPitches, readBaseOutState, readPlays } from "./plays.ts";
+import { outingPitches, readBaseOutState, readPlays } from "./plays.ts";
 import { firstCompleteYear } from "./seasons.ts";
 
 export type PitchingRole = "sp" | "rp";
@@ -76,10 +76,7 @@ export async function totalPlays(
       pitches: 0,
       interference: 0,
     }));
-    // Runner-only rows repeat the current plate appearance's prefix. Count the
-    // sequence once, when the batter finishes or a runner makes the third out.
-    if (finished || row.equals(play.outs_post, "3"))
-      outing.pitches += countPitches(row, play.pitches);
+    outing.pitches += outingPitches(row, play);
 
     if (finished) {
       const hands = readHands(row);

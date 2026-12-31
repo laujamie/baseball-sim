@@ -126,6 +126,8 @@ async function replayRepresentativeLeague(d: number, variant: string) {
           c.history,
           day,
           drawSeed(rng),
+          undefined,
+          { year, postseason: false },
         );
       });
       const { boxes } = simulate(

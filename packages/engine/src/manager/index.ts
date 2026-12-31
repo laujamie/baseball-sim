@@ -1,7 +1,12 @@
 import type { Batter, Team } from "../model.ts";
 import { managers, type Manager } from "./profiles.ts";
 import { selectBatter } from "./batting.ts";
-import { preparePitching, type History, type Staff } from "./pitching.ts";
+import {
+  preparePitching,
+  type PitchingContext,
+  type History,
+  type Staff,
+} from "./pitching.ts";
 export type { Staff, History } from "./pitching.ts";
 
 export function manage(
@@ -17,6 +22,7 @@ export function manage(
   day: number,
   seed: number,
   manager: Manager = "balanced",
+  context?: PitchingContext,
 ) {
   const profile = managers[manager];
   const { staff, selectPitcher, protectStarter, finish } = preparePitching(
@@ -25,6 +31,7 @@ export function manage(
     day,
     seed,
     profile.starterAdjustment,
+    context,
   );
   const team: Team = {
     name: card.name,
@@ -33,8 +40,7 @@ export function manage(
     bench: card.bench,
     positions: card.positions,
     selectBatter(decision) {
-      if (decision.battingStarter && protectStarter(decision.battingStarter))
-        return decision.current;
+      if (protectStarter(decision)) return decision.current;
       return selectBatter(decision, profile.benchRatio);
     },
     staff,

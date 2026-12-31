@@ -48,6 +48,16 @@ export function countPitches(row: CsvRow, sequence: number) {
   return pitches;
 }
 
+/** Runner-only rows repeat the prefix of the next pitch sequence. */
+export function outingPitches(
+  row: CsvRow,
+  columns: { pa: number; outs_post: number; pitches: number },
+) {
+  return row.isSet(columns.pa) || row.equals(columns.outs_post, "3")
+    ? countPitches(row, columns.pitches)
+    : 0;
+}
+
 /** Outs times eight, plus one, two and four for runners on each base. */
 export function readBaseOutState(
   row: CsvRow,

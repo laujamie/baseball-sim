@@ -13,6 +13,7 @@
     "data:pitches": "node packages/data/src/import/pitches.ts",
     "data:managers": "node packages/data/src/import/managers.ts",
     "data:running": "node packages/data/src/import/running.ts",
+    "audit:hooks": "node apps/research/calibration/hook-audit.ts",
     "audit:eras": "pnpm --filter @eras/research run audit:eras",
     "audit:opponents": "pnpm --filter @eras/research run audit:opponents",
     "audit:styles": "node apps/research/calibration/style-audit.ts",

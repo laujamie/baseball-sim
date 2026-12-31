@@ -12,11 +12,17 @@ export {
   readPitchSeason,
 } from "./pitch-season.ts";
 export { readPlayerId } from "./players.ts";
-export { countPitches, readBaseOutState, readPlays } from "./plays.ts";
+export {
+  countPitches,
+  outingPitches,
+  readBaseOutState,
+  readPlays,
+} from "./plays.ts";
 export { readRunningSeason } from "./running-season.ts";
 export { poolTables } from "./running-tables.ts";
 export {
   firstCompleteYear,
+  firstYear,
   lastYear,
   yearsBetween,
   yearsInDecade,

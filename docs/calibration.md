@@ -30,6 +30,20 @@ The player audit counts a traded player separately for each club and separates s
 
 In 500 paired 2024 seasons, individual opponents reduced mean absolute workload errors from 176.43 to 7.69 PA, 7.33 to 0.25 starts and 15.27 to 3.73 relief appearances. For 228 matched hitter stints, home run error fell from 2.91 to 2.70 per 600 PA. Strikeout rate error for 308 matched pitching stints was essentially unchanged at 1.42 percentage points. Opponent win error increased from 3.32 to 4.34 wins. League scoring moved from 4.47 to 4.50 runs per team-game against a 4.39 historical target. The Dodgers preset averaged 106.33 wins, down from 107.77. Other years have been smoke-tested but these comparisons cover only 2024.
 
+## Starter pitch targets
+
+Run `pnpm audit:hooks` after the Retrosheet import. Add `--export` to regenerate the [season table](../packages/engine/src/manager/hooks.json). The [audit](../apps/research/calibration/hook-audit.ts) uses trailing windows including the simulated year, shortened at the start of the archive. It reconstructs starter pitches from play sequences from 2000 onward. Runner-only events repeat a pitch sequence, so the importer counts the sequence only when the plate appearance ends or a runner makes the third out. Earlier counts are estimates of 3.85 pitches per batter faced. The switch in sources affects windows spanning 2000.
+
+The ceiling is the nearest-rank 95th percentile of starts over three regular seasons. Historical averages already reflect early removals. From 2000 on, the audit [replays full schedules](../apps/research/calibration/hook-season.ts) at zero and 16 pitches of extra allowance with the same seeds. Each replay uses 30 blended clubs, 162 games per club, recorded pitches split across five rotation spots by workload, and league-average managers. The slope between those trials converts the shortfall in pitches per start into a target allowance, rounded to whole pitches. Before 2000 the audit adds back the mean shortfall from 500 neutral-team starts. The engine caps that baseline, applies manager tendencies, postseason adjustments and random variation, then caps the result again.
+
+For each postseason start over five seasons, the audit subtracts the pitches thrown from that pitcher’s same-year regular-season average, requiring ten regular starts. Each postseason start gets one vote. It replays the matched workloads under regular rules and under playoff rules with zero and 16 pitches of additional reduction. The slope between those two trials converts the remaining observed drop into pitches of target reduction. The reduction is zero when there are no matches or the playoff rules already account for the drop.
+
+Fresh seeds check the regular-season mean and 95th percentile and the postseason drop. The modern regular-season check uses a separate full schedule seeded with the season year. Postseason trials use 500 neutral-team starts per scenario with annual scoring rates and decade rules. The replays do not reproduce individual matchups or postseason selection. The observed percentile caps the target, so the simulated percentile can differ. Small postseason samples and estimated early workloads make historical values less precise.
+
+On a second set of seeds (year + 100000), the mean absolute error in season averages over 2000–26 was 0.44 pitches per start. The simulations averaged 0.41 pitches above the historical means. The largest absolute error was 1.47 pitches. In separate individual-roster runs using the Dodgers preset and seeds of year, year + 42 and year + 100000, opposing starters averaged 1.73 pitches below their historical mean in 2005, 0.41 below in 2015, 0.36 above in 2024 and 0.48 above in 2026.
+
+The earliest seasons remain much farther off. In 1895 the neutral replay averaged 103 pitches against an estimated 138. Raising the ceiling cannot prevent the five-run rule or the end of the game from ending a start.
+
 ## Measuring pitch count and repeat matchups
 
 Run `pnpm audit:fatigue` after the Retrosheet import. The [analysis](../apps/research/calibration/fatigue/fatigue.ts) writes `estimates.json` under `data/research/fatigue/`.
