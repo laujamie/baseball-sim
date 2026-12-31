@@ -18,6 +18,7 @@ import type { Explorer } from "./useExplorer";
 const unavailableLabels: Record<string, string> = {
   Full: "Full",
   Loading: "…",
+  "Over budget": "Over",
 };
 
 const cell =
@@ -36,6 +37,7 @@ export function PlayerExplorer({
   focus,
   message,
   loading,
+  budget,
   rolling,
   skip,
   onReroll,
@@ -51,6 +53,7 @@ export function PlayerExplorer({
   focus: (i: number) => void;
   message: string;
   loading: boolean;
+  budget?: { left: number; max: number };
   rolling: boolean;
   skip: () => void;
   onReroll: () => void;
@@ -85,6 +88,7 @@ export function PlayerExplorer({
           offer={mode.offer}
           rerolls={mode.rerolls}
           pick={rows.filter((r) => r.c).length + 1}
+          budget={budget}
           rolling={rolling}
           skip={skip}
           onReroll={onReroll}
@@ -187,7 +191,13 @@ export function PlayerExplorer({
                           f === sort.field && "font-bold text-blue",
                         )}
                       >
-                        {formatStat(f, values[f])}
+                        {f === "Cost" ? (
+                          <span className="inline-block min-w-6.5 px-1.5 py-0.5 rounded-[5px] bg-gold text-ink text-center text-[15px] font-bold">
+                            {values[f]}
+                          </span>
+                        ) : (
+                          formatStat(f, values[f])
+                        )}
                       </td>
                     ))}
                     <td className={bodyCell}>
@@ -197,7 +207,10 @@ export function PlayerExplorer({
                           mode && "inline-flex items-center w-13.5 gap-0.5",
                         )}
                         aria-label={
-                          label + " " + c.name + (mode ? " at " + position : "")
+                          label +
+                          " " +
+                          c.name +
+                          (mode && position ? " at " + position : "")
                         }
                         title={apply ? label + " at " + position : label}
                         disabled={!apply}
@@ -251,6 +264,13 @@ export function PlayerExplorer({
       <details className="p-[15px] text-[14px] m-0">
         <summary>How to read the numbers</summary>
         <ul className="mt-2 pl-[1.25em] list-disc leading-[1.5]">
+          {budget && (
+            <li>
+              <strong>Cost</strong> — Budget points, from 1 to 5. Ranks each
+              player’s projection in your league against every hitter, starter
+              or reliever in the game.
+            </li>
+          )}
           <li>
             <strong>AVG</strong> — Batting average
           </li>

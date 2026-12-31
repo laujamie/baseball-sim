@@ -221,6 +221,7 @@ function CardStats({
 export function PlayerDialog({
   side,
   ratings,
+  showCost,
   era,
   activeCard,
   pinned,
@@ -230,6 +231,7 @@ export function PlayerDialog({
 }: {
   side?: "L" | "R";
   ratings: Ratings;
+  showCost: boolean;
   era: Setup["era"];
   activeCard: Card | null;
   pinned: Card | null;
@@ -255,6 +257,7 @@ export function PlayerDialog({
         <DialogDescription>
           {cardTeam(activeCard)} / {role(activeCard)} /{" "}
           {period(activeCard.source)}
+          {showCost && " / Cost " + activeCard.costs[era.d]}
         </DialogDescription>
         {rated ? (
           <CardStats

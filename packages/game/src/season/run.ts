@@ -1,6 +1,5 @@
-import { translateCard } from "../roster/translation.ts";
 import { pitchersHit, usesDH } from "./dh.ts";
-import { members, seasonCode, alignment } from "@eras/data";
+import { members, seasonCode, alignment, translateCard } from "@eras/data";
 import {
   rotationSize,
   automaticRunnerFrom,

@@ -1,10 +1,27 @@
 import { primaryButton } from "@/components/ui/button";
 import { segmentButton, segmentGroup } from "@/components/ui/segments";
 import { useEffect, useRef, useState } from "react";
-import { period, type Data, type Setup } from "@eras/game";
+import { smallMarketBudget, period, type Data, type Setup } from "@eras/game";
 import { Star, Play } from "lucide-react";
 import { Guide } from "./Header";
 import { ballpark } from "./park";
+
+const modes = {
+  draft: {
+    label: "Draft",
+    description:
+      "Draft a manager, then 26 players. Three rerolls total, including one optional manager reroll.",
+  },
+  smallMarket: {
+    label: "Small Market",
+    description: `Players cost 1–5 points. Build all 26 spots with ${smallMarketBudget} points and three rerolls.`,
+  },
+  sandbox: {
+    label: "Sandbox",
+    description: "Build your roster freely across all eras.",
+  },
+};
+export type RosterMode = keyof typeof modes;
 
 export function Home({
   data,
@@ -21,11 +38,11 @@ export function Home({
   saved?: "season" | "draft" | "roster";
   recovery: boolean;
   resume: () => void;
-  choose: (era: Setup["era"], drafting: boolean) => void;
+  choose: (era: Setup["era"], mode: RosterMode) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => ballpark(canvas.current!), []);
-  const [drafting, setDrafting] = useState(true);
+  const [mode, setMode] = useState<RosterMode>("draft");
   return (
     <main className="relative w-full h-[max(740px,100svh)] overflow-hidden bg-[#4694dd] text-center [container-type:size] [&_#help]:absolute [&_#help]:z-1 [&_#help]:right-[3%] [&_#help]:top-5.5 [&_#help]:border-[#ffffff99] [&_#help]:bg-[#103c87] [&_#help:hover]:bg-white [&_#help:hover]:text-blue [&_:focus-visible]:outline-white max-[681px]:[&_#help]:top-3">
       <canvas
@@ -57,25 +74,19 @@ export function Home({
               </button>
             )}
             <div className={segmentGroup} role="group" aria-label="Roster mode">
-              <button
-                className={segmentButton}
-                aria-pressed={drafting}
-                onClick={() => setDrafting(true)}
-              >
-                Draft
-              </button>
-              <button
-                className={segmentButton}
-                aria-pressed={!drafting}
-                onClick={() => setDrafting(false)}
-              >
-                Sandbox
-              </button>
+              {(Object.keys(modes) as RosterMode[]).map((id) => (
+                <button
+                  className={segmentButton}
+                  key={id}
+                  aria-pressed={mode === id}
+                  onClick={() => setMode(id)}
+                >
+                  {modes[id].label}
+                </button>
+              ))}
             </div>
             <p className="text-[#082754] text-[length:clamp(17px,2.35cqh,23px)] max-w-[39ch] leading-[1.25] text-balance font-bold max-[681px]:max-w-[32ch]">
-              {drafting
-                ? "Draft a manager, then 26 players. Three rerolls total, including one optional manager reroll."
-                : "Build your roster freely across all eras."}
+              {modes[mode].description}
             </p>
             <h2
               className="text-[#0c285b] text-[length:clamp(24px,3.5cqh,36px)] mt-[1cqh]"
@@ -94,7 +105,7 @@ export function Home({
                 <button
                   className="[--cloth:#164ab3] [--cut:polygon(0_0,100%_0,100%_100%,50%_85%,0_100%)] [clip-path:var(--cut)] w-[min(12vw,15cqh,144px)] h-[min(10cqh,95px)] p-[3px] border-0 bg-[#fffef4] rounded-[3px] nth-[3n+2]:[--cloth:#bc303c] hover:-translate-y-[5px] focus-visible:-translate-y-[5px] hover:bg-gold focus-visible:bg-gold nth-[3n]:[--cloth:#07665f] max-[681px]:h-[6.5cqh] max-[681px]:w-[min(28vw,125px)]"
                   key={era.d}
-                  onClick={() => choose(era, drafting)}
+                  onClick={() => choose(era, mode)}
                 >
                   <span className="flex flex-col items-center justify-center gap-[0.45cqh] h-full pb-[10%] bg-[var(--cloth)] [clip-path:var(--cut)] text-white headline text-[length:min(2.75vw,3.3cqh,32px)] max-[681px]:text-[length:min(6vw,24px)] max-[681px]:pb-[6%]">
                     <Star

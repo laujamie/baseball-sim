@@ -1,8 +1,14 @@
 import { primaryButton } from "@/components/ui/button";
-import { blank, resumeDraft, startDraft, type Setup } from "@eras/game";
+import {
+  blank,
+  smallMarketBudget,
+  resumeDraft,
+  startDraft,
+  type Setup,
+} from "@eras/game";
 import { clubLabel } from "@eras/data";
 import { Header } from "./Header";
-import { Home } from "./Home";
+import { Home, type RosterMode } from "./Home";
 import type { GameSource } from "../gameData";
 import type { SaveSlot } from "./saves";
 import { lazy, Suspense, useRef, useState } from "react";
@@ -74,7 +80,8 @@ export function App({
       return "roster";
   }
   const saved = savedLabel();
-  async function choose(era: Setup["era"], drafting: boolean) {
+  async function choose(era: Setup["era"], mode: RosterMode) {
+    const drafting = mode !== "sandbox";
     const reset = drafting || saved === "season" || saved === "draft";
     if (
       reset &&
@@ -96,7 +103,8 @@ export function App({
       ...(reset ? blank(data) : controller.getSnapshot().game),
       era,
     };
-    controller.updateSetup(drafting ? startDraft(data, setup) : setup);
+    const budget = mode === "smallMarket" ? smallMarketBudget : undefined;
+    controller.updateSetup(drafting ? startDraft(data, setup, budget) : setup);
     navigate(true);
   }
   async function resume() {

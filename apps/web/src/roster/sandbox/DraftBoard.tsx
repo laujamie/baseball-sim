@@ -48,6 +48,7 @@ export function DraftBoard({
   offer,
   pick,
   rerolls,
+  budget,
   rolling,
   skip,
   onReroll,
@@ -56,6 +57,7 @@ export function DraftBoard({
   offer: NonNullable<DraftMode["offer"]>;
   pick: number;
   rerolls: number;
+  budget?: { left: number; max: number };
   rolling: boolean;
   skip: () => void;
   onReroll: () => void;
@@ -123,6 +125,14 @@ export function DraftBoard({
         <strong>
           Pick {pick} of {rosterSize}
         </strong>
+        {budget && (
+          <span className="text-center leading-tight">
+            <strong className="text-gold">{budget.left} points left</strong>
+            <small className="block text-[13px]">
+              Spend up to {Math.min(5, budget.max)} on this pick
+            </small>
+          </span>
+        )}
         {rolling ? (
           <button className={drawButton} key="skip" onClick={skip}>
             Skip roll

@@ -15,6 +15,7 @@ export function columns(bat: boolean, historical: boolean, side?: "L" | "R") {
 export function direction(field: string) {
   return [
     "Player",
+    "Cost",
     "H%",
     "HR%",
     "BB%",

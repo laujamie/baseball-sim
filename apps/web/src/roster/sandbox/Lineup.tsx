@@ -171,6 +171,8 @@ export function Lineup({
                           " · Catching " + signed(glove) + " runs"}
                         {range !== undefined &&
                           " · Range " + signed(range) + " runs"}
+                        {game.draftMode?.budget &&
+                          " · Cost " + c.costs[game.era.d]}
                       </small>
                     </>
                   ) : (
