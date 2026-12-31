@@ -29,6 +29,7 @@ export function emptyStats() {
     homers: 0,
     walks: 0,
     strikeouts: 0,
+    trackedStrikeoutPA: 0,
     hitByPitch: 0,
     runs: 0,
     // Batting
@@ -116,7 +117,9 @@ function addBatting(stats: PlayerStats, row: CsvRow) {
   const steals = row.integer(batting.b_sb);
   const attempts = steals + row.integer(batting.b_cs);
   stats.games++;
-  stats.pa += row.integer(batting.b_pa);
+  const pa = row.integer(batting.b_pa);
+  stats.pa += pa;
+  if (!row.isEmpty(batting.b_k)) stats.trackedStrikeoutPA += pa;
   stats.atBats += row.integer(batting.b_ab);
   stats.hits += row.integer(batting.b_h);
   stats.doubles += row.integer(batting.b_d);
@@ -152,6 +155,7 @@ function addPitching(
   const outs = row.integer(pitching.p_ipouts);
   stats.games++;
   stats.pa += faced;
+  if (!row.isEmpty(pitching.p_k)) stats.trackedStrikeoutPA += faced;
   stats.hits += row.integer(pitching.p_h);
   stats.doubles += row.integer(pitching.p_d);
   stats.triples += row.integer(pitching.p_t);

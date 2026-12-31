@@ -5,7 +5,7 @@ const career = {
   strength: 3,
   weight: (distance: number) => annualRetention ** Math.max(0, distance - 1),
 };
-const direct = ["K", "BB", "HBP", "HR"] as const;
+const direct = ["BB", "HBP", "HR"] as const;
 // Equivalent opportunities: PA/BF, balls in play, then non-homer hits.
 const weights = {
   bat: {
@@ -58,7 +58,16 @@ function summarize(
     const era = annual[row.year].era;
     for (const event of direct)
       add(stats[event], row.pa * scale, row[event] * scale, era[event]);
-    const balls = (row.pa - row.K - row.BB - row.HBP - row.HR) * scale;
+    const tracked = row.trackedStrikeoutPA ?? row.pa;
+    if (tracked) add(stats.K, tracked * scale, row.K * scale, era.K);
+    // Unknown strikeouts are not balls in play. Estimate only the missing
+    // portion, bounded by the number of outs on the line.
+    const outs = row.pa - row.hits - row.BB - row.HBP;
+    const strikeouts =
+      tracked === row.pa
+        ? row.K
+        : Math.min(outs, (tracked ? row.K : 0) + (row.pa - tracked) * era.K);
+    const balls = (row.pa - strikeouts - row.BB - row.HBP - row.HR) * scale;
     const hits = (row.hits - row.HR) * scale;
     const leagueHits = era["1B"] + era["2B"] + era["3B"];
     add(
@@ -130,10 +139,31 @@ export function ratingModel(
   lines: SeasonLine[],
   annual: Record<number, { era: Rates }>,
 ) {
+  // Published archives predate per-game K coverage. Only flag a substantial
+  // team sample with implausibly few recorded Ks, never an individual outlier.
+  const clubs = new Map<string, { expected: number; recorded: number }>();
+  const key = (line: SeasonLine) =>
+    line.year + "/" + line.team + "/" + (line.role === "bat" ? "bat" : "arm");
+  for (const line of lines) {
+    if (line.trackedStrikeoutPA !== undefined) continue;
+    const id = key(line);
+    const club = clubs.get(id) ?? { expected: 0, recorded: 0 };
+    club.expected += line.pa * annual[line.year].era.K;
+    club.recorded += line.K;
+    clubs.set(id, club);
+  }
   const players = new Map<number, SeasonLine[]>();
   for (const line of lines) {
     if (!players.has(line.id)) players.set(line.id, []);
-    players.get(line.id)!.push(line);
+    const club = clubs.get(key(line));
+    const missing =
+      line.trackedStrikeoutPA === undefined &&
+      club &&
+      club.expected >= 20 &&
+      club.recorded < club.expected / 3;
+    players
+      .get(line.id)!
+      .push(missing ? { ...line, trackedStrikeoutPA: 0 } : line);
   }
   return (
     card: Pick<Profile, "id" | "name" | "team" | "years" | "role" | "pa">,

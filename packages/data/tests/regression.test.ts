@@ -46,3 +46,21 @@ test("career baseline includes distant seasons and discounts them symmetrically"
       1e-12,
   );
 });
+
+test("missing strikeouts give no contact credit, but recorded zeroes do", () => {
+  const era = annualRates[slugger.year].era;
+  const row = { ...slugger, K: 0 };
+  const factor = (trackedStrikeoutPA: number) =>
+    playerFactors([{ ...row, trackedStrikeoutPA }], [], annualRates, era);
+  assert.equal(factor(0).K, 1);
+  assert.ok(factor(30).K < 1);
+  assert.ok(factor(row.pa).K < factor(30).K);
+  assert.deepEqual(factor(row.pa), playerFactors([row], [], annualRates, era));
+  const partial = playerFactors(
+    [{ ...row, K: 2, trackedStrikeoutPA: 30 }],
+    [],
+    annualRates,
+    era,
+  );
+  assert.ok(Math.abs(partial.K - (2 / era.K + 180) / (30 + 180)) < 1e-10);
+});

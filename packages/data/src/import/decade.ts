@@ -175,6 +175,7 @@ function annualLine(
     hand: stint.hand,
     splits: stint.splits,
     K: stats.strikeouts,
+    trackedStrikeoutPA: stats.trackedStrikeoutPA,
     BB: stats.walks,
     HBP: stats.hitByPitch,
     HR: stats.homers,
