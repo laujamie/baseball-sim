@@ -2,11 +2,11 @@ import type { Situation } from "./manager/tactics.ts";
 import { lineupSize, regulationInnings, outsPerInning } from "./rules.ts";
 import { effectivePitches, pitchesPerBatter } from "./workload.ts";
 import { seeded } from "./random.ts";
-import { gameMatchups } from "./matchup.ts";
+import { gameMatchups, withReceiving } from "./matchup.ts";
 import {
   neutralStealDefense,
   type Team,
-  type StealDefense,
+  type CatcherDefense,
   type Rates,
   type Event,
   type Bases,
@@ -90,11 +90,13 @@ export function simulate(
     if (canWalkOff && offense.runs > defense.runs) break;
     // The fielding slot stays fixed when a reserve takes over behind the plate.
     const catcherSlot = catcherSlots[field];
-    let catcher: StealDefense = neutralStealDefense;
+    let catcher: CatcherDefense = neutralStealDefense;
     if (catcherSlot >= 0) {
       const activeCatcher = hitters[field][order[field][catcherSlot]];
       catcher = activeCatcher.tendencies.catcher ?? neutralStealDefense;
     }
+    const situations = withReceiving(rules?.situations, catcher.receiving);
+    const catcherPasses = catcher.receiving?.passes ?? 1;
     const scoreRuns = halfInningScorer(offense, defense, inning);
     let outs = 0,
       bases: Bases = [null, null, null];
@@ -166,7 +168,7 @@ export function simulate(
       let needed = Infinity;
       if (canWalkOff) needed = defense.runs - offense.runs + 1;
       const runner = { slot: order[side][slot], owner };
-      const adjustments = rules?.situations?.[baseOutState(bases, outs)];
+      const adjustments = situations?.[baseOutState(bases, outs)];
       // Use one fatigue level for tactics, pinch hitting and the entire PA.
       const workload = effectivePitches(staff[owner], pitch);
       const ratesFor = matchups[side].against(owner, adjustments, workload);
@@ -177,6 +179,7 @@ export function simulate(
           hitters: hitters[side],
           catcherOdds: catcher.caughtOdds,
           catcherAttempts: catcher.attemptRatio,
+          catcherPasses,
           pitcherAttempts: staff[owner].holdRunners.attemptRatio,
           pitcherOdds: staff[owner].holdRunners.caughtOdds,
           rates,

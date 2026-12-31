@@ -4,8 +4,8 @@
 # and update both values below.
 set -euo pipefail
 
-tag="data-2026-12-30"
-sha256="063cc33c47ffda2a453924e5176d3cc996f17ef82e015c10c8a993be6c04c023"
+tag="data-2026-12-31"
+sha256="fe04db78307cce44f443457d4f2b9c66b4f5e4abbc9561e70228135b304fc5e8"
 url="https://github.com/laujamie/baseball-sim/releases/download/$tag/retro-data.tar.gz"
 
 cd "$(dirname "$0")/.."

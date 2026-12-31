@@ -70,6 +70,7 @@ const tied: Situation = {
   catcherOdds: 1,
   pitcherOdds: 1,
   catcherAttempts: 1,
+  catcherPasses: 1,
   pitcherAttempts: 1,
   lead: 0,
   walkoff: true,
@@ -177,7 +178,7 @@ test("catcher defense changes steal success without affecting attempts", () => {
   assert.ok(strong.cs2 > normal.cs2 && normal.cs2 > weak.cs2);
 });
 
-test("equal changes in relative odds have the largest effect for pitchers, then runners, then catchers", () => {
+test("equal changes in relative odds have the largest effect for catchers, then pitchers, then runners", () => {
   const normal = counts("run", 1, 1, tied);
   const pitcher = counts("run", 1, 1, { ...tied, pitcherOdds: 2 });
   const catcher = counts("run", 1, 1, { ...tied, catcherOdds: 2 });
@@ -194,9 +195,9 @@ test("equal changes in relative odds have the largest effect for pitchers, then 
   for (const outcome of [pitcher, runner, catcher])
     assert.equal(outcome.none, normal.none);
   assert.ok(
-    pitcher.cs2 > runner.cs2 &&
-      runner.cs2 > catcher.cs2 &&
-      catcher.cs2 > normal.cs2,
+    catcher.cs2 > pitcher.cs2 &&
+      pitcher.cs2 > runner.cs2 &&
+      runner.cs2 > normal.cs2,
   );
 });
 

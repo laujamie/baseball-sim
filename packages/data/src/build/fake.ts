@@ -1,5 +1,6 @@
 import {
   events,
+  type CatcherDefense,
   pitcherStyles,
   seeded,
   type Hand,
@@ -144,6 +145,19 @@ function stealDefense(random: () => number, prior: number): StealDefense {
   };
 }
 
+function catcherDefense(random: () => number): CatcherDefense {
+  const spread = (width: number) => round(1 + (random() - 0.5) * width);
+  return {
+    ...stealDefense(random, 60),
+    receiving: {
+      K: spread(0.06),
+      BB: spread(0.1),
+      passes: spread(0.4),
+      starts: Math.floor(random() * 900),
+    },
+  };
+}
+
 // These describe a player's whole decade, so every club and role shares them.
 function running(id: number, decade: number, catcher: boolean) {
   const random = seeded(id * 7 + decade);
@@ -158,7 +172,7 @@ function running(id: number, decade: number, catcher: boolean) {
       stealOdds: round((success / (1 - success)) * ((1 - baseline) / baseline)),
       steal: round(0.3 + attempts / 40, 3),
       bunt: round(0.5 + random(), 3),
-      ...(catcher ? { catcher: stealDefense(random, 60) } : {}),
+      ...(catcher ? { catcher: catcherDefense(random) } : {}),
     },
     holdRunners: stealDefense(random, 20),
   };

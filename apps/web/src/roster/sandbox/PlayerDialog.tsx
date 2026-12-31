@@ -1,6 +1,13 @@
 import type { RosterAction } from "./Sandbox";
 import { columns, formatStat } from "@/lib/playerStats";
-import { type Card, period, cardStats, cardKey, type Setup } from "@eras/game";
+import {
+  type Card,
+  period,
+  cardStats,
+  cardKey,
+  catchingRuns,
+  type Setup,
+} from "@eras/game";
 import {
   Dialog,
   DialogContent,
@@ -9,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cardTeam } from "@eras/data";
-import { role, numbers } from "./format";
+import { role, numbers, signed } from "./format";
 import { RatingsStatus } from "../RatingsStatus";
 import type { Ratings } from "../useRatings";
 
@@ -21,6 +28,10 @@ const styleLabels = {
   control: "Control",
   contact: "Contact",
 };
+
+const change = (ratio: number) => signed(100 * (ratio - 1)) + "%";
+// Logs from these decades name only the starting catcher.
+const startsOnly = (source: number) => source >= 1960 && source < 2000;
 
 // Rendered only once ratings load. Reading them any earlier throws, and a
 // separate component stops the compiler from hoisting those reads.
@@ -54,6 +65,8 @@ function CardStats({
       " ERA";
   const running = bat ? activeCard.tendencies : undefined;
   const catcher = running?.catcher;
+  const receiving = catcher?.receiving;
+  const glove = catchingRuns(activeCard, era);
   const pitching = !bat ? activeCard.holdRunners : undefined;
   const fields = columns(bat, false, side).slice(1);
   const pinnedStats =
@@ -80,9 +93,25 @@ function CardStats({
             : "No recorded attempts"}
         </p>
       )}
+      {receiving && glove !== undefined && (
+        <p>
+          Catching · {signed(glove)} runs over 130 starts compared with an
+          average catcher
+          <br />
+          Strikeouts {change(receiving.K)} · Walks {change(receiving.BB)} · Wild
+          pitches and passed balls {change(receiving.passes)}
+          <br />
+          {numbers(receiving.starts)} starts at catcher,{" "}
+          {period(activeCard.source)}
+        </p>
+      )}
       {catcher && (
         <p>
-          Caught stealing as catcher, all clubs, {period(activeCard.source)} ·{" "}
+          Caught stealing{" "}
+          {startsOnly(activeCard.source)
+            ? "in games started at catcher"
+            : "as catcher"}
+          , all clubs, {period(activeCard.source)} ·{" "}
           {catcher.attempts
             ? `${catcher.caught} of ${catcher.attempts} (${((100 * catcher.caught) / catcher.attempts).toFixed(1)}%)`
             : "No recorded attempts"}

@@ -54,6 +54,73 @@ The audit estimates linear probability models separately for each role. It adjus
 
 At 75–99 prior pitches versus 0–24, starter strikeouts changed by −0.01 points, walks by −0.54, hits by +1.69 and home runs by +0.55. Holding batters faced constant changed the hit and home run estimates to +0.30 and +0.18. The third meeting with the same hitter was associated with a 3.40-point drop in strikeouts versus the first in the main model. These are associations. Managers selectively remove struggling pitchers, high pitch counts often coincide with repeat meetings, and very long outings are rare. The estimates do not directly identify a causal fatigue curve or a short-rest penalty.
 
+## Catcher defense
+
+Run `pnpm audit:catchers` with the cached archives. The [audit](../apps/research/calibration/catcher-audit.ts) covers three questions.
+
+**Do ratings hold up?** Hide a tenth of all seasons at a time and rate catchers on the rest. Then compare each pitcher’s results with different catchers in the hidden seasons. A slope of one means the rating holds up in full. The new pitcher columns keep only pairs who did not work together in any other season.
+
+| Seasons   |  Strikeouts | New pitchers |       Walks | New pitchers | Wild pitches and passed balls | New pitchers |
+| --------- | ----------: | -----------: | ----------: | -----------: | ----------------------------: | -----------: |
+| 1890–1969 | 0.45 ± 0.08 |  0.64 ± 0.21 | 0.55 ± 0.05 |  0.57 ± 0.15 |                   0.94 ± 0.06 |  1.15 ± 0.18 |
+| 1970–1999 | 0.73 ± 0.07 |  0.95 ± 0.18 | 0.87 ± 0.05 |  1.08 ± 0.14 |                   0.97 ± 0.05 |  0.81 ± 0.15 |
+| 2000–2026 | 0.65 ± 0.05 |  0.58 ± 0.11 | 1.00 ± 0.05 |  1.11 ± 0.11 |                   1.02 ± 0.05 |  1.21 ± 0.11 |
+
+The ± values are standard errors. The game uses 0.45, 0.55 and 1 before 1970 and 0.70, 0.95 and 1 afterward.
+
+The audit also repeats the test with two simpler ways to judge a pitcher. The table shows how much squared error each one removes, in units of the expected noise. Higher is better.
+
+| Pitcher baseline    | Strikeouts | Walks | Wild pitches and passed balls |
+| ------------------- | ---------: | ----: | ----------------------------: |
+| Careers and seasons |        237 |   601 |                           788 |
+| Single seasons      |        215 |   516 |                           646 |
+| Careers only        |        177 |   555 |                           781 |
+
+Careers alone do worst on strikeouts because a pitcher’s own strikeout rate changes from year to year. The spreads in the model were chosen from 36 combinations on the same seasons. When they were chosen on even years and scored on odd years, or the reverse, the model still beat an earlier version that compared pitchers only within a season and shrank ratings afterward.
+
+**What does inexperience cost?** Each row pools catchers across all decades, relative to regulars working with the same pitchers. The last two columns compare runners caught with the league rate for the same decades.
+
+| Starts at catcher in the decade | Catchers | Strikeouts | Walks | Wild pitches and passed balls | Caught stealing | League |
+| ------------------------------- | -------: | ---------: | ----: | ----------------------------: | --------------: | -----: |
+| 80 or more                      |    1,270 |       0.0% |  0.0% |                          0.0% |           36.0% |  35.6% |
+| 20–79                           |      624 |      −0.2% | +1.2% |                        +10.7% |           32.9% |  36.7% |
+| Under 20                        |      864 |       0.0% | +4.4% |                        +24.0% |           28.5% |  37.3% |
+| Under a quarter of all starts   |      176 |      −2.2% | +2.5% |                        +19.8% |           28.1% |  34.2% |
+
+The last group takes priority, so its players do not appear in the other rows. Managers choose who catches, and most players with a few starts were trained catchers. Someone with no background there could do worse than these averages.
+
+**How much does the arm matter?** Rate pitchers and catchers on alternate seasons in a decade and predict the others. The catcher’s rating deserves a weight of 0.68 on log odds in 1910–99 and 0.71 from 2000 on. Crediting the starter with the whole game lowers these slightly. The game uses 0.75, up from an earlier setting of 0.15.
+
+### Catcher workload
+
+Run `pnpm audit:catchers --workload` to follow each catcher’s workload using the game’s rule. The audit compares games within a player’s season for anyone with at least 60 starts since 1901, and measures hitting against the league average on the same day.
+
+At the workload of a catcher who starts all 162 games, wOBA falls by 40 points (standard error 9) and the caught stealing rate falls by 7.6 percentage points (2.1) from an average of 36.9%. Center fielders on the same scale lose 17 points (3), so more than half of the drop is specific to catching. These figures extrapolate. The most starts at catcher in one season is 156, and managers rested catchers who were wearing down.
+
+The game’s throwing penalty follows the estimate. The hitting penalty is a balance setting of about 60 points in the 2020s at full workload, 1.5 times the estimate. At the measured size, 150 paired seasons showed no cost to leaving a backup off the roster, because a weak backup gave away as many runs as fatigue did.
+
+### Effect on seasons
+
+Both tables use the auto-filled 2020s Dodgers with Will Smith catching against single-season opponents. The first covers 225 seasons, with Austin Barnes as the backup or Cody Bellinger in his place.
+
+| Roster        |  Wins | Runs scored | Runs allowed | Smith’s OPS |
+| ------------- | ----: | ----------: | -----------: | ----------: |
+| With a backup | 104.8 |         901 |          636 |        .814 |
+| No backup     | 103.8 |         890 |          640 |        .750 |
+
+The second covers 150 seasons. It keeps the same bats and backup and replaces only Smith’s catching ratings.
+
+| Catching ratings        |  Wins | Runs scored | Runs allowed |
+| ----------------------- | ----: | ----------: | -----------: |
+| Smith’s own             | 104.6 |         902 |          638 |
+| Highest-rated regular’s | 107.2 |         900 |          611 |
+| Lowest-rated regular’s  | 103.6 |         903 |          650 |
+| Never caught before     | 102.3 |         904 |          665 |
+
+Differences from the first row of each table have standard errors of about half a win and three runs, so one-win gaps are suggestive on their own.
+
+In 25 seasons for each of seven eras, league scoring stayed within 0.02 runs per team game of the version that rated catchers one season at a time.
+
 ## Pull tendency and ground-ball singles
 
 This study is finished and its scripts have been removed. To find them, run `git log -- apps/research/calibration/shift-study.ts`.

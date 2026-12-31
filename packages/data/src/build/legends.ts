@@ -38,19 +38,26 @@ export function createFranchise(
       return true;
     });
   }
-  const hitters = pool
-    .filter((c) => c.role === "bat")
-    .slice(0, lineupSize + benchSize)
-    .map((c) => ({
-      name: c.name,
-      hand: c.hand,
-      pitchProfile: c.pitchProfile,
-      contrast: c.contrast,
-      share: c.share,
-      factors: rate(c, era),
-      tendencies: c.tendencies,
-      positions: positions[[decade, c.team, c.id].join("/")] ?? [],
-    }));
+  const catches = (c: Profile) =>
+    !!positions[[decade, c.team, c.id].join("/")]?.includes("C");
+  const batters = pool.filter((c) => c.role === "bat");
+  const chosen = batters.slice(0, lineupSize + benchSize);
+  // Catchers need days off, so give the last bench spot to a second one.
+  if (chosen.filter(catches).length === 1) {
+    const backup = batters.slice(chosen.length).find(catches);
+    const spot = chosen.findLastIndex((c) => !catches(c));
+    if (backup) chosen[spot] = backup;
+  }
+  const hitters = chosen.map((c) => ({
+    name: c.name,
+    hand: c.hand,
+    pitchProfile: c.pitchProfile,
+    contrast: c.contrast,
+    share: c.share,
+    factors: rate(c, era),
+    tendencies: c.tendencies,
+    positions: positions[[decade, c.team, c.id].join("/")] ?? [],
+  }));
   const lineup = hitters.slice(0, lineupSize),
     bench = hitters.slice(lineupSize);
   function staff(role: "sp" | "rp", count: number, skip: number[]) {

@@ -1,6 +1,13 @@
 /** Tools for reading Retrosheet archives, shared with the research scripts. */
 export { readSource } from "../build/source.ts";
 export { openArchive } from "./archives.ts";
+export {
+  type Battery,
+  type BatteryEvent,
+  catcherEffects,
+  type CatchingLogs,
+  readCatchingLogs,
+} from "./catching.ts";
 export { addTo, getOrAdd } from "./collections.ts";
 export { type CsvRow, readCsv, selectColumns } from "./csv.ts";
 export { round, sum } from "./numbers.ts";
@@ -21,6 +28,7 @@ export {
 export { readRunningSeason } from "./running-season.ts";
 export { poolTables } from "./running-tables.ts";
 export {
+  decadeOf,
   firstCompleteYear,
   firstYear,
   lastYear,

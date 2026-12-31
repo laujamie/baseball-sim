@@ -194,7 +194,9 @@ test("historical splits reconcile and both projected sides remain finite", async
     }
 });
 test("optimized orders share hitters, follow the opposing starter, and preserve individual totals on replay", async () => {
-  const { optimize, hittingOrder, cardStats } = await import("@eras/game");
+  const { optimize, hittingOrder, cardStats, catchingRuns } =
+    await import("@eras/game");
+  const { runsPerOPS } = await import("../src/stats/catching.ts");
   const g = restore(data, null);
   for (const era of windows)
     for (const code of codes) {
@@ -202,9 +204,11 @@ test("optimized orders share hitters, follow the opposing starter, and preserve 
       for (const side of ["L", "R"] as const) {
         const chosen = optimize(base, era, side);
         const total = (rows: typeof base) =>
-          rows
-            .slice(0, 9)
-            .reduce((s, p) => s + cardStats(p.c, era, false, side).OPS, 0);
+          rows.slice(0, 9).reduce((s, { pos, c }) => {
+            const glove = pos === "C" ? (catchingRuns(c, era) ?? 0) : 0;
+            const { OPS } = cardStats(c, era, false, side);
+            return s + OPS + glove / runsPerOPS;
+          }, 0);
         assert.ok(total(chosen) + 1e-9 >= total(base));
         assert.deepEqual(
           chosen.map((p) => cardKey(p.c)).sort(),
@@ -227,18 +231,17 @@ test("optimized orders share hitters, follow the opposing starter, and preserve 
     const expected = (opp.starterHand === "L" ? left : g.picks).filter(
       (p) => p.c.role === "bat",
     );
+    const hitters = g.picks.filter((p) => p.c.role === "bat");
+    const rows = us.battingOrder ?? hitters.map((_, row) => row);
     assert.deepEqual(
       us.hitters.map((h) => h.name),
-      expected.map((p) => p.c.name),
+      rows.map((row) => hitters[row].c.name),
     );
-    us.hitters.forEach(
-      (h, i) =>
-        (totals[
-          g.picks
-            .filter((p) => p.c.role === "bat")
-            .findIndex((p) => p.c === expected[i].c)
-        ] += h.PA),
-    );
+    // A day off for the catcher trades places with one or two other hitters.
+    const moved = expected.filter((p, i) => p.c !== hitters[rows[i]].c);
+    assert.ok(moved.length <= 3);
+    if (moved.length) assert.ok(moved.some(({ pos }) => pos === "C"));
+    us.hitters.forEach((h, i) => (totals[rows[i]] += h.PA));
   }
   assert.equal(seen.size, 2);
   assert.deepEqual(

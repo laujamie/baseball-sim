@@ -65,12 +65,27 @@ export type StealDefense = {
   caughtOdds: number;
   attemptRatio: number;
 };
+// Multipliers relative to an average catcher with the same pitchers. Passes are
+// wild pitches and passed balls. Starts count games begun at catcher.
+export type Receiving = {
+  K: number;
+  BB: number;
+  passes: number;
+  starts: number;
+};
+export type CatcherDefense = StealDefense & { receiving?: Receiving };
 export const neutralStealDefense = Object.freeze({
   caught: 0,
   attempts: 0,
   caughtOdds: 1,
   attemptRatio: 1,
 } satisfies StealDefense);
+export const neutralReceiving = Object.freeze({
+  K: 1,
+  BB: 1,
+  passes: 1,
+  starts: 0,
+} satisfies Receiving);
 
 export type Batter = Player & {
   positions?: string[];
@@ -80,7 +95,7 @@ export type Batter = Player & {
     stolen: number;
     attempts: number;
     stealOdds: number;
-    catcher?: StealDefense;
+    catcher?: CatcherDefense;
   };
 };
 export const neutralTendencies = Object.freeze({

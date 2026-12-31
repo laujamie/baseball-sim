@@ -38,6 +38,39 @@ test("catcher ratings use fielding records from the player's source decade", () 
   assert.ok(defense("Mike Piazza").caughtOdds < 1);
 });
 
+test("catchers from decades without play-by-play keep their throwing records", () => {
+  const catcher = (decade: number, name: string) =>
+    windows
+      .find((w) => w.d === decade)!
+      .pool.filter((c) => c.role === "bat")
+      .find((c) => c.name === name && c.positions.includes("C"))!.tendencies
+      .catcher!;
+  assert.ok(catcher(1970, "Johnny Bench").caughtOdds > 1.2);
+  assert.ok(catcher(1990, "Ivan Rodriguez").caughtOdds > 1.5);
+  for (const { pool } of windows)
+    for (const card of pool)
+      if (card.role === "bat" && card.positions.includes("C"))
+        assert.ok(card.tendencies.catcher?.receiving, card.name);
+});
+
+test("part-time catchers rate below regulars", () => {
+  const rated = windows
+    .find((w) => w.d === 2010)!
+    .pool.flatMap((c) =>
+      c.role === "bat" && c.positions.includes("C")
+        ? [c.tendencies.catcher!]
+        : [],
+    );
+  const average = (rows: typeof rated, field: "BB" | "passes") =>
+    rows.reduce((sum, r) => sum + r.receiving![field], 0) / rows.length;
+  const novices = rated.filter((r) => r.receiving!.starts < 20);
+  const regulars = rated.filter((r) => r.receiving!.starts > 300);
+  assert.ok(novices.length && regulars.length);
+  assert.ok(average(novices, "passes") > average(regulars, "passes") + 0.15);
+  assert.ok(average(novices, "BB") > average(regulars, "BB"));
+  assert.ok(novices.every((r) => r.caughtOdds < 0.9));
+});
+
 test("partial strikeout records do not make Brown a near-zero strikeout hitter", () => {
   for (const decade of [1930, 1940]) {
     const card = windows

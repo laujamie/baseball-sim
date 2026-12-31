@@ -6,6 +6,7 @@ import {
   rotationSize,
   neutralPlatoon,
   type Batter,
+  type CatcherDefense,
   type Player,
   type Rates,
   type Platoon,
@@ -48,6 +49,18 @@ function checkStealDefense(name: string, defense: StealDefense) {
     throw Error("Invalid steal defense for " + name);
 }
 
+function checkCatcher(name: string, defense: CatcherDefense) {
+  checkStealDefense(name, defense);
+  if (!defense.receiving) return;
+  const { K, BB, passes, starts } = defense.receiving;
+  if (
+    ![K, BB, passes].every((n) => Number.isFinite(n) && n > 0) ||
+    !Number.isInteger(starts) ||
+    starts < 0
+  )
+    throw Error("Invalid receiving ratings for " + name);
+}
+
 function checkTendencies(name: string, ratings: Batter["tendencies"]) {
   if (
     !Number.isFinite(ratings?.steal) ||
@@ -59,7 +72,7 @@ function checkTendencies(name: string, ratings: Batter["tendencies"]) {
     !validAttempts(ratings.stolen, ratings.attempts)
   )
     throw Error("Invalid tendencies for " + name);
-  if (ratings.catcher !== undefined) checkStealDefense(name, ratings.catcher);
+  if (ratings.catcher !== undefined) checkCatcher(name, ratings.catcher);
 }
 
 // Source rows acquire platoon ratings before event factors are projected.

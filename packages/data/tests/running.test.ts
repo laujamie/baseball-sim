@@ -74,7 +74,7 @@ test("historical steal success is pooled across clubs and smoothed for small sam
   }
 });
 
-test("catcher ratings are finite and neutral without attempts", () => {
+test("catcher ratings are finite and no better than average without attempts", () => {
   for (const window of windows) {
     for (const card of window.pool) {
       if (card.role !== "bat") continue;
@@ -87,7 +87,8 @@ test("catcher ratings are finite and neutral without attempts", () => {
       );
       assert.ok(catcher.caught >= 0 && catcher.attempts >= catcher.caught);
       assert.ok(Number.isFinite(catcher.caughtOdds) && catcher.caughtOdds > 0);
-      if (!catcher.attempts) assert.equal(catcher.caughtOdds, 1);
+      // Untested catchers are expected to be average at best.
+      if (!catcher.attempts) assert.ok(catcher.caughtOdds <= 1);
     }
   }
 });

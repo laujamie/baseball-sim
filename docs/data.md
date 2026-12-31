@@ -21,7 +21,7 @@ A recorded zero counts as an observation. A blank removes the game from that sta
 
 League rates divide each event by its own recorded opportunities. The projected sacrifice-fly share pools reported appearances across the decade. Historical cards keep the original totals and display a dash for a statistic that depends on incomplete fields. Handedness splits still use their own play-by-play sample.
 
-The December 2026 release predates these coverage counts. The build verifies the order, identities and workloads of its annual lines before applying [supplemental coverage](../packages/data/src/build/box-scores.json.gz) for 1895–1959. Regenerate it with `node packages/data/src/import/coverage.ts` from the verified Retrosheet archives. Fresh imports include coverage directly. The supplement stays on the build machine.
+The December 2026 releases predate these coverage counts. The build verifies the order, identities and workloads of its annual lines before applying [supplemental coverage](../packages/data/src/build/box-scores.json.gz) for 1895–1959. Regenerate it with `node packages/data/src/import/coverage.ts` from the verified Retrosheet archives. Fresh imports include coverage directly. The supplement stays on the build machine.
 
 The [calendar importer](../packages/data/src/import/calendar.ts) runs with the main import. Each regular-season home record supplies one fixture, including both games of doubleheaders. League championship and World Series records supply historical hosting information.
 
@@ -101,14 +101,24 @@ The import pools SB and CS across all teams in a player's source decade. The suc
 
 ## Catcher defense
 
-The importer pools Retrosheet fielding rows at catcher (position 2) across clubs in each source decade. The historical rate is caught stealing divided by stolen bases allowed plus caught stealing. The engine adds 60 league-average attempts to moderate small samples because pitchers also influence these outcomes. Missing catcher assignments and zero attempts give a neutral multiplier for success.
+Run `pnpm data:catching` to regenerate `data/retrosheet/catching.json` after changing the model or importing new data. The [importer](../packages/data/src/import/catcher-ratings.ts) reads the consolidated team and pitching logs. They name the starting catcher for every season, so one method covers all eras. The starter gets credit for the whole game, including innings caught by a replacement.
+
+For strikeouts, unintentional walks, and wild pitches plus passed balls, the importer compares how the same pitchers did with different catchers. It fits one regression across all seasons. Each result combines the pitcher’s career level, how far that season strayed from it, and the catcher. Rates are relative to the league that year, and batters who reached base without a homer stand in for opportunities to advance on a wild pitch.
+
+A comparison within one season counts most. When a pitcher worked with one catcher one year and another the next, the comparison still counts, with less weight because the pitcher may have changed too. A pitcher who only ever threw to one catcher says little about that catcher. The regression does not adjust for age, ballpark or a change of clubs.
+
+Catchers get a separate rating in each decade. The [model](../packages/data/src/ratings/catching.ts) sets how much careers, seasons and catchers typically vary, and small samples lean toward an expected rating. The result is then scaled by the [share that holds up](calibration.md#catcher-defense) in other seasons. Home runs and hits on balls in play did not repeat from one sample to another, so catchers do not affect them.
+
+The expected rating depends on experience. Players with few starts at catcher allowed more wild pitches and walks and caught fewer runners. Players who spent most of their time at other positions did worse still. Small samples lean toward those averages instead of the league’s. A player eligible at catcher without a single start gets the lowest expectation.
+
+Caught stealing uses Retrosheet fielding rows at catcher where available. The 1960s through 1990s include seasons that list only starters, so the whole decade credits the starting catcher with the club’s steals and runners caught. The 1890s have no caught stealing records and use the expected rating. The rate adds 60 attempts at the expected rate to moderate small samples.
 
 ## Three-factor steal success
 
-The engine uses the active pitcher’s Retrosheet `p_cs` and `p_sb` across all clubs and pitching roles in the source decade. It adds 20 league-average attempts before calculating relative caught-stealing odds. For each base and game situation the engine multiplies historical steal odds by `runnerOdds^0.35 / (pitcherCaughtOdds^0.50 × catcherCaughtOdds^0.15)`. The exponents are design weights on log odds. They rank equally sized changes in each rating and do not represent estimated shares of responsibility. Missing ratings contribute a multiplier of one. These caught-stealing ratings only affect success.
+The engine uses the active pitcher’s Retrosheet `p_cs` and `p_sb` across all clubs and pitching roles in the source decade. It adds 20 league-average attempts before calculating relative caught-stealing odds. For each base and game situation the engine multiplies historical steal odds by `runnerOdds^0.35 / (pitcherCaughtOdds^0.50 × catcherCaughtOdds^0.75)`. The catcher’s exponent is [fitted](calibration.md#catcher-defense). The other two are design weights. Missing ratings contribute a multiplier of one. These caught-stealing ratings only affect success.
 
 ## Steal attempts against the defense
 
-The importer compares the number of steal attempts against each pitcher and catcher with the expected count for the same opportunities. The importer counts regular-season plays with runners on base that finish a plate appearance or include a steal attempt. It counts each stolen base or caught stealing, including multiple runners on a play. For each season, it groups plays by occupied bases and outs, then credits the active pitcher and catcher with the league average attempts for each opportunity. Ratings pool all clubs in a source decade and use `(actual + 20) / (expected + 20)` to stabilize small samples.
+The importer compares the number of steal attempts against each pitcher and catcher with the expected count for the same opportunities. The importer counts regular-season plays with runners on base that finish a plate appearance or include a steal attempt. It counts each stolen base or caught stealing, including multiple runners on a play. For each season, it groups plays by occupied bases and outs, then credits the active pitcher and catcher with the league average attempts for each opportunity. For catchers in the 1960s through 1990s it uses batters who reached base without a homer as the opportunities. Ratings pool all clubs in a source decade and use `(actual + 20) / (expected + 20)` to stabilize small samples.
 
 Because the same play counts for both defenders, the simulation blends their ratings using `(pitcherRatio² × catcherRatio)^(1/3)`. This gives the pitcher twice the weight on the log scale. The result multiplies the existing attempt weights for both steals and caught stealing. Missing ratings are neutral. These historical rates also reflect teammates and opponents.

@@ -5,6 +5,7 @@ import {
   type DraftMode,
   type Card,
   cardStats,
+  catchingRuns,
   type Slot,
   type Setup,
   type Data,
@@ -35,6 +36,7 @@ function usePlayerPool(
   historical: boolean,
   side: "L" | "R" | undefined,
   pending: boolean,
+  detailed: ReadonlySet<number>,
 ) {
   "use memo";
   let cards: Card[] = [];
@@ -43,6 +45,7 @@ function usePlayerPool(
   return cards.map((c) => ({
     c,
     values: pending ? {} : cardStats(c, era, historical, side),
+    glove: detailed.has(c.source) ? catchingRuns(c, era) : undefined,
     text: playerSearchText(c),
   }));
 }
@@ -78,6 +81,7 @@ export function useExplorer(
     historical,
     side,
     pending,
+    detailed,
   );
   const hitters = pool.some(({ c }) => c.role === "bat");
   const pitchers = pool.some(({ c }) => c.role !== "bat");

@@ -23,6 +23,7 @@ const stealFrom = new Map([
   ["sbh", 2],
   ["csh", 2],
 ]);
+const passes = new Set(["wp", "pb"]);
 const runValue = 10;
 const outCost = 4;
 function progress(entry: Entry) {
@@ -59,6 +60,7 @@ type Table = {
   byBase: number[];
   successful: number[];
   bunts: number;
+  passes: number;
 };
 
 // Adjust attempt frequencies first. Both safe and caught outcomes for a
@@ -89,8 +91,10 @@ function attemptWeights(
     }
   }
   const extraBunts = table.bunts * (bunt - 1);
-  const total = table.total + extraSteals + extraBunts;
-  return { total, bunt, steal, stealByBase };
+  const pass = situation?.catcherPasses ?? 1;
+  const extraPasses = table.passes * (pass - 1);
+  const total = table.total + extraSteals + extraBunts + extraPasses;
+  return { total, bunt, steal, stealByBase, pass };
 }
 
 // Redistribute attempts between safe and caught without changing their total.
@@ -115,6 +119,7 @@ function entryWeight(
   const [count, , , , , tag] = row;
   if (tag === undefined) return count;
   if (tag === "sh") return count * weights.bunt;
+  if (passes.has(tag)) return count * weights.pass;
   const from = stealFrom.get(tag);
   if (from === undefined) return count;
 
@@ -135,7 +140,8 @@ export function runnerRules(data: TransitionData): Rules {
     const byBase = [0, 0, 0];
     const successful = [0, 0, 0];
     let steals = 0,
-      bunts = 0;
+      bunts = 0,
+      passed = 0;
     for (const row of entries) {
       if (row.length === 1) continue;
       const [count, , , , , tag] = row;
@@ -146,6 +152,7 @@ export function runnerRules(data: TransitionData): Rules {
         if (tag.startsWith("sb")) successful[from] += count;
       }
       if (tag === "sh") bunts += count;
+      if (passes.has(tag)) passed += count;
     }
     // Parse the state once instead of building a string key for every play.
     const [state, event] = key.split(":");
@@ -157,6 +164,7 @@ export function runnerRules(data: TransitionData): Rules {
       byBase,
       successful,
       bunts,
+      passes: passed,
       total: entries.reduce((s, e) => s + e[0], 0),
     };
   }
@@ -167,7 +175,7 @@ export function runnerRules(data: TransitionData): Rules {
       const table = tables.get(event)?.[state];
       if (!table) return;
       const weights =
-        table.steals || table.bunts
+        table.steals || table.bunts || table.passes
           ? attemptWeights(table, bases, outs, batter.slot, tactics, situation)
           : undefined;
       let roll = random() * (weights?.total ?? table.total);
