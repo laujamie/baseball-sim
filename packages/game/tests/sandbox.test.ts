@@ -200,3 +200,25 @@ test("manager choices persist and replay the same season", () => {
     /Invalid manager/,
   );
 });
+
+test("partial box scores hide only affected historical metrics", () => {
+  const hitter = now.pool.find((c) => c.role === "bat")!;
+  const partial = {
+    ...hitter,
+    scorebook: { ...hitter.scorebook, incomplete: ["SF"] },
+  };
+  const stats = cardStats(partial, now, true);
+  assert.equal(stats.OPS, undefined);
+  assert.equal(stats.OBP, undefined);
+  assert.ok(stats.AVG > 0 && stats.SLG > 0);
+  assert.deepEqual(cardStats(partial, now), cardStats(hitter, now));
+  const arm = now.pool.find((c) => c.role === "sp")!;
+  const pitching = cardStats(
+    { ...arm, scorebook: { ...arm.scorebook, incomplete: ["HR"] } },
+    now,
+    true,
+  );
+  assert.equal(pitching.FIP, undefined);
+  assert.equal(pitching["HR/9"], undefined);
+  assert.ok(pitching.WHIP > 0);
+});

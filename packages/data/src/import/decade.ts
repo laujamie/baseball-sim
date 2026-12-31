@@ -66,12 +66,17 @@ export function buildDecade(decade: number, seasons: Season[]): DecadeFile {
         stats.hits + stats.doubles + 2 * stats.triples + 3 * stats.homers,
       ],
     });
+    const incomplete = incompleteStats(stats, role);
     scorebook[[team, id, role].join("/")] = {
+      ...(incomplete.length && { incomplete }),
       ab: stats.atBats,
       sf: stats.sacrificeFlies,
       hbp: stats.hitByPitch,
       outs: stats.outs,
-      er: stats.unclassifiedRuns ? null : stats.earnedRuns,
+      er:
+        stats.unclassifiedRuns || stats.unknownRunGames
+          ? null
+          : stats.earnedRuns,
     };
   }
   for (const [key, names] of Object.entries(positions))
@@ -87,6 +92,24 @@ export function buildDecade(decade: number, seasons: Season[]): DecadeFile {
     cards,
     positions,
   };
+}
+
+function incompleteStats(s: PlayerStats, role: PlayerRole) {
+  const fields: Record<string, number> = {
+    H: s.hitPA,
+    BB: s.walkPA,
+    HR: s.homerPA,
+    HBP: s.hbpPA,
+  };
+  if (role === "bat")
+    Object.assign(fields, {
+      AB: s.abPA,
+      SF: s.flyPA,
+      "2B": s.doublePA,
+      "3B": s.triplePA,
+    });
+  else fields.K = s.trackedStrikeoutPA;
+  return Object.keys(fields).filter((key) => fields[key] < s.pa);
 }
 
 type Career = {
@@ -158,6 +181,24 @@ function annualLine(
   { player, stats, role, ...stint }: SeasonStint,
   ratings: RunningRatings,
 ): AnnualLine {
+  const {
+    walkPA,
+    hbpPA,
+    homerPA,
+    hitPA,
+    doublePA,
+    triplePA,
+    balls,
+    missingK,
+    inPlayHits,
+    doubleChances,
+    knownDoubles,
+    tripleChances,
+    knownTriples,
+  } = stats;
+  const partial = [walkPA, hbpPA, homerPA, hitPA, doublePA, triplePA].some(
+    (n) => n < stats.pa,
+  );
   const usage =
     role === "bat"
       ? { role, tendencies: ratings.tendencies(player) }
@@ -176,6 +217,20 @@ function annualLine(
     splits: stint.splits,
     K: stats.strikeouts,
     trackedStrikeoutPA: stats.trackedStrikeoutPA,
+    ...(partial && {
+      coverage: {
+        walkPA,
+        hbpPA,
+        homerPA,
+        balls,
+        missingK,
+        inPlayHits,
+        doubleChances,
+        knownDoubles,
+        tripleChances,
+        knownTriples,
+      },
+    }),
     BB: stats.walks,
     HBP: stats.hitByPitch,
     HR: stats.homers,
@@ -239,9 +294,9 @@ class RunningRatings {
     const { league, stealSuccess } = this;
     const runner = this.runners.get(player)!;
     const expectedAttempts =
-      (timesOnFirstToThird(runner) * league.stealAttempts) /
-      timesOnFirstToThird(league);
-    const expectedBunts = (runner.pa * league.sacrificeBunts) / league.pa;
+      (runner.stealChances * league.stealAttempts) / (league.stealChances || 1);
+    const expectedBunts =
+      (runner.buntPA * league.sacrificeBunts) / (league.buntPA || 1);
     const success =
       (runner.trackedSteals + priorAttempts * stealSuccess) /
       (runner.trackedAttempts + priorAttempts);
@@ -261,11 +316,6 @@ class RunningRatings {
       ),
     };
   }
-}
-
-/** Times reaching base without a home run, as chances to steal. */
-function timesOnFirstToThird(stats: PlayerStats) {
-  return stats.hits - stats.homers + stats.walks + stats.hitByPitch;
 }
 
 function odds(rate: number) {

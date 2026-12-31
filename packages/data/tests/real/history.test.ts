@@ -50,3 +50,34 @@ test("partial strikeout records do not make Brown a near-zero strikeout hitter",
     assert.ok(card.factors.K > 0.5);
   }
 });
+
+test("both Brown cards use the exact recorded opportunities", () => {
+  for (const [decade, pa, tracked, walks, homers] of [
+    [1930, 586, 30, 576, 567],
+    [1940, 1133, 105, 1115, 1112],
+  ]) {
+    const rows = history.filter(
+      (r) =>
+        r.name === "Willard Brown" &&
+        r.team === "KCM" &&
+        r.role === "bat" &&
+        Math.floor(r.year / 10) * 10 === decade,
+    );
+    assert.equal(
+      rows.reduce((n, r) => n + r.pa, 0),
+      pa,
+    );
+    assert.equal(
+      rows.reduce((n, r) => n + r.trackedStrikeoutPA!, 0),
+      tracked,
+    );
+    assert.equal(
+      rows.reduce((n, r) => n + (r.coverage?.walkPA ?? r.pa), 0),
+      walks,
+    );
+    assert.equal(
+      rows.reduce((n, r) => n + (r.coverage?.homerPA ?? r.pa), 0),
+      homers,
+    );
+  }
+});

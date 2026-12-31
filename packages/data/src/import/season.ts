@@ -122,7 +122,7 @@ function describeStints(
   });
 }
 
-function leagueTotals(
+export function leagueTotals(
   { year, games }: SeasonTables,
   plays: PlayTotals,
   players: PlayerStint[],
@@ -141,12 +141,13 @@ function leagueTotals(
   return {
     games: games.size,
     pa: batting.pa,
-    ab: batting.atBats,
+    ab: batting.atBats * (batting.pa / batting.abPA),
+    flyPA: batting.flyPA,
     sf: batting.sacrificeFlies,
     outs: pitching.outs,
     // Estimate only the league FIP baseline, never a player's ERA.
     er: pitching.earnedRuns + earnedShare * pitching.unclassifiedRuns,
-    runs: batting.runs,
+    runs: batting.runs * (batting.pa / batting.runPA),
     era: eventRates(year, batting, plays.outTypes),
   };
 }
@@ -181,21 +182,27 @@ function eventRates(
   batting: PlayerStats,
   outTypes: PlayTotals["outTypes"],
 ): Rates {
-  const { pa, homers, doubles, triples } = batting;
-  const reached = batting.walks + batting.hitByPitch + batting.hits;
-  const otherOuts = pa - batting.strikeouts - reached;
+  const { pa } = batting;
+  const K = batting.strikeouts / batting.trackedStrikeoutPA;
+  const BB = batting.walks / batting.walkPA;
+  const HBP = batting.hitByPitch / batting.hbpPA;
+  const HR = batting.homers / batting.homerPA;
+  const doubles = batting.doubles / batting.doublePA;
+  const triples = batting.triples / batting.triplePA;
+  const hits = batting.hits / batting.hitPA;
+  const otherOuts = 1 - K - BB - HBP - hits;
   const shares = outShares(year, pa, outTypes);
   return {
-    K: batting.strikeouts / pa,
-    BB: batting.walks / pa,
-    HBP: batting.hitByPitch / pa,
-    HR: homers / pa,
-    "1B": (batting.hits - homers - doubles - triples) / pa,
-    "2B": doubles / pa,
-    "3B": triples / pa,
-    GO: (otherOuts * shares.ground) / pa,
-    FO: (otherOuts * shares.fly) / pa,
-    LO: (otherOuts * shares.line) / pa,
+    K,
+    BB,
+    HBP,
+    HR,
+    "1B": hits - HR - doubles - triples,
+    "2B": doubles,
+    "3B": triples,
+    GO: otherOuts * shares.ground,
+    FO: otherOuts * shares.fly,
+    LO: otherOuts * shares.line,
   };
 }
 

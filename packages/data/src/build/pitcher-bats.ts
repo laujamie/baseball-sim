@@ -1,6 +1,6 @@
 import { neutralTendencies, type Batter, type Rates } from "@eras/engine";
 import type { AnnualLine } from "../ratings/inputs.ts";
-import { playerFactors } from "../ratings/regression.ts";
+import { opportunities, playerFactors } from "../ratings/regression.ts";
 
 // Pitchers rarely reach the hitter-card thresholds. Regress their batting
 // lines toward other pitchers from the era, excluding regular position players.
@@ -27,8 +27,17 @@ export function pitcherBats(
     if ((faced.get(row.year + "/" + row.id) ?? 0) < row.pa || row.pa >= 200)
       continue;
     const total = sample.get(row.year);
-    if (!total) sample.set(row.year, { ...row });
-    else
+    if (!total)
+      sample.set(row.year, {
+        ...row,
+        trackedStrikeoutPA: row.trackedStrikeoutPA ?? row.pa,
+        coverage: { ...opportunities(row) },
+      });
+    else {
+      const counts = opportunities(row);
+      for (const key of Object.keys(counts) as (keyof typeof counts)[])
+        total.coverage![key] += counts[key];
+      total.trackedStrikeoutPA! += row.trackedStrikeoutPA ?? row.pa;
       for (const key of [
         "pa",
         "K",
@@ -40,6 +49,7 @@ export function pitcherBats(
         "triples",
       ] as const)
         total[key] += row[key];
+    }
   }
   const prior = [...sample.values()];
   const average = playerFactors(prior, [], annual, era);

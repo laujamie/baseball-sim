@@ -18,6 +18,7 @@ export { parseGameData } from "./ratings/validate.ts";
 export { teams, cardTeam } from "./teams.ts";
 export { playerSearchText, normalizeSearch } from "./search.ts";
 export type Scorebook = {
+  incomplete?: string[];
   ab: number;
   sf: number;
   hbp: number;
