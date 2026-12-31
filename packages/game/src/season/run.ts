@@ -120,7 +120,14 @@ export function season(
       const opponent = managers.get(name);
       if (opponent) {
         const card = opponent.prepare(day, club.history, postseason, dh);
-        return manage({ ...card, name }, club.history, day, drawSeed(random));
+        return manage(
+          { ...card, name },
+          club.history,
+          day,
+          drawSeed(random),
+          undefined,
+          { year, postseason },
+        );
       }
       let starter = club.next++ % rotationSize;
       if (postseason) {
@@ -140,6 +147,7 @@ export function season(
         day,
         drawSeed(random),
         name === team ? managerId : undefined,
+        { year, postseason },
       );
     });
     const userSide = [away, home].indexOf(team);

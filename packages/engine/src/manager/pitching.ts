@@ -22,10 +22,10 @@ export type History = Map<
 >;
 
 const starter = {
-  workloadAdjustment: 4,
-  variation: 23,
+  variation: 16,
   earlyHookAfterPitches: 46,
   runLimit: 5,
+  playoffRunLimit: 4,
   protectedInnings: 5,
   pitchesForAnotherInning: 15,
   runnersInTrouble: 2,
@@ -94,14 +94,16 @@ function keepStarter(
   limit: number,
   pressure: boolean,
   runners: number,
+  postseason: boolean,
 ) {
   const pitches = pitchesThrown(line);
   if (pitches >= limit) return false;
+  if (line.R >= (postseason ? starter.playoffRunLimit : starter.runLimit))
+    return false;
+  if (postseason && line.R >= 3 && runners >= starter.runnersInTrouble)
+    return false;
   if (pitches < starter.earlyHookAfterPitches) return true;
-  return (
-    line.R < starter.runLimit &&
-    !(pressure && runners >= starter.runnersInTrouble)
-  );
+  return !(pressure && runners >= starter.runnersInTrouble);
 }
 
 function keepReliever(
@@ -152,15 +154,25 @@ export function preparePitching(
   day: number,
   seed: number,
   starterAdjustment: number,
+  { year, postseason } = { year: 2020, postseason: false },
 ) {
   const random = seeded(seed);
   // Manager career adjustments are recorded in batters per start.
   const managerPitches = starterAdjustment * pitchesPerBatter;
+  // The season sets the ceiling even for a workhorse drafted from another era.
+  let ceiling = 130;
+  if (year >= 1980) ceiling = 120;
+  if (year >= 2010) ceiling = 112;
   const expectedPitches =
-    card.starter.pitchesPerGame + starter.workloadAdjustment + managerPitches;
+    Math.min(card.starter.pitchesPerGame, ceiling - 10) +
+    managerPitches -
+    (postseason ? 6 : 0);
   // Two draws make small deviations more likely than extreme ones.
   const variation = starter.variation * (random() + random() - 1);
-  const limit = Math.max(1, Math.round(expectedPitches + variation));
+  const limit = Math.max(
+    1,
+    Math.min(ceiling, Math.round(expectedPitches + variation)),
+  );
   const pool = card.bullpen
     .map((p, i) => {
       const fatigue = fatiguePenalty(history.get(p.id), day);
@@ -182,7 +194,13 @@ export function preparePitching(
   function protectStarter(line: Decision["lines"][number]) {
     return (
       line.outs < starter.protectedInnings * outsPerInning &&
-      keepStarter(line, limit - starter.pitchesForAnotherInning, false, 0)
+      keepStarter(
+        line,
+        limit - starter.pitchesForAnotherInning,
+        false,
+        0,
+        postseason,
+      )
     );
   }
   function selectPitcher(decision: Decision) {
@@ -197,7 +215,13 @@ export function preparePitching(
       Math.abs(lead) <= leverage.closeMargin + runners;
     const keep =
       current === 0
-        ? keepStarter(line, limit, pressure, runners)
+        ? keepStarter(
+            line,
+            limit - (finishedInning ? 8 : 0),
+            pressure,
+            runners,
+            postseason,
+          )
         : keepReliever(line, staff[current], pressure, finishedInning);
     // Before 2020 a short reliever can hand off a bad platoon matchup
     // in a close game. Only spend a fresh arm if it reverses the split.

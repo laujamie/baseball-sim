@@ -276,3 +276,62 @@ test("only the old rule allows a one-batter specialist swap in a close inning", 
   assert.equal(choice(1, -1), current);
   assert.equal(choice(1, 1, 7), current);
 });
+
+test("playoff trouble can end a start before 46 pitches", () => {
+  function keep(postseason: boolean, R: number, runners = 0) {
+    const { team } = manage(
+      { name: "Test", lineup: [], starter: pitcher(1), bullpen: [pitcher(2)] },
+      new Map(),
+      1,
+      42,
+      undefined,
+      { year: 2024, postseason },
+    );
+    return (
+      team.selectPitcher!({
+        ...ninth,
+        inning: 2,
+        runners,
+        lines: [{ ...unused, BF: 8, pitches: 30, R }, unused],
+      }) === 0
+    );
+  }
+  assert.ok(keep(false, 4));
+  assert.ok(!keep(false, 5));
+  assert.ok(!keep(true, 4));
+  assert.ok(keep(true, 3, 1));
+  assert.ok(!keep(true, 3, 2));
+});
+
+test("even historical workhorses respect season ceilings and reserve pitches between innings", () => {
+  function hook(year: number, postseason = false, outs = 1) {
+    const { team } = manage(
+      {
+        name: "Test",
+        lineup: [],
+        starter: { ...pitcher(1), pitchesPerGame: 155 },
+        bullpen: [pitcher(2)],
+      },
+      new Map(),
+      1,
+      42,
+      undefined,
+      { year, postseason },
+    );
+    for (let pitches = 60; pitches < 160; pitches++)
+      if (
+        team.selectPitcher!({
+          ...ninth,
+          outs,
+          lines: [{ ...unused, BF: 25, outs: 18, pitches }, unused],
+        })
+      )
+        return pitches;
+    throw Error("starter never pulled");
+  }
+  assert.ok(hook(2024) <= 112);
+  assert.ok(hook(1950) > hook(1995));
+  assert.ok(hook(1995) > hook(2024));
+  assert.ok(hook(2024, true) < hook(2024));
+  assert.equal(hook(2024, false, 0), hook(2024) - 8);
+});

@@ -17,6 +17,7 @@ export function manage(
   day: number,
   seed: number,
   manager: Manager = "balanced",
+  context?: { year: number; postseason: boolean },
 ) {
   const profile = managers[manager];
   const { staff, selectPitcher, protectStarter, finish } = preparePitching(
@@ -25,6 +26,7 @@ export function manage(
     day,
     seed,
     profile.starterAdjustment,
+    context,
   );
   const team: Team = {
     name: card.name,
