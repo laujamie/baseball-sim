@@ -6,6 +6,7 @@ import type { Rates } from "@eras/engine";
 export type Slot = {
   name: string;
   pa: number;
+  pitches: number;
   events: Pick<Rates, "K" | "BB" | "HBP" | "HR" | "1B" | "2B" | "3B">;
   g: number;
   sv: number;
@@ -39,9 +40,10 @@ export function blendSlots(
   const unit = players[0].role === "bat" ? "pa" : "games";
   const width = sum(players.map((player) => player[unit])) / size;
   const ordered = players.toSorted((a, b) => b[unit] - a[unit]);
-  const slots = Array.from({ length: size }, () =>
-    Object.fromEntries(totals.map((field) => [field, 0])),
-  ) as Record<(typeof totals)[number], number>[];
+  const slots = Array.from({ length: size }, () => ({
+    ...Object.fromEntries(totals.map((field) => [field, 0])),
+    pitches: 0,
+  })) as Record<(typeof totals)[number] | "pitches", number>[];
   const shares: { overlap: number; slot: number; name: string }[] = [];
   let start = 0;
   for (const player of ordered) {
@@ -51,6 +53,8 @@ export function blendSlots(
         Math.min(end, (slot + 1) * width) - Math.max(start, slot * width);
       if (overlap <= 0) return;
       shares.push({ overlap, slot, name: player.name });
+      if (player.role !== "bat")
+        total.pitches += (player.pitches * overlap) / player[unit];
       for (const field of totals)
         total[field] += (player[field] * overlap) / player[unit];
     });
@@ -86,6 +90,7 @@ export function blendSlots(
     return {
       name,
       pa: total.pa,
+      pitches: total.pitches,
       events,
       g: total.games,
       sv: total.saves,

@@ -1,3 +1,4 @@
+import hooks from "./hooks.json" with { type: "json" };
 import {
   pitchesThrown,
   heavyReliefPitches,
@@ -8,7 +9,8 @@ import { regulationInnings, outsPerInning, bullpenSize } from "../rules.ts";
 import { seeded } from "../random.ts";
 import { offense } from "./offense.ts";
 import { matchup, platoonAdvantage } from "../matchup.ts";
-import type { Pitcher, Decision } from "../model.ts";
+import { runnersOnBase } from "../baserunning.ts";
+import type { Pitcher, Decision, BattingDecision } from "../model.ts";
 export type Staff = Pitcher & {
   id: number;
   quality: number;
@@ -28,6 +30,7 @@ const starter = {
   playoffRunLimit: 4,
   protectedInnings: 5,
   pitchesForAnotherInning: 15,
+  inningReserve: 8,
   runnersInTrouble: 2,
 };
 const relief = {
@@ -148,25 +151,41 @@ function lineupAdvantage(pitcher: Staff, { era, upcoming }: Decision) {
   return advantage;
 }
 
+type Hook = { ceiling: number; allowance: number; reduction: number };
+export type PitchingContext = {
+  year: number;
+  postseason: boolean;
+  // Calibration runs can evaluate a candidate before publishing the table.
+  hook?: Hook;
+};
+
+const byYear: Record<number, Hook> = hooks;
+const years = Object.keys(byYear).map(Number);
+function seasonHook(year: number) {
+  const season = Math.max(years[0], Math.min(year, years[years.length - 1]));
+  return byYear[season];
+}
+
 export function preparePitching(
   card: { starter: Staff; bullpen: Staff[] },
   history: History,
   day: number,
   seed: number,
   starterAdjustment: number,
-  { year, postseason } = { year: 2020, postseason: false },
+  { year, postseason, hook = seasonHook(year) }: PitchingContext = {
+    year: 2020,
+    postseason: false,
+  },
 ) {
   const random = seeded(seed);
   // Manager career adjustments are recorded in batters per start.
   const managerPitches = starterAdjustment * pitchesPerBatter;
   // The season sets the ceiling even for a workhorse drafted from another era.
-  let ceiling = 130;
-  if (year >= 1980) ceiling = 120;
-  if (year >= 2010) ceiling = 112;
+  const { ceiling, allowance, reduction } = hook;
   const expectedPitches =
-    Math.min(card.starter.pitchesPerGame, ceiling - 10) +
+    Math.min(card.starter.pitchesPerGame + allowance, ceiling) +
     managerPitches -
-    (postseason ? 6 : 0);
+    (postseason ? reduction : 0);
   // Two draws make small deviations more likely than extreme ones.
   const variation = starter.variation * (random() + random() - 1);
   const limit = Math.max(
@@ -189,19 +208,28 @@ export function preparePitching(
     ...pitcher,
     carryoverPitches: carryoverPitches(history.get(pitcher.id), day),
   }));
-  // Pinch hitting also ends the start. Save the bullpen early if the
-  // starter would stay in with another inning's worth of pitches.
-  function protectStarter(line: Decision["lines"][number]) {
-    return (
-      line.outs < starter.protectedInnings * outsPerInning &&
-      keepStarter(
-        line,
-        limit - starter.pitchesForAnotherInning,
-        false,
-        0,
-        postseason,
-      )
-    );
+  // A pinch hitter ends the start. After five innings, weigh the rally
+  // against the same pitch reserve used to send him out for another inning.
+  function protectStarter({
+    battingStarter: line,
+    inning,
+    lead,
+    bases,
+  }: BattingDecision) {
+    if (!line) return false;
+    const early = line.outs < starter.protectedInnings * outsPerInning;
+    if (!early) {
+      const rally =
+        lead <= 0 &&
+        -lead <= runnersOnBase(bases) + 1 &&
+        !!(bases[1] || bases[2]);
+      const late = inning >= leverage.lateInning && lead <= 0;
+      if (postseason || rally || late) return false;
+    }
+    const reserve = early
+      ? starter.pitchesForAnotherInning
+      : starter.inningReserve;
+    return keepStarter(line, limit - reserve, false, 0, postseason);
   }
   function selectPitcher(decision: Decision) {
     const { inning, outs, runners, current, lines, lead } = decision;
@@ -217,7 +245,7 @@ export function preparePitching(
       current === 0
         ? keepStarter(
             line,
-            limit - (finishedInning ? 8 : 0),
+            limit - (finishedInning ? starter.inningReserve : 0),
             pressure,
             runners,
             postseason,

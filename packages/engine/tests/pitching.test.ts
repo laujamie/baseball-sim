@@ -1,4 +1,5 @@
 import test from "node:test";
+import hooks from "../src/manager/hooks.json" with { type: "json" };
 import { era } from "./fixtures.ts";
 import assert from "node:assert/strict";
 import {
@@ -63,6 +64,31 @@ test("pinch hitting accounts for the innings a starter can still pitch", () => {
   const line = { ...unused, BF: 10, pitches: 40, outs: 6, R: 1 };
   const choose = (battingStarter?: typeof line) =>
     team.selectBatter!({ ...rally, battingStarter });
+  const quiet: BattingDecision = {
+    ...rally,
+    inning: 6,
+    lead: 0,
+    bases: [null, null, null],
+    battingStarter: { ...line, outs: 15, pitches: 60 },
+  };
+  assert.equal(team.selectBatter!(quiet), 8);
+  assert.equal(team.selectBatter!({ ...quiet, inning: 7 }), 9);
+  assert.equal(
+    team.selectBatter!({
+      ...quiet,
+      battingStarter: { ...line, outs: 15, pitches: 110 },
+    }),
+    9,
+  );
+  const october = manage(
+    { name: "Test", lineup: [], starter: pitcher(1), bullpen: [pitcher(2)] },
+    new Map(),
+    10,
+    42,
+    undefined,
+    { year: 2015, postseason: true },
+  );
+  assert.equal(october.team.selectBatter!(quiet), 9);
   assert.equal(choose(), 9);
   assert.equal(choose(line), 8);
   assert.equal(choose({ ...line, pitches: 55, R: 5 }), 9);
@@ -304,12 +330,17 @@ test("playoff trouble can end a start before 46 pitches", () => {
 });
 
 test("even historical workhorses respect season ceilings and reserve pitches between innings", () => {
-  function hook(year: number, postseason = false, outs = 1) {
+  function hook(
+    year: number,
+    postseason = false,
+    outs = 1,
+    pitchesPerGame = 200,
+  ) {
     const { team } = manage(
       {
         name: "Test",
         lineup: [],
-        starter: { ...pitcher(1), pitchesPerGame: 155 },
+        starter: { ...pitcher(1), pitchesPerGame },
         bullpen: [pitcher(2)],
       },
       new Map(),
@@ -318,7 +349,7 @@ test("even historical workhorses respect season ceilings and reserve pitches bet
       undefined,
       { year, postseason },
     );
-    for (let pitches = 60; pitches < 160; pitches++)
+    for (let pitches = 60; pitches < 210; pitches++)
       if (
         team.selectPitcher!({
           ...ninth,
@@ -329,7 +360,13 @@ test("even historical workhorses respect season ceilings and reserve pitches bet
         return pitches;
     throw Error("starter never pulled");
   }
-  assert.ok(hook(2024) <= 112);
+  assert.ok(hook(2024) <= hooks[2024].ceiling);
+  assert.equal(hook(1800), hook(1895));
+  assert.equal(hook(2100), hook(2026));
+  assert.equal(
+    hook(2024, false, 1, 85) - hook(2024, true, 1, 85),
+    hooks[2024].reduction,
+  );
   assert.ok(hook(1950) > hook(1995));
   assert.ok(hook(1995) > hook(2024));
   assert.ok(hook(2024, true) < hook(2024));
