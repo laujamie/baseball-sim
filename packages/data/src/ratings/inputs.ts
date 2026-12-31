@@ -52,6 +52,7 @@ export type SeasonLine = {
   role: Profile["role"];
   pa: number;
   K: number;
+  trackedStrikeoutPA?: number;
   BB: number;
   HBP: number;
   HR: number;

@@ -1,3 +1,4 @@
+import { translateCard } from "../roster/translation.ts";
 import { averagePlayer, matchup } from "@eras/engine";
 import type { Card, Era } from "@eras/data";
 import { fieldingIndependentRuns } from "./reports.ts";
@@ -11,6 +12,7 @@ export function slashLine({ H, AB, BB, HBP, SF, TB }: Record<string, number>) {
 
 export type Split = "L" | "R" | undefined;
 export function projection(c: Card, era: Era, side?: Split) {
+  c = translateCard(c, era.d);
   const neutral = { ...averagePlayer, hand: side };
   const r =
     c.role === "bat"

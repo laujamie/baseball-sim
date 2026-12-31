@@ -1,3 +1,4 @@
+import { translateCard } from "../roster/translation.ts";
 import { pitchersHit, usesDH } from "./dh.ts";
 import { members, seasonCode, alignment } from "@eras/data";
 import {
@@ -62,13 +63,17 @@ export function season(
   );
   const stages = postseason(year, calendar);
   const rules = eraRules(eraWindow.running, eraWindow.d);
+  const translated = picks.map(({ pos, c }) => ({
+    pos,
+    c: translateCard(c, eraWindow.d),
+  }));
   const field = {
     ...Object.fromEntries(
       active.map((c) => [seasonCode(c, year), eraWindow.legends[c]] as const),
     ),
-    [team]: roster(picks),
+    [team]: roster(translated),
   };
-  const alternate = vsLeft ? roster(withOrder(picks, vsLeft)) : undefined;
+  const alternate = vsLeft ? roster(withOrder(translated, vsLeft)) : undefined;
   const regularHitters = [...field[team].lineup, ...field[team].bench];
   const battingOrder = alternate
     ? [...alternate.lineup, ...alternate.bench].map((c) =>

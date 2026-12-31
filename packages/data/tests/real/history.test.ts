@@ -37,3 +37,16 @@ test("catcher ratings use fielding records from the player's source decade", () 
   assert.ok(molina.caughtOdds > 1);
   assert.ok(defense("Mike Piazza").caughtOdds < 1);
 });
+
+test("partial strikeout records do not make Brown a near-zero strikeout hitter", () => {
+  for (const decade of [1930, 1940]) {
+    const card = windows
+      .find((w) => w.d === decade)!
+      .pool.find(
+        (c) =>
+          c.team === "KCM" && c.name === "Willard Brown" && c.role === "bat",
+      )!;
+    assert.ok(card.totals[2] / card.pa < 0.02);
+    assert.ok(card.factors.K > 0.5);
+  }
+});
