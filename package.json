@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "pnpm --filter @eras/web run dev",
     "build": "pnpm --filter @eras/web run build",
+    "build:workers": "bash scripts/build-workers.sh",
+    "preview:workers": "pnpm run build:workers && pnpm --filter @eras/web exec vite preview",
+    "deploy": "pnpm run build:workers && cf deploy ./dist",
     "data:fetch": "bash scripts/fetch-data.sh",
     "data:retro": "node packages/data/src/import/retrosheet.ts && pnpm run data:running && pnpm run data:pitches",
     "data:pitches": "node packages/data/src/import/pitches.ts",
@@ -26,6 +29,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "cf": "^1.4.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "typescript": "^5.9.3"

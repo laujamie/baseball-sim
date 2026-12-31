@@ -19,6 +19,30 @@ Run `pnpm run dev` for development. To deploy, serve the entire `dist/` director
 
 To regenerate the data from the original archives, run `pnpm run data:retro` on your own machine. The importer refuses to download in CI. The first import downloads 100 annual Retrosheet archives and four consolidated files, one at a time with a five-second pause after each. The pauses alone take about nine minutes. An interrupted import resumes from the cached archives. Rerun the import only to regenerate data. Restart Vite after changing the ratings or data pipeline.
 
+## Deploy to Cloudflare Workers
+
+The `baseball-eras` Worker serves `dist/` with [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/). The Workers build fetches the verified release when local data is missing. It reuses existing data, so refresh it first if needed. Leave `ERAS_DATA` unset for production.
+
+From the repository root after installing dependencies, run `pnpm run preview:workers` to serve the production build locally with Vite or `pnpm run deploy --dry-run` to check the build without publishing. The Cloudflare CLI uses a separate login from Wrangler. To update the existing Worker, sign in to the same Cloudflare account and run
+
+```sh
+pnpm exec cf auth login
+pnpm run deploy
+```
+
+The Cloudflare CLI uploads the built directory directly using the name and compatibility date in [cloudflare.config.ts](cloudflare.config.ts). Cloudflare applies the [cache headers](apps/web/_headers) on deployment. Vite preview does not apply these rules.
+
+### Automatic deployments
+
+On pushes to `main`, [GitHub Actions](.github/workflows/check.yml) runs the checks and tests, then builds with the verified historical data and deploys to Cloudflare. Pull requests and manual runs use fake data for a deployment dry run.
+
+Configure two [GitHub Actions repository secrets](https://github.com/laujamie/baseball-sim/settings/secrets/actions) before the first deployment.
+
+- `CLOUDFLARE_ACCOUNT_ID` — the account that owns `baseball-eras`.
+- `CLOUDFLARE_API_TOKEN` — a token scoped to that account using Cloudflare’s [Edit Cloudflare Workers template](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/).
+
+If Workers Builds is connected, disable its automatic deployments to avoid publishing twice.
+
 ## Development checks
 
 | Command                 | What it does                                                |
@@ -30,7 +54,7 @@ To regenerate the data from the original archives, run `pnpm run data:retro` on 
 | `pnpm run typecheck`    | Runs strict TypeScript checks                               |
 | `pnpm test`             | Tests games, seasons, saves, rosters and all 14 eras        |
 
-These checks work before importing data. Tests set `ERAS_DATA=fake` to run on [generated leagues](packages/data/src/build/fake.ts) with invented players and statistics. After importing, run `pnpm run test:real` to repeat the data, game and web tests on Retrosheet data and compare players with their recorded statistics. CI uses only the generated leagues, so run it after changing an importer.
+These checks work before importing data. Tests set `ERAS_DATA=fake` to run on [generated leagues](packages/data/src/build/fake.ts) with invented players and statistics. After importing, run `pnpm run test:real` to repeat the data, game and web tests on Retrosheet data and compare players with their recorded statistics. CI runs tests on generated leagues, so run the real-data tests after changing an importer.
 
 ## Workspaces
 
