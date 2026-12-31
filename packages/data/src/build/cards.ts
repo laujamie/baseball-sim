@@ -34,6 +34,7 @@ export function createWindow(
         name: c.name,
         team: c.team,
         pa: c.pa,
+        costs: {},
         factors,
       };
       if (c.role === "bat")

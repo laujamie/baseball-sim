@@ -4,7 +4,10 @@ import { data } from "@eras/data/test-fixture";
 import {
   blank,
   createController,
+  affordable,
+  draftBudget,
   draftPlayer,
+  smallMarketBudget,
   draftManager,
   draftPool,
   reroll,
@@ -146,4 +149,42 @@ test("every draw can fill an open slot through a complete playable roster", () =
   assert.equal(controller.getSnapshot().run!.boxes.length, 1);
   controller.edit();
   assert.deepEqual(controller.getSnapshot().game.draftMode, game.draftMode);
+});
+
+test("a Small Market draft stays within budget and can always be finished", () => {
+  const era = data.windows.find((w) => w.d === 1960)!;
+  const opening = startDraft(data, { ...blank(data), era }, smallMarketBudget);
+  let game = draftManager(opening, opening.draftMode!.candidates![0]);
+  let refused = 0;
+  const cost = (c: (typeof era.pool)[number]) => c.costs[era.d];
+  for (let i = 0; i < rosterSize; i++) {
+    const { left, max } = draftBudget(game)!;
+    assert.equal(max, left - (rosterSize - 1 - i));
+    const pool = draftPool(data, game.draft, game.draftMode!.offer!);
+    const over = pool.find((c) => !affordable(game, c));
+    if (over) {
+      refused++;
+      assert.throws(() =>
+        draftPlayer(data, game, over, target(game.draft, over)),
+      );
+    }
+    // Spend as fast as possible to force the tightest finish.
+    const [c] = pool
+      .filter((c) => affordable(game, c))
+      .sort((a, b) => cost(b) - cost(a));
+    game = draftPlayer(data, game, c, target(game.draft, c));
+    assert.equal(draftBudget(game)!.left, left - cost(c));
+    if (i === 0) game = reroll(data, game);
+    const resumed = createController(data, serialize(game)).getSnapshot().game;
+    assert.deepEqual(resumed.draftMode, game.draftMode);
+    assert.deepEqual(draftBudget(resumed), draftBudget(game));
+  }
+  assert.ok(refused);
+  assert.ok(draftBudget(game)!.left >= 0);
+  for (const budget of [null, "65", 6.5, rosterSize - 1]) {
+    const saved = JSON.parse(serialize(game));
+    saved.draftMode.budget = budget;
+    assert.throws(() => restore(data, JSON.stringify(saved)));
+  }
+  assert.equal(draftBudget(startDraft(data, blank(data))), undefined);
 });

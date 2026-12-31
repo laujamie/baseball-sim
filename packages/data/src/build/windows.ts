@@ -1,4 +1,5 @@
 import { parseGameData } from "../ratings/validate.ts";
+import { addCosts } from "../ratings/costs.ts";
 import { codes } from "../teams.ts";
 import { pitcherBats } from "./pitcher-bats.ts";
 import { calendar } from "./calendar.ts";
@@ -13,7 +14,7 @@ import {
   loadDecade,
 } from "./retrosheet.ts";
 
-export const windows: Era[] = decades.map((decade) => {
+const built = decades.map((decade): Era => {
   const {
     running,
     average,
@@ -51,6 +52,8 @@ export const windows: Era[] = decades.map((decade) => {
     ),
   };
 });
+// Costs rank cards from every era together.
+export const windows = addCosts(built);
 
 export function serializeGameData() {
   const data = { windows, codes: [...codes].sort(), games: schedule() };

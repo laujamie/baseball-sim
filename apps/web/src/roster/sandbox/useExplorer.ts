@@ -44,7 +44,10 @@ function usePlayerPool(
   else if (draftMode.offer) cards = draftPool(data, rows, draftMode.offer);
   return cards.map((c) => ({
     c,
-    values: pending ? {} : cardStats(c, era, historical, side),
+    values: {
+      ...(pending ? {} : cardStats(c, era, historical, side)),
+      Cost: c.costs[era.d],
+    } as Record<string, number>,
     glove: detailed.has(c.source) ? catchingRuns(c, era) : undefined,
     text: playerSearchText(c),
   }));
@@ -100,8 +103,9 @@ export function useExplorer(
   );
   const pitching = side ? "K-BB%" : "FIP";
   const defaultField = bat ? "OPS" : pitching;
-  // Keep the default ranking visible beside the player on narrow screens.
+  // Keep cost and the default ranking visible beside the player on narrow screens.
   const fields = [
+    ...(draftMode?.budget ? ["Cost"] : []),
     defaultField,
     ...columns(bat, historical, side).filter((f) => f !== defaultField),
   ];

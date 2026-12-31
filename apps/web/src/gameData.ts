@@ -20,6 +20,12 @@ type PackedEra = Omit<
   seasons: Record<number, string>;
 };
 
+export type SavePreview = Pick<Setup, "era" | "team" | "nickname"> & {
+  drafting: boolean;
+  // Set once a season is under way.
+  year?: number;
+};
+
 async function fetchBytes(path: string): Promise<Uint8Array> {
   const response = await fetch(path);
   if (!response.ok) throw Error("Could not load " + path);
@@ -141,33 +147,55 @@ export function gameSource(raw: string, read = fetchBytes) {
       details(draft.flatMap(({ c }) => (c ? [c.source] : []))),
     ]);
   }
-  async function saved(raw: string | null) {
+  // Read only what decides which files a save needs. The save validator handles
+  // everything else, including malformed input.
+  function inspect(raw: string | null) {
     if (!raw) return;
     let save;
     try {
       save = JSON.parse(raw);
     } catch {
-      return; // The save validator handles malformed input.
+      return;
     }
     const era = data.windows.find((w) => w.d === save?.decade);
     if (!era || !Array.isArray(save.roster)) return;
-    const tasks = [];
     const keys: string[] = save.roster.flatMap((row: unknown) =>
       Array.isArray(row) && typeof row[1] === "string" ? [row[1]] : [],
     );
-    if (save.draftMode !== undefined || keys.length) tasks.push(roster());
-    if (
+    const drafting = save.draftMode !== undefined;
+    const playing =
       save.games !== undefined &&
       typeof save.seed === "number" &&
-      save.seed === save.seed >>> 0
-    )
+      save.seed === save.seed >>> 0;
+    if (!drafting && !keys.length && !playing) return;
+    const team: string = eraMembers(era).includes(save.team)
+      ? save.team
+      : "LAD";
+    return { save, era, team, keys, drafting, playing };
+  }
+  // Enough to describe a save before its files arrive. Saves that can open
+  // without any downloads have no preview.
+  function preview(raw: string | null): SavePreview | undefined {
+    const found = inspect(raw);
+    if (!found) return;
+    const { save, era, team, drafting, playing } = found;
+    return {
+      era,
+      team,
+      nickname: typeof save.nickname === "string" ? save.nickname : "",
+      drafting,
+      year: playing ? seasonYear(era, save.seed, team) : undefined,
+    };
+  }
+  async function saved(raw: string | null) {
+    const found = inspect(raw);
+    if (!found) return;
+    const { save, era, team, keys, drafting, playing } = found;
+    const tasks = [];
+    if (drafting || keys.length) tasks.push(roster());
+    if (playing)
       tasks.push(
-        opponents(
-          era,
-          save.seed,
-          save.hard,
-          eraMembers(era).includes(save.team) ? save.team : "LAD",
-        ),
+        opponents(era, save.seed, save.hard, team),
         // Replaying a season needs ratings. Card keys start with their era.
         details(keys.map((key) => parseInt(key, 10))),
       );
@@ -178,6 +206,7 @@ export function gameSource(raw: string, read = fetchBytes) {
     roster,
     details,
     season,
+    preview,
     saved,
     detailed: () => detailed,
     subscribe(listener: () => void) {

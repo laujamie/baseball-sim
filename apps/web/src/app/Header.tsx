@@ -68,7 +68,9 @@ export function Guide() {
           In Draft, choose one of three random managers first. Then pick one
           player from a random team and era each round. You have three rerolls
           for the whole draft. You can spend one of them to replace all three
-          manager options before choosing. Picks are final. In Sandbox, mix
+          manager options before choosing. Picks are final. In Small Market,
+          each player costs 1 to 5 points based on their projection in your
+          league era, and the whole roster shares one budget. In Sandbox, mix
           players from any decade. Select a roster slot to fill it, or use “Fill
           open slots” to pick players from your league era automatically. Select
           a player’s name to compare their historical rates with your league.

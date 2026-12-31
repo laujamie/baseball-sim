@@ -1,4 +1,4 @@
-import type { GameSource } from "../gameData.ts";
+import type { GameSource, SavePreview } from "../gameData.ts";
 import { createController, type Data, type GameController } from "@eras/game";
 export const saveKey = "eras.sandbox";
 
@@ -15,6 +15,9 @@ function readySlot(controller: GameController, raw: string | null) {
 
 export type SaveSlot = { controller: GameController } & (
   | ReturnType<typeof readySlot>
+  // The save needs files before it can be restored. The controller is a blank
+  // stand-in and is never written to storage.
+  | { status: "pending"; raw: string; preview: SavePreview }
   | { status: "conflict" }
   | { status: "unavailable" }
   | { status: "blocked"; raw: string }
@@ -68,18 +71,31 @@ export function resetBlockedSlot(
   return readySlot(slot.controller, raw);
 }
 
-// Prepare exactly the save we read. A download failure must never be treated
-// as a corrupt save or offer to overwrite the user's progress.
-export async function openSlot(source: GameSource) {
-  let raw;
+// Describe the save without waiting for any downloads.
+export function peekSlot(
+  source: GameSource,
+  read: () => string | null,
+): SaveSlot {
+  let raw: string | null;
   try {
-    raw = localStorage.getItem(saveKey);
+    raw = read();
   } catch {
-    return {
-      controller: createController(source.data),
-      status: "unavailable",
-    } as const;
+    return { controller: createController(source.data), status: "unavailable" };
   }
-  await source.saved(raw);
-  return loadSlot(source.data, () => raw);
+  const preview = source.preview(raw);
+  if (raw === null || !preview) return loadSlot(source.data, () => raw);
+  return {
+    controller: createController(source.data),
+    status: "pending",
+    raw,
+    preview,
+  };
+}
+
+// Restore exactly the save we read. A download failure must never be treated
+// as a corrupt save or offer to overwrite the user's progress.
+export async function restoreSlot(source: GameSource, slot: SaveSlot) {
+  if (slot.status !== "pending") return slot;
+  await source.saved(slot.raw);
+  return loadSlot(source.data, () => slot.raw);
 }

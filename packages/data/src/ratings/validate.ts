@@ -13,7 +13,7 @@ import {
   type Staff,
   type StealDefense,
 } from "@eras/engine";
-import type { Era, SeasonClub } from "../index.ts";
+import type { Card, Era, SeasonClub } from "../index.ts";
 import type { Code } from "../teams.ts";
 import type { AnnualLine, Profile } from "./inputs.ts";
 
@@ -149,6 +149,11 @@ function checkPlayer(player: Player) {
   checkRates(player.factors, "factor for " + player.name);
 }
 
+function checkCosts({ name, costs }: Card, eras: number[]) {
+  if (!eras.every((d) => [1, 2, 3, 4, 5].includes(costs?.[d])))
+    throw Error("Invalid draft cost for " + name);
+}
+
 function checkBatter(batter: Batter) {
   checkPlayer(batter);
   checkTendencies(batter.name, batter.tendencies);
@@ -230,5 +235,8 @@ export function parseGameData(raw: string) {
     games: { day: number; away: Code; home: Code }[];
   } = JSON.parse(raw);
   data.windows.forEach(checkWindow);
+  const eras = data.windows.map((w) => w.d);
+  for (const { pool } of data.windows)
+    for (const card of pool) checkCosts(card, eras);
   return data;
 }

@@ -15,6 +15,7 @@ import type {
   Rates,
 } from "@eras/engine";
 export { parseGameData } from "./ratings/validate.ts";
+export { translateCard } from "./ratings/translation.ts";
 export { teams, cardTeam } from "./teams.ts";
 export { playerSearchText, normalizeSearch } from "./search.ts";
 export type Scorebook = {
@@ -42,6 +43,8 @@ type BaseCard = Player & {
   ];
   team: string;
   pa: number;
+  // Budget draft cost from 1 to 5, keyed by league era.
+  costs: Record<number, number>;
   factors: Rates;
 };
 

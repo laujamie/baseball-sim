@@ -79,10 +79,11 @@ export function SeasonSettings({
           </select>
         </label>
         <label>
-          League era
+          League era{game.draftMode?.budget ? " (sets player costs)" : ""}
           <select
             className={settingSelect}
             id="era"
+            disabled={!!game.draftMode?.budget}
             value={game.era.d}
             onChange={(e) =>
               setGame({

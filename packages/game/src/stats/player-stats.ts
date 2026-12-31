@@ -1,6 +1,5 @@
-import { translateCard } from "../roster/translation.ts";
 import { averagePlayer, matchup } from "@eras/engine";
-import type { Card, Era } from "@eras/data";
+import { translateCard, type Card, type Era } from "@eras/data";
 import { fieldingIndependentRuns } from "./reports.ts";
 
 export function slashLine({ H, AB, BB, HBP, SF, TB }: Record<string, number>) {

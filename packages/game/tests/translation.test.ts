@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { data } from "@eras/data/test-fixture";
-import { translateCard } from "../src/roster/translation.ts";
+import { translateCard } from "@eras/data";
 import { cardStats } from "@eras/game";
 import { neutralFactors } from "@eras/engine";
 

@@ -1,6 +1,8 @@
 import { usePlatoon } from "../usePlatoon";
 import {
   rosterSize,
+  affordable,
+  draftBudget,
   draftPlayer,
   reroll,
   type Card,
@@ -23,7 +25,7 @@ import { SeasonSettings } from "./SeasonSettings";
 export type RosterAction =
   | { label: "Add" | "Swap" | "Draft"; position: string; apply: () => void }
   | {
-      label: "On team" | "Selected" | "Full" | "Loading";
+      label: "On team" | "Selected" | "Full" | "Loading" | "Over budget";
       position?: never;
       apply?: never;
     };
@@ -137,6 +139,7 @@ export function Sandbox({
     const i = target(rows, c, selectedSlot);
     if (i < 0)
       return { label: duplicate(rows, c, selectedSlot) ? "On team" : "Full" };
+    if (!affordable(game, c)) return { label: "Over budget" };
     // A swap can force the other batting order to be optimized from ratings.
     if (plan.ready && !(teamRated && detailed.has(c.source)))
       return { label: "Loading" };
@@ -221,6 +224,7 @@ export function Sandbox({
               focus={focus}
               message={message}
               loading={explorer.pending && !ratings.failed}
+              budget={draftBudget(game)}
               rolling={rolling}
               skip={() => setRolling(false)}
               onReroll={() =>
@@ -251,6 +255,7 @@ export function Sandbox({
         side={explorer.side}
         ratings={ratings}
         {...playerActions}
+        showCost={!!game.draftMode?.budget}
         activeCard={activeCard}
       />
     </>

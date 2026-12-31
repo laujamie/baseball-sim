@@ -1,8 +1,14 @@
 import { primaryButton } from "@/components/ui/button";
-import { blank, resumeDraft, startDraft, type Setup } from "@eras/game";
+import {
+  blank,
+  smallMarketBudget,
+  resumeDraft,
+  startDraft,
+  type Setup,
+} from "@eras/game";
 import { clubLabel } from "@eras/data";
 import { Header } from "./Header";
-import { Home } from "./Home";
+import { Home, type RosterMode } from "./Home";
 import type { GameSource } from "../gameData";
 import type { SaveSlot } from "./saves";
 import { lazy, Suspense, useRef, useState } from "react";
@@ -16,14 +22,16 @@ const Sandbox = lazy(async () => ({
   default: (await import("../roster/sandbox/Sandbox")).Sandbox,
 }));
 
-async function prepare(dialog: HTMLDialogElement, load: () => Promise<void>) {
+async function prepare<T>(dialog: HTMLDialogElement, load: () => Promise<T>) {
   dialog.showModal();
+  // Replaying a saved season blocks the page, so let the dialog paint first.
+  await new Promise((resolve) =>
+    requestAnimationFrame(() => setTimeout(resolve)),
+  );
   try {
-    await load();
-    return true;
+    return { loaded: await load() };
   } catch {
     alert("Couldn’t download game data. Please try again.");
-    return false;
   } finally {
     dialog.close();
   }
@@ -47,33 +55,71 @@ export function App({
       Loading game data…
     </dialog>
   );
-  const { game, run, phase, controller, recovery, storageUnavailable } =
-    useGame(source, initial);
+  const {
+    game,
+    run,
+    phase,
+    controller,
+    open,
+    pending,
+    recovery,
+    storageUnavailable,
+  } = useGame(source, initial);
   const [playing, setPlaying] = useState(false);
   function navigate(next: boolean) {
     setPlaying(next);
     window.scrollTo(0, 0);
   }
+  const club = pending ?? { ...game, year: run?.year };
   const teamName =
-    game.nickname.trim() || clubLabel(game.team, game.era, run?.year);
-  async function choose(era: Setup["era"], drafting: boolean) {
-    const reset = !!run || drafting || !!game.draftMode;
+    club.nickname.trim() || clubLabel(club.team, club.era, club.year);
+  function savedLabel() {
+    if (pending ? pending.year : run) return "season";
+    if (pending ? pending.drafting : game.draftMode) return "draft";
+    if (pending || game.nickname.trim() || game.draft.some((row) => row.c))
+      return "roster";
+  }
+  const saved = savedLabel();
+  async function choose(era: Setup["era"], mode: RosterMode) {
+    const drafting = mode !== "sandbox";
+    const reset = drafting || saved === "season" || saved === "draft";
     if (
       reset &&
-      (run ||
-        game.draftMode ||
-        game.nickname.trim() ||
-        game.draft.some((row) => row.c))
-    ) {
-      if (
-        !confirm("Start over? This will replace your saved roster and season.")
-      )
-        return;
+      saved &&
+      !confirm("Start over? This will replace your saved roster and season.")
+    )
+      return;
+    const ready = await prepare(progress.current!, async () => {
+      const slot = await open();
+      await source.roster();
+      return slot;
+    });
+    if (!ready) return;
+    const { status, controller } = ready.loaded;
+    // The save turned out to be unreadable. Show recovery before replacing it.
+    if (status === "blocked") return navigate(true);
+    if (controller.getSnapshot().run) controller.edit();
+    const setup = {
+      ...(reset ? blank(data) : controller.getSnapshot().game),
+      era,
+    };
+    const budget = mode === "smallMarket" ? smallMarketBudget : undefined;
+    controller.updateSetup(drafting ? startDraft(data, setup, budget) : setup);
+    navigate(true);
+  }
+  async function resume() {
+    if (pending || !run) {
+      const ready = await prepare(progress.current!, async () => {
+        const slot = await open();
+        if (!slot.controller.getSnapshot().run) await source.roster();
+        return slot;
+      });
+      if (!ready) return;
+      const { controller } = ready.loaded;
+      const { game } = controller.getSnapshot();
+      const resumed = resumeDraft(game);
+      if (resumed !== game) controller.updateSetup(resumed);
     }
-    if (!(await prepare(progress.current!, source.roster))) return;
-    if (run) controller.edit();
-    const setup = { ...(reset ? blank(data) : game), era };
-    controller.updateSetup(drafting ? startDraft(data, setup) : setup);
     navigate(true);
   }
   if (!playing)
@@ -82,17 +128,11 @@ export function App({
         {loading}
         <Home
           data={data}
-          game={game}
+          era={club.era}
           teamName={teamName}
-          run={run}
+          saved={saved}
           recovery={!!recovery}
-          resume={async () => {
-            if (!run && !(await prepare(progress.current!, source.roster)))
-              return;
-            const resumed = resumeDraft(game);
-            if (resumed !== game) controller.updateSetup(resumed);
-            navigate(true);
-          }}
+          resume={resume}
           choose={choose}
         />
       </>

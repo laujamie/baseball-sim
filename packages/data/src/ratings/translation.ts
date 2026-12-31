@@ -1,4 +1,4 @@
-import type { Card } from "@eras/data";
+import type { Card } from "../index.ts";
 import { events } from "@eras/engine";
 
 // A balance setting for moving early cards forward, not a historical estimate.
