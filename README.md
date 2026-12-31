@@ -71,6 +71,8 @@ These checks work before importing data. Tests set `ERAS_DATA=fake` to run on [g
 
 Run `pnpm audit:catchers` to check the [catcher ratings](docs/calibration.md#catcher-defense) against the archives, and `pnpm data:catching` to regenerate them.
 
+Run `pnpm audit:speed` to check the [speed ratings](docs/calibration.md#individual-speed), and `pnpm data:speed` to regenerate them.
+
 Run `pnpm audit:opponents 500 2024` to compare single-season players with the previous blended opponents over 500 paired seasons. See the [comparison method](docs/calibration.md#single-season-opponents).
 
 The tests run without historical data. The development server, production build and calibration audits need historical data. `pnpm run data:fetch` covers the server and build. Audits that read the original archives need the full import. Run each workspace’s tests with `pnpm --filter <name> test`.

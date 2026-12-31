@@ -4,7 +4,7 @@ export const role = (c: Card) =>
   (c.role === "bat" ? c.positions.join("/") || "DH" : c.role.toUpperCase()) +
   " · " +
   handLabel(c);
-/** Runs saved behind the plate, such as "+12" or "−8". */
+/** Runs compared with an average player, such as "+12" or "−8". */
 export function signed(n: number) {
   const rounded = Math.round(n);
   if (!rounded) return "0";

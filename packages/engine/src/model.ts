@@ -87,6 +87,10 @@ export const neutralReceiving = Object.freeze({
   starts: 0,
 } satisfies Receiving);
 
+// Log odds of taking an extra base, compared with the league. The counts are
+// historical and only describe the rating.
+export type Speed = { rating: number; taken: number; chances: number };
+
 export type Batter = Player & {
   positions?: string[];
   tendencies: {
@@ -96,6 +100,7 @@ export type Batter = Player & {
     attempts: number;
     stealOdds: number;
     catcher?: CatcherDefense;
+    speed?: Speed;
   };
 };
 export const neutralTendencies = Object.freeze({

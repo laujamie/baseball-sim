@@ -6,6 +6,7 @@ import {
   cardStats,
   cardKey,
   catchingRuns,
+  speedRuns,
   type Setup,
 } from "@eras/game";
 import {
@@ -67,6 +68,8 @@ function CardStats({
   const catcher = running?.catcher;
   const receiving = catcher?.receiving;
   const glove = catchingRuns(activeCard, era);
+  const speed = running?.speed;
+  const legs = speedRuns(activeCard);
   const pitching = !bat ? activeCard.holdRunners : undefined;
   const fields = columns(bat, false, side).slice(1);
   const pinnedStats =
@@ -91,6 +94,16 @@ function CardStats({
           {running.attempts
             ? `${running.stolen} of ${running.attempts} (${((100 * running.stolen) / running.attempts).toFixed(1)}%)`
             : "No recorded attempts"}
+        </p>
+      )}
+      {speed && legs !== undefined && (
+        <p>
+          Speed · {signed(legs)} runs per 162 games compared with an average
+          runner
+          <br />
+          {speed.chances
+            ? `Took an extra base on ${numbers(speed.taken)} of ${numbers(speed.chances)} chances, ${period(activeCard.source)}`
+            : "Estimated from steals and triples"}
         </p>
       )}
       {receiving && glove !== undefined && (

@@ -11,6 +11,7 @@ export type { Pitch, PitchCounts, PitchProfile } from "./pitches.ts";
 export { matchup, sample } from "./matchup.ts";
 export { resolve } from "./baserunning.ts";
 export * from "./simulate.ts";
+export { speedEffects } from "./speed.ts";
 export { managers, managerChoices, type Manager } from "./manager/profiles.ts";
 export { manage, type Staff, type History } from "./manager/index.ts";
 export {

@@ -1,6 +1,7 @@
 import { lineupSize } from "@eras/engine";
 import { catchingRuns, runsPerOPS } from "../stats/catching.ts";
 import { projection, cardStats } from "../stats/player-stats.ts";
+import { speedRuns } from "../stats/speed.ts";
 import { fits, type Era, type Pick } from "./rules.ts";
 import { cardKey, complete, type Slot } from "./selection.ts";
 
@@ -41,11 +42,12 @@ export function withOrder(base: Pick[], plan: Order) {
 }
 
 // Maximum combined projected OPS subject to all nine defensive assignments.
-// A catcher's glove counts too, converted from runs saved to OPS.
+// A catcher's glove and everyone's speed count too, converted from runs to OPS.
 export function optimize(base: Pick[], era: Era, side: "L" | "R") {
   const pool = base.filter((p) => p.c.role === "bat").map((p) => p.c);
   const values = pool.map((c) => cardStats(c, era, false, side).OPS);
   const gloves = pool.map((c) => (catchingRuns(c, era) ?? 0) / runsPerOPS);
+  const speed = pool.map((c) => (speedRuns(c) ?? 0) / runsPerOPS);
   const dp = new Map<number, { score: number; chosen: number[] }>([
     [0, { score: 0, chosen: [] }],
   ]);
@@ -57,7 +59,7 @@ export function optimize(base: Pick[], era: Era, side: "L" | "R") {
         const next = mask | (1 << j);
         if (next === mask || !fits(c, base[j].pos)) continue;
         const glove = base[j].pos === "C" ? gloves[i] : 0;
-        const score = state.score + values[i] + glove;
+        const score = state.score + values[i] + speed[i] + glove;
         if (score <= (dp.get(next)?.score ?? -Infinity)) continue;
         const chosen = state.chosen.slice();
         chosen[j] = i;
