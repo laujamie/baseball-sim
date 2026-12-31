@@ -210,3 +210,34 @@ test("a fresh season can draw new matchups and still resume exactly", () => {
   loaded.advance(3);
   assert.notDeepEqual(loaded.getSnapshot().run?.boxes, first.run?.boxes);
 });
+
+test("cooperative simulation yields between games and publishes the same results as replay", async () => {
+  const game = filledController();
+  game.start();
+  const before = game.getSnapshot();
+  let pauses = 0,
+    updates = 0;
+  game.subscribe(() => updates++);
+  const pause = async (count: number) => {
+    if (!pauses++) {
+      assert.equal(game.getSnapshot(), before);
+      assert.ok(count < before.run!.length);
+      assert.throws(() => game.advance(1));
+      assert.throws(() => game.edit());
+    }
+  };
+  await game.simulateAsync({ games: 162 }, pause);
+  assert.ok(pauses > 0);
+  assert.equal(updates, 1);
+  await game.simulateAsync({ singleGame: true }, pause);
+  assert.equal(updates, 2);
+  assert.deepEqual(
+    game.getSnapshot(),
+    createController(data, game.save()).getSnapshot(),
+  );
+  await game.simulateAsync({ singleGame: false }, pause);
+  assert.deepEqual(
+    game.getSnapshot(),
+    createController(data, game.save()).getSnapshot(),
+  );
+});

@@ -139,8 +139,7 @@ export function App({
           run={run}
           picks={game.picks}
           manager={game.manager}
-          advance={controller.advance}
-          playoffs={controller.playoffs}
+          simulate={controller.simulateAsync}
           replay={start}
           edit={controller.edit}
         />

@@ -119,9 +119,18 @@ export function createController(
     session = next;
     for (const notify of listeners) notify();
   }
+  let simulating = false;
   function activeSeason() {
+    if (simulating) throw Error("Simulation in progress");
     if (!session.run) throw Error("Start a season first");
     return session.run;
+  }
+  function regularRun(games: number) {
+    const run = activeSeason();
+    if (!Number.isSafeInteger(games) || games < 1)
+      throw Error("Invalid game count");
+    if (!current.run?.regularSeason) throw Error("Regular season complete");
+    return run;
   }
   return {
     getSnapshot: () => current,
@@ -152,11 +161,31 @@ export function createController(
       publish(begin(data, session, seed));
     },
     advance(games: number) {
-      const run = activeSeason();
-      if (!Number.isSafeInteger(games) || games < 1)
-        throw Error("Invalid game count");
-      if (!current.run?.regularSeason) throw Error("Regular season complete");
+      const run = regularRun(games);
       run.advance(games);
+      publish(session);
+      return run.boxes.length;
+    },
+    async simulateAsync(
+      action: { games: number } | { singleGame: boolean },
+      pause: (played: number) => Promise<void>,
+    ) {
+      const run = "games" in action ? regularRun(action.games) : activeSeason();
+      const steps =
+        "games" in action
+          ? run.advanceSteps(action.games)
+          : run.playoffSteps(action.singleGame);
+      simulating = true;
+      try {
+        let deadline = performance.now() + 8;
+        while (!steps.next().done) {
+          if (performance.now() < deadline) continue;
+          await pause(run.boxes.length);
+          deadline = performance.now() + 8;
+        }
+      } finally {
+        simulating = false;
+      }
       publish(session);
       return run.boxes.length;
     },
@@ -169,6 +198,7 @@ export function createController(
       publish(begin(data, session, (session.seed + 1) >>> 0));
     },
     edit() {
+      if (simulating) throw Error("Simulation in progress");
       publish({ ...session, run: undefined });
     },
   };
