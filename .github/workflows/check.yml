@@ -10,37 +10,53 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  game:
+  static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm run lint
       - run: pnpm run format:check
-      - run: pnpm run typecheck
-      - run: pnpm test
-      # Checks the bundle without downloading the Retrosheet archives.
-      - if: github.event_name != 'push'
-        run: pnpm run deploy --dry-run
+      - run: pnpm -r --parallel run typecheck
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: node --test scripts/season-lint.test.js
+      - run: pnpm --filter '!@eras/game' --filter '!baseball-eras' --parallel run test
+
+  game:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - working-directory: packages/game
+        run: node --test --test-shard=${{ matrix.shard }}/${{ strategy.job-total }} tests/*.test.ts
         env:
           ERAS_DATA: fake
+
+  bundle:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm run deploy --dry-run
+        env:
+          ERAS_DATA: fake
+
   deploy:
-    needs: game
+    needs: [static, tests, game]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm run build:workers
       - name: Deploy baseball-eras to Cloudflare
         run: pnpm exec cf deploy ./dist
