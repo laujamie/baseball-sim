@@ -40,7 +40,7 @@ Once all 26 slots are filled, select **vs RHP** or **vs LHP** to set the order a
 
 A roster replacement applies to both orders. If the new player cannot cover the other order’s position, that order is optimized again. Removing a card in Sandbox returns the roster to a single draft based on the visible order. Replace the player directly to keep separate orders.
 
-In the explorer and franchise picker, choose Overall or a split. LHP and RHP identify opposing pitchers. LHB and RHB identify opposing batters. Pitching split percentages use batters faced (BF), including K-BB% for strikeout rate minus walk rate. Historical stats show recorded outcomes. Projected stats account for sample size and the selected era. The starting order stays in place after a pitching change. Pinch hitters and switch hitters respond to the new pitcher.
+In the explorer and franchise picker, choose Overall or a split. LHP and RHP identify opposing pitchers. LHB and RHB identify opposing batters. Pitching split percentages use batters faced (BF), including K-BB% for strikeout rate minus walk rate. Historical stats show recorded outcomes. Projected stats account for sample size and the selected era. When an early card plays in a later era, projections and games pull its event multipliers toward league average. Each decade of separation up to the 1980s closes 7.5% of the original gap for batters and 3.125% for pitchers, capped at 60% and 25%. This game balance setting leaves same-era play and historical stats unchanged. The starting order stays in place after a pitching change. Pinch hitters and switch hitters respond to the new pitcher.
 
 ## Choose a manager
 
