@@ -1,7 +1,9 @@
 import {
-  openSlot,
+  peekSlot,
   persistSlot,
   resetBlockedSlot,
+  restoreSlot,
+  saveKey,
   type SaveSlot,
 } from "./saves.ts";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -14,6 +16,19 @@ export function useGame(source: GameSource, initial: SaveSlot) {
     controller.subscribe,
     controller.getSnapshot,
   );
+
+  // Fetch the save's files while the home screen is up. Restoring replays the
+  // season, so that waits until the player asks for it.
+  useEffect(() => {
+    if (slot.status !== "pending") return;
+    // open() retries the download and reports a failure.
+    source.saved(slot.raw).catch(() => {});
+  }, [slot, source]);
+  async function open() {
+    const next = await restoreSlot(source, slot);
+    setSlot(next);
+    return next;
+  }
 
   function reset() {
     if (
@@ -38,7 +53,10 @@ export function useGame(source: GameSource, initial: SaveSlot) {
       return;
     let next;
     try {
-      next = await openSlot(source);
+      next = await restoreSlot(
+        source,
+        peekSlot(source, () => localStorage.getItem(saveKey)),
+      );
     } catch {
       alert("Couldn’t download game data. Please try again.");
       return;
@@ -83,6 +101,8 @@ export function useGame(source: GameSource, initial: SaveSlot) {
   return {
     ...snapshot,
     controller,
+    open,
+    pending: slot.status === "pending" ? slot.preview : undefined,
     recovery: recoveryAction(),
     storageUnavailable: slot.status === "unavailable",
   };

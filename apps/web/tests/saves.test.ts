@@ -15,8 +15,10 @@ import assert from "node:assert/strict";
 import {
   saveKey,
   loadSlot,
+  peekSlot,
   persistSlot,
   resetBlockedSlot,
+  restoreSlot,
 } from "../src/app/saves.ts";
 
 test("The game preserves unreadable data until explicit reset", () => {
@@ -285,6 +287,74 @@ test("ratings share requests, retry failures and announce each era", async () =>
   assert.notEqual(source.detailed(), before);
   assert.equal(announced, 2);
   unsubscribe();
+});
+
+test("saves are described before any download and never written until restored", async () => {
+  const played = createController(data);
+  const setup = played.getSnapshot().game;
+  played.updateSetup({
+    ...setup,
+    nickname: "Hawks",
+    draft: autofill(setup.draft, setup.era, setup.team),
+  });
+  const rosterSave = played.save();
+  played.start(42);
+  played.advance(2);
+  const raw = played.save();
+  let offline = true;
+  const source = gameSource(manifest, async (path) => {
+    if (offline) throw Error("Offline");
+    return files.get(path)!;
+  });
+  const slot = peekSlot(source, () => raw);
+  assert.ok(slot.status === "pending");
+  const { era, ...preview } = slot.preview;
+  assert.equal(era.d, setup.era.d);
+  assert.deepEqual(preview, {
+    team: setup.team,
+    nickname: "Hawks",
+    drafting: false,
+    year: played.getSnapshot().run!.year,
+  });
+  persistSlot(
+    {
+      getItem: () => assert.fail("unexpected read"),
+      setItem: () => assert.fail("unexpected write"),
+    },
+    slot,
+  );
+  await assert.rejects(restoreSlot(source, slot), /Offline/);
+  assert.equal(slot.status, "pending");
+  offline = false;
+  const restored = await restoreSlot(source, slot);
+  assert.ok(restored.status === "ready");
+  assert.equal(restored.raw, raw);
+  assert.deepEqual(
+    restored.controller.getSnapshot().run,
+    played.getSnapshot().run,
+  );
+  assert.equal(await restoreSlot(source, restored), restored);
+
+  assert.equal(source.preview(rosterSave)?.year, undefined);
+  const draft = { ...JSON.parse(rosterSave), draftMode: {}, nickname: 42 };
+  const drafting = source.preview(JSON.stringify(draft));
+  assert.equal(drafting?.drafting, true);
+  assert.equal(drafting?.nickname, "");
+});
+
+test("saves that need no files open at once, including unreadable ones", () => {
+  const source = gameSource(manifest, async () =>
+    assert.fail("Unexpected download"),
+  );
+  const fresh = createController(data).save();
+  assert.equal(peekSlot(source, () => null).status, "ready");
+  assert.equal(peekSlot(source, () => fresh).status, "ready");
+  for (const raw of ["{", "", "null", "{}"])
+    assert.equal(peekSlot(source, () => raw).status, "blocked");
+  const denied = peekSlot(source, () => {
+    throw Error("access denied");
+  });
+  assert.equal(denied.status, "unavailable");
 });
 
 test("expansion clubs preload and restore only eligible years", async () => {

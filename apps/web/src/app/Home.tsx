@@ -1,24 +1,24 @@
 import { primaryButton } from "@/components/ui/button";
 import { segmentButton, segmentGroup } from "@/components/ui/segments";
 import { useEffect, useRef, useState } from "react";
-import { period, type Data, type Setup, type SeasonSnapshot } from "@eras/game";
+import { period, type Data, type Setup } from "@eras/game";
 import { Star, Play } from "lucide-react";
 import { Guide } from "./Header";
 import { ballpark } from "./park";
 
 export function Home({
   data,
-  game,
+  era: savedEra,
   teamName,
-  run,
+  saved,
   recovery,
   resume,
   choose,
 }: {
   data: Data;
-  game: Setup;
+  era: Setup["era"];
   teamName: string;
-  run?: SeasonSnapshot;
+  saved?: "season" | "draft" | "roster";
   recovery: boolean;
   resume: () => void;
   choose: (era: Setup["era"], drafting: boolean) => void;
@@ -26,12 +26,6 @@ export function Home({
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => ballpark(canvas.current!), []);
   const [drafting, setDrafting] = useState(true);
-  const rosterLabel = game.draftMode ? "draft" : "roster";
-  const saved =
-    !!game.draftMode ||
-    !!run ||
-    game.draft.some((row) => row.c) ||
-    !!game.nickname.trim();
   return (
     <main className="relative w-full h-[max(740px,100svh)] overflow-hidden bg-[#4694dd] text-center [container-type:size] [&_#help]:absolute [&_#help]:z-1 [&_#help]:right-[3%] [&_#help]:top-5.5 [&_#help]:border-[#ffffff99] [&_#help]:bg-[#103c87] [&_#help:hover]:bg-white [&_#help:hover]:text-blue [&_:focus-visible]:outline-white max-[681px]:[&_#help]:top-3">
       <canvas
@@ -59,8 +53,7 @@ export function Home({
                 onClick={resume}
               >
                 <Play size={16} fill="currentColor" />
-                Continue {run ? "season" : rosterLabel} · {teamName} (
-                {period(game.era.d)})
+                Continue {saved} · {teamName} ({period(savedEra.d)})
               </button>
             )}
             <div className={segmentGroup} role="group" aria-label="Roster mode">
@@ -88,7 +81,9 @@ export function Home({
               className="text-[#0c285b] text-[length:clamp(24px,3.5cqh,36px)] mt-[1cqh]"
               id="choose"
             >
-              {run ? "New season? Choose an era" : "Choose your opponents’ era"}
+              {saved === "season"
+                ? "New season? Choose an era"
+                : "Choose your opponents’ era"}
             </h2>
             <div
               className="grid grid-cols-[repeat(7,1fr)] gap-[min(1.5vw,14px)] [filter:drop-shadow(0_4px_0_#102c57)] [&_button:focus-visible_span]:shadow-[inset_0_0_0_4px_var(--color-gold)] max-[681px]:grid-cols-[repeat(3,1fr)] max-[681px]:gap-[9px]"
