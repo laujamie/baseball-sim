@@ -23,7 +23,7 @@ export {
   poolPitchSeasons,
   readPitchSeason,
 } from "./pitch-season.ts";
-export { readPlayerId } from "./players.ts";
+export { playerId, readPlayerId } from "./players.ts";
 export {
   countPitches,
   outingPitches,

@@ -1,5 +1,6 @@
 import { restoreCatching } from "./catching.ts";
 import { restoreCoverage } from "./coverage.ts";
+import { rateOutfields } from "./range.ts";
 import { restoreSpeed } from "./speed.ts";
 import { checkRates, checkSourceRatings } from "../ratings/validate.ts";
 import { events, type Rates } from "@eras/engine";
@@ -35,6 +36,7 @@ function readDecade(decade: number) {
   restoreCoverage(input, decade);
   restoreCatching(input, decade);
   restoreSpeed(input, decade);
+  rateOutfields(input, decade);
   if (!input.cards[0]?.totals)
     throw Error("Missing card totals. Run pnpm data:retro.");
   for (const [year, season] of Object.entries(input.annual))

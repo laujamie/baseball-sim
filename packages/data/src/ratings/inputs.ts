@@ -68,6 +68,8 @@ export type SeasonLine = {
   BB: number;
   HBP: number;
   HR: number;
+  /** For pitchers, hits the outfield saved on each ball in play. */
+  hitsPrevented?: number;
   hits: number;
   doubles: number;
   triples: number;

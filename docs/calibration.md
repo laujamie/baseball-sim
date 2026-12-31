@@ -214,3 +214,24 @@ Rates for regulars since 2000 in seasons their ratings had not seen, by fifth of
 The speed of the runner on first did not help predict double plays in 2015–26, so only the batter counts. Double plays do not feed the rating because they also depend on how hard the batter hits the ball. Steals keep their own [ratings](data.md#individual-steal-success).
 
 One point of rating is worth 9 to 10.5 runs per 162 games in simulated games in the 1910s, 1950s, 2000s and 2020s (standard error 0.6). Player cards and **Optimize** use 10. Regulars have a standard deviation of about 0.35 points. Over 20 seasons each in 1905, 1925, 1955, 1985 and 2015, adding speed changed league scoring by at most 0.02 runs per team-game, within sampling error.
+
+## Outfield range
+
+Fast outfielders catch more balls. Each player who appeared in the outfield gets a range rating for the decade: their [speed](#individual-speed) minus that of the average outfielder, weighted by plate appearances divided by the number of positions played. The three outfielders’ ratings add up. Each point lowers the log odds of a hit on a ball in play by 0.02. The engine moves the difference between hits and fly or line outs and leaves strikeouts, walks and home runs alone.
+
+`pnpm audit:range` compares the outs on balls in play, bunts and homers excluded, behind the same pitcher in the same season and against batters from the same side. Only the outfielder at one position differs. That removes the quality of the pitcher, and most of the effect of late substitutes entering alongside better relievers. Standard errors are clustered by pitcher and season.
+
+| Sample       | Outs per 100 balls for each point of speed | Engine |
+| ------------ | ------------------------------------------ | ------ |
+| All seasons  | 0.44 (SE 0.06)                             | 0.41   |
+| 1910–66      | 0.43 (SE 0.08)                             | 0.40   |
+| 2000–26      | 0.48 (SE 0.08)                             | 0.42   |
+| Left field   | 0.42 (SE 0.09)                             | 0.41   |
+| Center field | 0.40 (SE 0.12)                             | 0.41   |
+| Right field  | 0.50 (SE 0.10)                             | 0.41   |
+
+A pitcher’s hit rate already includes the outfield that played behind them. Before rating pitchers, the [build](../packages/data/src/build/range.ts) estimates each club’s combined range for the season and adds back the hits it prevented.
+
+One point is worth 13 to 15.5 runs per outfielder over 162 games in the 1910s, 1950s, 2000s and 2020s (standard error 0.3). Player cards and **Optimize** use 15. Over 20 seasons each in 1905, 1925, 1955, 1985 and 2015, adding range changed league scoring by at most 0.03 runs per team-game (standard error of each difference about 0.02).
+
+This measures only the part of fielding that comes from speed. Arms, positioning, reading the ball and infield defense are not rated. An outfielder’s own catch record predicted a little more in 2000–26, but not reliably for outs overall or before 1967, so ratings leave it out. Left, center and right field count the same because rosters do not separate them.

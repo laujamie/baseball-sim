@@ -8,6 +8,7 @@ import { formatStat } from "@/lib/playerStats";
 import {
   cardStats,
   catchingRuns,
+  rangeRuns,
   lacksBackupCatcher,
   slotLabel,
   lineupSize,
@@ -122,10 +123,10 @@ export function Lineup({
           {rows.slice(start, end).map(({ pos, c }, j) => {
             const i = j + start;
             const metric = c?.role === "bat" ? "OPS" : "FIP";
+            const rated = c && detailed.has(c.source);
             const glove =
-              pos === "C" && c && detailed.has(c.source)
-                ? catchingRuns(c, game.era)
-                : undefined;
+              rated && pos === "C" ? catchingRuns(c, game.era) : undefined;
+            const range = rated && pos === "OF" ? rangeRuns(c) : undefined;
             return (
               <div
                 key={i}
@@ -168,6 +169,8 @@ export function Lineup({
                         {metric}
                         {glove !== undefined &&
                           " · Catching " + signed(glove) + " runs"}
+                        {range !== undefined &&
+                          " · Range " + signed(range) + " runs"}
                       </small>
                     </>
                   ) : (

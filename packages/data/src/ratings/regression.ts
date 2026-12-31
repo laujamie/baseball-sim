@@ -82,7 +82,9 @@ function summarize(
     if (tracked) add(stats.K, tracked * scale, row.K * scale, era.K);
     // Estimate unreported strikeouts only inside the matched hit sample.
     const balls = Math.max(c.inPlayHits, c.balls - c.missingK * era.K) * scale;
-    const hits = c.inPlayHits * scale;
+    // Judge pitchers as if an average outfield had played behind them.
+    const prevented = balls * (row.hitsPrevented ?? 0);
+    const hits = c.inPlayHits * scale + prevented;
     const leagueHits = era["1B"] + era["2B"] + era["3B"];
     add(
       stats.bip,
