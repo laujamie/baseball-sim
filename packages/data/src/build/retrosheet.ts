@@ -1,3 +1,4 @@
+import { restoreCoverage } from "./coverage.ts";
 import { checkRates, checkSourceRatings } from "../ratings/validate.ts";
 import { events, type Rates } from "@eras/engine";
 import { seasonClubs } from "./season-clubs.ts";
@@ -29,6 +30,7 @@ function readPitches(decade: number) {
 }
 function readDecade(decade: number) {
   const input = readSource(`${decade}s`);
+  restoreCoverage(input, decade);
   if (!input.cards[0]?.totals)
     throw Error("Missing card totals. Run pnpm data:retro.");
   for (const [year, season] of Object.entries(input.annual))
@@ -122,7 +124,8 @@ export function loadDecade(decade: number) {
     fipConstant,
     outScale: outs / (volume * nonReach),
     abShare: total("ab") / (volume * (1 - era.BB - era.HBP)),
-    sfShare: total("sf") / volume,
+    sfShare:
+      total("sf") / (seasons.reduce((n, s) => n + (s.flyPA ?? s.pa), 0) || 1),
   };
   const rate = project;
   const active = [...new Set(Object.keys(annual).flatMap((y) => members(+y)))];

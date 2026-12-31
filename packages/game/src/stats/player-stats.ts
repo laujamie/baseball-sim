@@ -72,21 +72,36 @@ export function cardStats(
   const line = historical
     ? { H, HR, K, BB, HBP, TB, AB, SF, outs, fipConstant }
     : projection(c, era);
-  if (c.role === "bat")
+  const incomplete = historical ? c.scorebook.incomplete : undefined;
+  const known = (...fields: string[]) =>
+    !fields.some((field) => incomplete?.includes(field));
+  if (c.role === "bat") {
+    const { AVG, OBP, SLG, OPS } = slashLine(line);
+    const average = known("H", "AB");
+    const onBase = average && known("BB", "HBP", "SF");
+    const power = average && known("2B", "3B", "HR");
     return {
       PA: c.pa,
-      ...slashLine(line),
-      HR,
-      "HR/600": (600 * line.HR) / (historical ? c.pa : 1),
+      ...(average && { AVG }),
+      ...(onBase && { OBP }),
+      ...(power && { SLG }),
+      ...(onBase && power && { OPS }),
+      ...(known("HR") && {
+        HR,
+        "HR/600": (600 * line.HR) / (historical ? c.pa : 1),
+      }),
     };
+  }
   const ip = line.outs / 3;
   return {
     IP: outs / 3,
     ...(historical && er !== null ? { ERA: (27 * er) / outs } : {}),
-    FIP: fieldingIndependentRuns(line) / ip + line.fipConstant,
-    WHIP: (line.BB + line.H) / ip,
-    "K/9": (9 * line.K) / ip,
-    "BB/9": (9 * line.BB) / ip,
-    "HR/9": (9 * line.HR) / ip,
+    ...(known("HR", "BB", "HBP", "K") && {
+      FIP: fieldingIndependentRuns(line) / ip + line.fipConstant,
+    }),
+    ...(known("BB", "H") && { WHIP: (line.BB + line.H) / ip }),
+    ...(known("K") && { "K/9": (9 * line.K) / ip }),
+    ...(known("BB") && { "BB/9": (9 * line.BB) / ip }),
+    ...(known("HR") && { "HR/9": (9 * line.HR) / ip }),
   };
 }

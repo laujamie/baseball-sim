@@ -30,6 +30,25 @@ export function emptyStats() {
     walks: 0,
     strikeouts: 0,
     trackedStrikeoutPA: 0,
+    walkPA: 0,
+    hbpPA: 0,
+    homerPA: 0,
+    hitPA: 0,
+    doublePA: 0,
+    triplePA: 0,
+    // Matched samples for balls in play and the extra-base hit mix.
+    balls: 0,
+    missingK: 0,
+    inPlayHits: 0,
+    doubleChances: 0,
+    knownDoubles: 0,
+    tripleChances: 0,
+    knownTriples: 0,
+    abPA: 0,
+    flyPA: 0,
+    buntPA: 0,
+    runPA: 0,
+    stealChances: 0,
     hitByPitch: 0,
     runs: 0,
     // Batting
@@ -45,6 +64,7 @@ export function emptyStats() {
     earnedRuns: 0,
     /** Runs in games without earned run records. */
     unclassifiedRuns: 0,
+    unknownRunGames: 0,
     saves: 0,
     holds: 0,
     caughtStealing: 0,
@@ -113,29 +133,100 @@ export function totalPlayers(season: SeasonTables, plays: PlayTotals) {
   return [...stints.values()];
 }
 
-function addBatting(stats: PlayerStats, row: CsvRow) {
-  const steals = row.integer(batting.b_sb);
-  const attempts = steals + row.integer(batting.b_cs);
+// A blank in a historical box score means unknown. Keep each count paired
+// with the opportunities in games where that specific field was reported.
+function addEvents(
+  stats: PlayerStats,
+  row: CsvRow,
+  pa: number,
+  fields: typeof batEvents,
+) {
+  const { h, d, t, hr, w, k, hbp, r } = fields;
+  const hits = row.integer(h),
+    homers = row.integer(hr),
+    walks = row.integer(w),
+    hitByPitch = row.integer(hbp);
   stats.games++;
-  const pa = row.integer(batting.b_pa);
   stats.pa += pa;
-  if (!row.isEmpty(batting.b_k)) stats.trackedStrikeoutPA += pa;
+  stats.hits += hits;
+  stats.doubles += row.integer(d);
+  stats.triples += row.integer(t);
+  stats.homers += homers;
+  stats.walks += walks;
+  stats.strikeouts += row.integer(k);
+  stats.hitByPitch += hitByPitch;
+  stats.runs += row.integer(r);
+  if (!row.isEmpty(k)) stats.trackedStrikeoutPA += pa;
+  if (!row.isEmpty(w)) stats.walkPA += pa;
+  if (!row.isEmpty(hbp)) stats.hbpPA += pa;
+  if (!row.isEmpty(hr)) stats.homerPA += pa;
+  if (!row.isEmpty(h)) stats.hitPA += pa;
+  if (!row.isEmpty(d)) stats.doublePA += pa;
+  if (!row.isEmpty(t)) stats.triplePA += pa;
+  if (!row.isEmpty(r)) stats.runPA += pa;
+  if (row.isEmpty(h) || row.isEmpty(hr)) return;
+  const nonHR = hits - homers;
+  if (!row.isEmpty(d)) {
+    stats.doubleChances += nonHR;
+    stats.knownDoubles += row.integer(d);
+  }
+  if (!row.isEmpty(t)) {
+    stats.tripleChances += nonHR;
+    stats.knownTriples += row.integer(t);
+  }
+  if (row.isEmpty(w) || row.isEmpty(hbp)) return;
+  stats.balls += pa - walks - hitByPitch - homers - row.integer(k);
+  if (row.isEmpty(k)) stats.missingK += pa;
+  stats.inPlayHits += nonHR;
+}
+
+const batEvents = {
+  h: batting.b_h,
+  d: batting.b_d,
+  t: batting.b_t,
+  hr: batting.b_hr,
+  w: batting.b_w,
+  k: batting.b_k,
+  hbp: batting.b_hbp,
+  r: batting.b_r,
+};
+const pitchEvents = {
+  h: pitching.p_h,
+  d: pitching.p_d,
+  t: pitching.p_t,
+  hr: pitching.p_hr,
+  w: pitching.p_w,
+  k: pitching.p_k,
+  hbp: pitching.p_hbp,
+  r: pitching.p_r,
+};
+
+function addBatting(stats: PlayerStats, row: CsvRow) {
+  const pa = row.integer(batting.b_pa);
+  addEvents(stats, row, pa, batEvents);
+  if (!row.isEmpty(batting.b_ab)) stats.abPA += pa;
+  if (!row.isEmpty(batting.b_sf)) stats.flyPA += pa;
+  if (!row.isEmpty(batting.b_sh)) stats.buntPA += pa;
   stats.atBats += row.integer(batting.b_ab);
-  stats.hits += row.integer(batting.b_h);
-  stats.doubles += row.integer(batting.b_d);
-  stats.triples += row.integer(batting.b_t);
-  stats.homers += row.integer(batting.b_hr);
-  stats.walks += row.integer(batting.b_w);
-  stats.strikeouts += row.integer(batting.b_k);
-  stats.hitByPitch += row.integer(batting.b_hbp);
-  stats.runs += row.integer(batting.b_r);
   stats.sacrificeFlies += row.integer(batting.b_sf);
   stats.sacrificeBunts += row.integer(batting.b_sh);
+  if (row.isEmpty(batting.b_cs) || row.isEmpty(batting.b_sb)) return;
+  const steals = row.integer(batting.b_sb);
+  const attempts = steals + row.integer(batting.b_cs);
+  stats.trackedSteals += steals;
+  stats.trackedAttempts += attempts;
+  if (
+    [batting.b_h, batting.b_hr, batting.b_w, batting.b_hbp].some((c) =>
+      row.isEmpty(c),
+    )
+  )
+    return;
   stats.stealAttempts += attempts;
-  if (!row.isEmpty(batting.b_cs)) {
-    stats.trackedSteals += steals;
-    stats.trackedAttempts += attempts;
-  }
+  stats.stealChances +=
+    row.integer(batting.b_h) -
+    row.integer(batting.b_hr) +
+    row.integer(batting.b_w) +
+    row.integer(batting.b_hbp);
 }
 
 function addPitching(
@@ -153,17 +244,7 @@ function addPitching(
   const hitByPitch = row.integer(pitching.p_hbp);
   const runs = row.integer(pitching.p_r);
   const outs = row.integer(pitching.p_ipouts);
-  stats.games++;
-  stats.pa += faced;
-  if (!row.isEmpty(pitching.p_k)) stats.trackedStrikeoutPA += faced;
-  stats.hits += row.integer(pitching.p_h);
-  stats.doubles += row.integer(pitching.p_d);
-  stats.triples += row.integer(pitching.p_t);
-  stats.homers += row.integer(pitching.p_hr);
-  stats.walks += walks;
-  stats.strikeouts += row.integer(pitching.p_k);
-  stats.hitByPitch += hitByPitch;
-  stats.runs += runs;
+  addEvents(stats, row, faced, pitchEvents);
   stats.outs += outs;
   stats.atBats +=
     faced -
@@ -177,8 +258,10 @@ function addPitching(
   const pitches = outing?.pitches ?? 0;
   stats.pitches +=
     historical && pitches < faced ? round(estimatedPitches * faced) : pitches;
-  if (row.isEmpty(pitching.p_er)) stats.unclassifiedRuns += runs;
-  else stats.earnedRuns += row.integer(pitching.p_er);
+  if (!row.isEmpty(pitching.p_er))
+    stats.earnedRuns += row.integer(pitching.p_er);
+  else if (row.isEmpty(pitching.p_r)) stats.unknownRunGames++;
+  else stats.unclassifiedRuns += runs;
   if (!row.isEmpty(pitching.p_cs) && !row.isEmpty(pitching.p_sb)) {
     stats.caughtStealing += row.integer(pitching.p_cs);
     stats.stealsAllowed += row.integer(pitching.p_sb);
@@ -192,6 +275,7 @@ function addPitching(
     lead >= 1 &&
     lead <= 3 &&
     outs > 0 &&
+    !row.isEmpty(pitching.p_r) &&
     runs < lead &&
     row.isEmpty(pitching.p_gf) &&
     row.isEmpty(pitching.wp);

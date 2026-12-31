@@ -53,6 +53,18 @@ export type SeasonLine = {
   pa: number;
   K: number;
   trackedStrikeoutPA?: number;
+  coverage?: {
+    walkPA: number;
+    hbpPA: number;
+    homerPA: number;
+    balls: number;
+    missingK: number;
+    inPlayHits: number;
+    doubleChances: number;
+    knownDoubles: number;
+    tripleChances: number;
+    knownTriples: number;
+  };
   BB: number;
   HBP: number;
   HR: number;

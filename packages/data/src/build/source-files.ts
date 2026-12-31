@@ -15,6 +15,7 @@ export type AnnualTotals = {
   pa: number;
   ab: number;
   sf: number;
+  flyPA?: number;
   outs: number;
   er: number;
   runs: number;

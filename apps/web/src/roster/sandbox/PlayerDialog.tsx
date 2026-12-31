@@ -51,7 +51,7 @@ export function PlayerDialog({
   const detail = bat
     ? numbers(activeCard.pa) +
       " plate appearances · " +
-      activeCard.totals[1] +
+      formatStat("HR", historical.HR) +
       " HR"
     : formatStat("IP", historical.IP) +
       " IP · " +
@@ -82,12 +82,18 @@ export function PlayerDialog({
           {side ? "vs " + side + (bat ? "HP · " : "HB · ") + workload : detail}{" "}
           in {activeCard.years.join(", ")}
         </p>
+        {!side && activeCard.scorebook.incomplete && (
+          <p>
+            Historical stats with incomplete records are shown as —. Missing
+            fields include {activeCard.scorebook.incomplete.join(", ")}.
+          </p>
+        )}
         {running && (
           <p>
             Steals across all clubs, {period(activeCard.source)} ·{" "}
             {running.attempts
               ? `${running.stolen} of ${running.attempts} (${((100 * running.stolen) / running.attempts).toFixed(1)}%)`
-              : "No attempts"}
+              : "No recorded attempts"}
           </p>
         )}
         {catcher && (
@@ -95,7 +101,7 @@ export function PlayerDialog({
             Caught stealing as catcher, all clubs, {period(activeCard.source)} ·{" "}
             {catcher.attempts
               ? `${catcher.caught} of ${catcher.attempts} (${((100 * catcher.caught) / catcher.attempts).toFixed(1)}%)`
-              : "No attempts"}
+              : "No recorded attempts"}
             <br />
             Steal attempts against · {Math.round(catcher.attemptRatio * 100)}%
             of expected
@@ -110,7 +116,7 @@ export function PlayerDialog({
             {period(activeCard.source)} ·{" "}
             {pitching.attempts
               ? `${pitching.caught} of ${pitching.attempts} (${((100 * pitching.caught) / pitching.attempts).toFixed(1)}%)`
-              : "No attempts"}
+              : "No recorded attempts"}
             <br />
             Steal attempts against · {Math.round(pitching.attemptRatio * 100)}%
             of expected
