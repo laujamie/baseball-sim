@@ -4,7 +4,7 @@ import {
   longOutingPitches,
   pitchesPerBatter,
 } from "../workload.ts";
-import { regulationInnings, outsPerInning, bullpenSize } from "../rules.ts";
+import { regulationInnings, outsPerInning } from "../rules.ts";
 import { seeded } from "../random.ts";
 import { offense } from "./offense.ts";
 import { matchup, platoonAdvantage } from "../matchup.ts";
@@ -171,8 +171,7 @@ export function preparePitching(
           fatigue + i * selection.orderPenalty + random() * selection.jitter,
       };
     })
-    .sort((a, b) => a.priority - b.priority)
-    .slice(0, bullpenSize);
+    .sort((a, b) => a.priority - b.priority);
   const staff = [card.starter, ...pool.map((x) => x.p)].map((pitcher) => ({
     ...pitcher,
     carryoverPitches: carryoverPitches(history.get(pitcher.id), day),
