@@ -14,11 +14,11 @@ import {
 import { opponentManager } from "./opponents.ts";
 import { fipOffset, playLog } from "../stats/reports.ts";
 import { roster, type Era, type Fixture, type Pick } from "../roster/rules.ts";
+import { playoffStaff } from "./rotation.ts";
 import { postseason } from "./formats.ts";
 import { pct, matchups, races } from "./postseason.ts";
 import { playerTotals } from "../stats/totals.ts";
 import { withOrder, type Order } from "../roster/lineups.ts";
-const starterRestDays = 4;
 
 // Preload the same year the simulation will draw without advancing its RNG.
 export function seasonYear(era: Era, seed: number, team?: string) {
@@ -89,7 +89,6 @@ export function season(
         tie: random(),
         next: name === team ? 0 : Math.floor(random() * rotationSize),
         opponents: {} as Record<string, number>,
-        lastStart: Array<number>(rotationSize).fill(-Infinity),
         history: new Map() as History,
       },
     ]),
@@ -122,19 +121,17 @@ export function season(
         const card = opponent.prepare(day, club.history, postseason, dh);
         return manage({ ...card, name }, club.history, day, drawSeed(random));
       }
-      let starter = club.next++ % rotationSize;
-      if (postseason) {
-        const rested = club.lastStart.findIndex(
-          (last) => day - last > starterRestDays,
-        );
-        if (rested >= 0) starter = rested;
-      }
-      club.lastStart[starter] = day;
+      const pitching = postseason
+        ? playoffStaff(rosterForTeam, club.history, day)
+        : {
+            starter: rosterForTeam.rotation[club.next++ % rotationSize],
+            bullpen: rosterForTeam.bullpen,
+          };
       return manage(
         {
           ...rosterForTeam,
           name,
-          starter: rosterForTeam.rotation[starter],
+          ...pitching,
         },
         club.history,
         day,
